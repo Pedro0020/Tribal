@@ -8,8 +8,10 @@ apagado, falla o no hay hueco en la cola, el diario conserva el hecho con
 devolvió el modelo: reescribirlo sería narrar dos veces.
 
 Una entrada `dialogo` es distinta: su texto no lo inventa el cronista, es lo que
-dijo el individuo en una decisión del LLM, y por eso se registra ya con texto y
-con `narrada=False`.
+dijeron los individuos, y por eso se registra ya con texto y con
+`narrada=False`. El turno 1 entra en el instante en que se habla; la réplica,
+si llega, se le pega debajo con `completar` y la entrada conserva el primer
+turno cuando no llega.
 """
 
 from __future__ import annotations
@@ -93,6 +95,18 @@ class Diario:
         entrada = self.entradas[indice]
         entrada.texto = texto
         entrada.narrada = True
+        return True
+
+    def completar(self, indice: int, texto: str) -> bool:
+        """Añade el turno 2 a un diálogo ya anotado. Fuera de rango: no-op.
+
+        El turno 1 se anotó cuando ocurrió y vale por sí solo si la réplica no
+        llega; esto solo le pega la contestación debajo, no reescribe nada.
+        """
+        if not 0 <= indice < len(self.entradas) or not texto:
+            return False
+        entrada = self.entradas[indice]
+        entrada.texto = f"{entrada.texto}\n{texto}"
         return True
 
     def ultimas(self, n: int) -> list[Entrada]:

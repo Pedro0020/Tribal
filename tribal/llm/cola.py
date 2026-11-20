@@ -102,6 +102,39 @@ class PropuestaNodo:
     error: str | None
 
 
+@dataclass(frozen=True, slots=True)
+class PeticionDialogo:
+    """La réplica de un diálogo: quién contesta, a quién y qué se acaba de oír.
+
+    `entrada` es la del diario donde ya está el turno 1: la réplica lo completa.
+    `nivel` viaja con la petición para que los dos turnos del intercambio usen
+    el mismo registro aunque el grafo avance entre uno y otro. No decide nada y
+    no caduca: completa un intercambio que ya ocurrió, como la narración.
+    """
+
+    id: int
+    tick: int
+    hablante_id: int
+    oyente_id: int
+    entrada: int
+    previo: str
+    nivel: int
+    contexto: Mapping[str, Any]
+
+
+@dataclass(frozen=True, slots=True)
+class TextoDialogo:
+    """Lo que devolvió el conversador: el texto crudo y a qué entrada completa."""
+
+    id: int
+    hablante_id: int
+    oyente_id: int
+    entrada: int
+    tick: int
+    nivel: int
+    texto: str
+
+
 class ColaLLM:
     """Hilo dedicado + dos colas acotadas. `sincrona` existe para los tests."""
 
@@ -121,12 +154,13 @@ class ColaLLM:
         self.max_en_vuelo = max_en_vuelo
         self.ventana = ventana
         self.sincrona = sincrona
-        self._peticiones: queue.Queue[Peticion | PeticionNarracion | PeticionNodo | None] = (
-            queue.Queue(maxsize=max_en_vuelo)
-        )
+        self._peticiones: queue.Queue[
+            Peticion | PeticionNarracion | PeticionNodo | PeticionDialogo | None
+        ] = queue.Queue(maxsize=max_en_vuelo)
         self._resultados: queue.Queue[Respuesta] = queue.Queue(maxsize=max_en_vuelo * 2)
         self._textos: queue.Queue[TextoNarrado] = queue.Queue(maxsize=max_en_vuelo * 2)
         self._propuestas: queue.Queue[PropuestaNodo] = queue.Queue(maxsize=max_en_vuelo * 2)
+        self._dialogos: queue.Queue[TextoDialogo] = queue.Queue(maxsize=max_en_vuelo * 2)
         self._cerrojo = threading.Lock()
         self._hilo: threading.Thread | None = None
         self._cerrada = False
@@ -142,6 +176,7 @@ class ColaLLM:
         self._sincronas: list[Respuesta] = []
         self._textos_sincronos: list[TextoNarrado] = []
         self._propuestas_sincronas: list[PropuestaNodo] = []
+        self._dialogos_sincronos: list[TextoDialogo] = []
 
     def encolar(self, peticion: Peticion) -> bool:
         """Acepta la petición si hay hueco. Nunca bloquea; `False` si está lleno."""
@@ -281,6 +316,50 @@ class ColaLLM:
             if tick_actual is None or tick_actual <= propuesta.tick + self.ventana
         ]
 
+    def solicitar_dialogo(self, peticion: PeticionDialogo) -> bool:
+        """Pide una réplica sin bloquear. `False` si no cabe o está cerrada.
+
+        Comparte el presupuesto en vuelo con decisiones, narraciones y
+        propuestas: si no hay hueco, el intercambio se queda en un turno y el
+        motor no inventa la respuesta por su cuenta.
+        """
+        if self._cerrada:
+            return False
+        if self.sincrona:
+            self._dialogos_sincronos.append(self._resolver_dialogo(peticion))
+            return True
+
+        self._arrancar()
+        with self._cerrojo:
+            if self._en_vuelo >= self.max_en_vuelo:
+                return False
+            self._en_vuelo += 1
+        try:
+            self._peticiones.put_nowait(peticion)
+        except queue.Full:  # el contador y la cola discrepan: no se acepta
+            with self._cerrojo:
+                self._en_vuelo -= 1
+            return False
+        return True
+
+    def drenar_dialogos(self) -> list[TextoDialogo]:
+        """Réplicas ya resueltas, sin bloquear; ninguna caduca.
+
+        A diferencia de decisiones y propuestas, una réplica no actúa sobre el
+        mundo: completa un turno 1 que el diario ya anotó, así que una
+        inferencia lenta no puede borrar lo que se dijo.
+        """
+        if self.sincrona:
+            pendientes, self._dialogos_sincronos = self._dialogos_sincronos, []
+        else:
+            pendientes = []
+            while True:
+                try:
+                    pendientes.append(self._dialogos.get_nowait())
+                except queue.Empty:
+                    break
+        return sorted(pendientes, key=lambda item: (item.tick, item.id))
+
     def registrar_aplicada(self) -> None:
         """El bucle aplicó la decisión; solo la cola lleva la cuenta."""
         with self._cerrojo:
@@ -326,6 +405,7 @@ class ColaLLM:
             if self._cerrada:
                 self._descartar_textos()
                 self._descartar_propuestas()
+                self._descartar_dialogos()
                 return self._hilo is None or not self._hilo.is_alive()
             self._cerrada = True
 
@@ -335,6 +415,7 @@ class ColaLLM:
             self._descartar_en_vuelo()
             self._descartar_textos()
             self._descartar_propuestas()
+            self._descartar_dialogos()
             return True
 
         # Lo aceptado y no empezado no se va a inferir: se descarta sin gastar
@@ -360,6 +441,7 @@ class ColaLLM:
         self._descartar_en_vuelo()
         self._descartar_textos()
         self._descartar_propuestas()
+        self._descartar_dialogos()
         return not hilo.is_alive()
 
     def _descartar_resultados(self) -> None:
@@ -427,6 +509,23 @@ class ColaLLM:
                 with self._cerrojo:
                     self._en_vuelo = max(0, self._en_vuelo - 1)
                 continue
+            if isinstance(trabajo, PeticionDialogo):
+                try:
+                    dialogo = self._resolver_dialogo(trabajo)
+                except Exception:  # el worker no puede morir: se queda en un turno
+                    dialogo = TextoDialogo(
+                        id=trabajo.id,
+                        hablante_id=trabajo.hablante_id,
+                        oyente_id=trabajo.oyente_id,
+                        entrada=trabajo.entrada,
+                        tick=trabajo.tick,
+                        nivel=trabajo.nivel,
+                        texto="",
+                    )
+                self._guardar_dialogo(dialogo)
+                with self._cerrojo:
+                    self._en_vuelo = max(0, self._en_vuelo - 1)
+                continue
             peticion = trabajo
             try:
                 respuesta = self._resolver(peticion)
@@ -479,6 +578,24 @@ class ColaLLM:
             else (resultado.motivo or "sin propuesta"),
         )
 
+    def _resolver_dialogo(self, peticion: PeticionDialogo) -> TextoDialogo:
+        resultado = self.cliente.conversar(
+            peticion.hablante_id,
+            peticion.oyente_id,
+            peticion.nivel,
+            peticion.previo,
+            peticion.contexto,
+        )
+        return TextoDialogo(
+            id=peticion.id,
+            hablante_id=peticion.hablante_id,
+            oyente_id=peticion.oyente_id,
+            entrada=peticion.entrada,
+            tick=peticion.tick,
+            nivel=peticion.nivel,
+            texto=resultado.texto,
+        )
+
     def _guardar_texto(self, texto: TextoNarrado) -> None:
         """Deposita la frase; si no cabe, el diario conserva el hito sin narrar."""
         with contextlib.suppress(queue.Full):
@@ -488,6 +605,11 @@ class ColaLLM:
         """Deposita la propuesta; si no cabe, el motor no inventa nada."""
         with contextlib.suppress(queue.Full):
             self._propuestas.put_nowait(propuesta)
+
+    def _guardar_dialogo(self, dialogo: TextoDialogo) -> None:
+        """Deposita la réplica; si no cabe, el intercambio se queda en un turno."""
+        with contextlib.suppress(queue.Full):
+            self._dialogos.put_nowait(dialogo)
 
     def _descartar_textos(self) -> None:
         """Vacía lo narrado y no leído: al cerrar nadie va a aplicarlo."""
@@ -506,3 +628,12 @@ class ColaLLM:
             except queue.Empty:
                 break
         self._propuestas_sincronas = []
+
+    def _descartar_dialogos(self) -> None:
+        """Vacía las réplicas y no leídas: al cerrar nadie va a aplicarlas."""
+        while True:
+            try:
+                self._dialogos.get_nowait()
+            except queue.Empty:
+                break
+        self._dialogos_sincronos = []

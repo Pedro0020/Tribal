@@ -1916,3 +1916,32 @@ uv run pytest -q -> 1090 passed, 15 skipped in 404.22s (0:06:44), EXIT=0. harnes
 ```
 
 </details>
+
+## HABLA — Dialogo real y evolucion del lenguaje
+
+- **Cerrada:** 2026-11-20
+- **Verificación:** ./init.sh en verde · 527 passed in 332.32s (0:05:32)
+- **Cambios:** tribal/culture/lenguaje.py (nuevo), tribal/culture/diario.py (completar), tribal/llm/esquema.py, tribal/llm/cliente.py, tribal/llm/cola.py, tribal/sim.py, tests/test_habla.py (nuevo, 19 tests), README
+- **Decisiones:** Turno 1 se anota formateado antes de pedir la replica (Diario.completar pega el turno 2 a la misma entrada): el hecho nunca se pierde y el registro lo impone el grafo, no el modelo. Sin dialogo_0_b inventado si la replica falla. max_en_vuelo se respeta por dialogo.
+- **Pendiente:** _(nada)_
+
+<details><summary>Evidencia</summary>
+
+```
+$ uv run python -m agents --json run harness gate
+success: true | ready: true | errors: 0 | warnings: 0 | ENTORNO LISTO
+pytest: 527 passed in 336.36s (0:05:36)
+
+$ uv run ruff check tribal/ tests/ agents/   -> All checks passed!
+$ uv run ruff format --check tribal/ tests/  -> 96 files already formatted
+$ uv run mypy tribal/ tests/                 -> Success: no issues found in 96 source files
+
+$ veredicto reviewer (ronda 2): aprobado
+- turno 1 sobrevive con la replica en vuelo: tras cerrar y reanudar -> ['1: no cruces el rio sin fuego']
+- replica HTTP 500 en vocabulario -> sin turno 2 inventado, sin dialogo_0_b
+- hablante muerto en proto_palabras -> 'no cruces el' (registro impuesto por el motor)
+- mutar la guardia de max_en_vuelo hace caer el test (1 failed)
+- criterios: 2 voces indexadas para ambos individuos; registro por rama en los 4 grafos
+```
+
+</details>

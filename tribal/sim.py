@@ -30,15 +30,24 @@ from tribal.core.modelos import (
     TipoTile,
 )
 from tribal.culture import beneficios as modulo_beneficios
+from tribal.culture import lenguaje, tradiciones, transmision
 from tribal.culture import propuestas as modulo_propuestas
-from tribal.culture import tradiciones, transmision
 from tribal.culture.arbol import Nodo
 from tribal.culture.combinaciones import COMBINACIONES
 from tribal.culture.diario import Diario
 from tribal.culture.grafo import Grafo
 from tribal.culture.propuestas import PropuestaInvalida
 from tribal.llm import candidatas as modulo_candidatas
-from tribal.llm.cola import ColaLLM, Peticion, PeticionNarracion, PeticionNodo, PropuestaNodo
+from tribal.llm.cola import (
+    ColaLLM,
+    Peticion,
+    PeticionDialogo,
+    PeticionNarracion,
+    PeticionNodo,
+    PropuestaNodo,
+    Respuesta,
+    TextoDialogo,
+)
 from tribal.llm.embeddings import IndiceRecuerdos, Recuerdo, embedder_por_defecto
 from tribal.store.repositorio import BaseInvalida, Repositorio
 
@@ -112,6 +121,12 @@ PROB_COMPLETAR_COMBINACION = 0.5
 #: las cinco del catálogo: una propuesta cada 100 ticks ≈ 30 por partida de
 #: 3000, y el motor valida cada cruce antes de inscribirlo.
 PROPUESTA_CADA_TICKS = 100
+#: Ticks mínimos entre dos réplicas pedidas al LLM. Un diálogo son dos
+#: inferencias que compiten con decisiones, narraciones y propuestas en el mismo
+#: presupuesto en vuelo: sin cadencia, un grupo de vecinos pediría una réplica
+#: por tick y las decisiones se morirían de hambre. Los gestos del nivel 0 no
+#: gastan cola y no esperan turno.
+DIALOGO_CADA_TICKS = 30
 #: Un muerto con esta edad o más es un anciano: su muerte entra en el diario.
 UMBRAL_ANCIANO = 1500
 #: Recuerdos que viajan en cada contexto y tope de texto por recuerdo (O4).
@@ -249,6 +264,9 @@ class Simulacion:
         self.propuestas_por_origen: dict[str, int] = {"combinacion": 0, "llm": 0}
         self._propuestas_rechazos: dict[str, int] = {}
         self._propuesta_pedida_tick = -PROPUESTA_CADA_TICKS
+        #: Último tick en que se pidió una réplica de diálogo (cadencia propia:
+        #: una conversación son dos inferencias y no puede comerse la cola).
+        self._dialogo_pedido_tick = -DIALOGO_CADA_TICKS
         #: Peso narrativo acumulado (F2-006): área bajo la curva de saliencia con
         #: el mismo olvido que la saliencia (`DECAIMIENTO`). A diferencia de la
         #: saliencia instantánea, no se satura en `SALIENCIA_MAX`, así que sirve
@@ -518,6 +536,7 @@ class Simulacion:
             "propuestas_por_origen": dict(self.propuestas_por_origen),
             "propuestas_rechazos": dict(self._propuestas_rechazos),
             "propuesta_pedida_tick": self._propuesta_pedida_tick,
+            "dialogo_pedido_tick": self._dialogo_pedido_tick,
             "saliencia_acumulada": {str(k): v for k, v in self._saliencia_acumulada.items()},
             "sin_portadores": dict(self._sin_portadores),
             "recuperaciones": self._recuperaciones,
@@ -586,6 +605,9 @@ class Simulacion:
             str(clave): int(valor) for clave, valor in datos["propuestas_rechazos"].items()
         }
         self._propuesta_pedida_tick = int(datos["propuesta_pedida_tick"])
+        # Clave nueva desde HABLA: una partida guardada antes no la tiene y la
+        # cadencia arranca como en una partida recién creada.
+        self._dialogo_pedido_tick = int(datos.get("dialogo_pedido_tick", -DIALOGO_CADA_TICKS))
         self._saliencia_acumulada = {
             int(quien): float(valor) for quien, valor in datos["saliencia_acumulada"].items()
         }
@@ -811,30 +833,148 @@ class Simulacion:
         for respuesta in self.cola.drenar(self.mundo.tick):
             if respuesta.decision is None:
                 continue
+            individuo = vivos.get(respuesta.individuo_id)
             if respuesta.decision.dialogo:
                 # Habló antes de morir: el diálogo se anota aunque su emisor ya
                 # no esté entre los vivos del tick. Su texto es memoria de quien
                 # lo dijo (D2/D3), recuperable en ticks posteriores.
-                indice = self.diario.registrar(
-                    respuesta.tick,
-                    "dialogo",
-                    individuo_id=respuesta.individuo_id,
-                    texto=respuesta.decision.dialogo,
-                )
-                self._registrar_recuerdo(
-                    f"dialogo_{indice}",
-                    respuesta.decision.dialogo,
-                    individuo_id=respuesta.individuo_id,
-                    tipo="dialogo",
-                    tick=respuesta.tick,
-                )
-            individuo = vivos.get(respuesta.individuo_id)
+                self._anotar_dialogo(individuo, respuesta)
             if individuo is None:
                 continue
             individuo.intencion_llm = (
                 respuesta.decision.accion,
                 respuesta.tick + self.cola.ventana,
             )
+        # La réplica pedida en este mismo `_drenar` (modo síncrono) o en un tick
+        # anterior cierra el intercambio y entra en el diario con los dos turnos.
+        for dialogo in self.cola.drenar_dialogos():
+            self._cerrar_dialogo(dialogo)
+
+    def _anotar_dialogo(self, hablante: Individuo | None, respuesta: Respuesta) -> None:
+        """Turno 1 de un intercambio; la réplica lo completa si llega.
+
+        El turno 1 es el `dialogo` que ya traía la decisión y se anota **ya**
+        recortado al registro de la rama `lenguaje`: lo que se lee depende del
+        grafo, no del hueco que dejó el modelo ni de que la réplica llegue.
+        Con vecino y nivel ≥ 1 se pide una réplica con presupuesto propio; en el
+        nivel 0 los dos gestos los pone el motor sin gastar cola.
+        """
+        if respuesta.decision is None:  # el llamante ya comprobó que habló
+            return
+        decision = respuesta.decision
+        texto = decision.dialogo
+        hablante_id = respuesta.individuo_id
+        nivel = lenguaje.nivel(self.grafo)
+        if hablante is None:
+            # Habló antes de morir: no queda interlocutor que buscar, pero el
+            # registro lo impone el motor igual. Sus últimas palabras tampoco
+            # adelantan el lenguaje de la tribu.
+            if decision.accion == "hablar":
+                texto = lenguaje.formatear(nivel, texto, hablante_id)
+            self._anotar_turno(respuesta.tick, hablante_id, texto)
+            return
+        # Solo `hablar` abre un intercambio: es la práctica que hace avanzar la
+        # rama `lenguaje`. Un texto en una decisión de otra acción se queda en
+        # el monólogo que ya era.
+        oyente = acciones.vecino(hablante, self.mundo) if decision.accion == "hablar" else None
+        if oyente is None:
+            self._anotar_turno(respuesta.tick, hablante_id, texto)
+            return
+
+        turno1 = lenguaje.formatear(nivel, texto, hablante_id, oyente.id)
+        if nivel == lenguaje.GESTOS:
+            # Sin palabras no hay nada que preguntar: el motor pone los dos
+            # turnos y el intercambio queda cerrado en el acto.
+            turno2 = lenguaje.formatear(nivel, texto, oyente.id, hablante_id, replica=True)
+            completo = lenguaje.intercambio(hablante_id, oyente.id, turno1, turno2)
+            entrada = self._anotar_turno(respuesta.tick, hablante_id, completo)
+            self._anotar_oyente(entrada, respuesta.tick, oyente.id, completo)
+            return
+        entrada = self._anotar_turno(
+            respuesta.tick, hablante_id, lenguaje.turno(hablante_id, turno1)
+        )
+        self._solicitar_dialogo(hablante, oyente, turno1, nivel, entrada)
+
+    def _anotar_turno(self, tick: int, individuo_id: int, texto: str) -> int:
+        """Anota una entrada `dialogo` y la indexa para quien la dijo."""
+        indice = self.diario.registrar(tick, "dialogo", individuo_id=individuo_id, texto=texto)
+        self._registrar_recuerdo(
+            f"dialogo_{indice}", texto, individuo_id=individuo_id, tipo="dialogo", tick=tick
+        )
+        return indice
+
+    def _anotar_oyente(self, entrada: int, tick: int, oyente: int, texto: str) -> None:
+        """El oyente guarda el intercambio con id propio: `dialogo_N_b`.
+
+        `Entrada` y `Recuerdo` no admiten dos sujetos, así que el texto nombra a
+        los dos y se indexa dos veces: cada participante lo recupera con el
+        filtro por individuo que ya existe (D3). Los ids son deterministas
+        (`dialogo_{indice}` y `dialogo_{indice}_b`), no dependen del orden de
+        llegada de las respuestas.
+        """
+        self._registrar_recuerdo(
+            f"dialogo_{entrada}_b", texto, individuo_id=oyente, tipo="dialogo", tick=tick
+        )
+
+    def _solicitar_dialogo(
+        self, hablante: Individuo, oyente: Individuo, previo: str, nivel: int, entrada: int
+    ) -> None:
+        """Pide la réplica con la cadencia y el presupuesto de la cola.
+
+        Si la cadencia aún no toca o no hay hueco en vuelo, no se pide nada: el
+        turno 1 ya está anotado y el motor no inventa la respuesta.
+        """
+        if self.cola is None:
+            return
+        if self.mundo.tick - self._dialogo_pedido_tick < DIALOGO_CADA_TICKS:
+            return
+        contexto = {
+            "seed": self.mundo.seed,
+            "tick": self.mundo.tick,
+            "hablante": hablante.id,
+            "oyente": oyente.id,
+            "registro": lenguaje.registro(nivel),
+            "memoria": [
+                recuerdo.a_contexto() for recuerdo in self._recuperar_memoria(oyente, ("hablar",))
+            ],
+        }
+        peticion = PeticionDialogo(
+            id=self._peticion_id + 1,
+            tick=self.mundo.tick,
+            hablante_id=hablante.id,
+            oyente_id=oyente.id,
+            entrada=entrada,
+            previo=previo,
+            nivel=nivel,
+            contexto=contexto,
+        )
+        if not self.cola.solicitar_dialogo(peticion):
+            return
+        self._peticion_id += 1
+        self._dialogo_pedido_tick = self.mundo.tick
+
+    def _cerrar_dialogo(self, dialogo: TextoDialogo) -> None:
+        """Añade la réplica al turno 1 ya anotado; sin texto no hay turno 2.
+
+        Una inferencia caída o vacía no inventa una contestación: el diario se
+        queda con lo que de verdad ocurrió, que es el turno 1.
+        """
+        if not dialogo.texto.strip():
+            return
+        replica = lenguaje.formatear(
+            dialogo.nivel, dialogo.texto, dialogo.oyente_id, dialogo.hablante_id, replica=True
+        )
+        if not self.diario.completar(dialogo.entrada, lenguaje.turno(dialogo.oyente_id, replica)):
+            return
+        texto = self.diario.entradas[dialogo.entrada].texto
+        self._registrar_recuerdo(
+            f"dialogo_{dialogo.entrada}",
+            texto,
+            individuo_id=dialogo.hablante_id,
+            tipo="dialogo",
+            tick=dialogo.tick,
+        )
+        self._anotar_oyente(dialogo.entrada, dialogo.tick, dialogo.oyente_id, texto)
 
     def _proponer_si_toca(self) -> None:
         """Un turno de invención por reloj, no solo cuando un divergente prueba.

@@ -21,12 +21,14 @@ from typing import Any, Literal
 
 from tribal.llm.esquema import (
     EJEMPLOS,
+    ESQUEMA_DIALOGO,
     ESQUEMA_NARRACION,
     ESQUEMA_PROPUESTA,
     ESQUEMA_RESPUESTA,
     Decision,
     ErrorValidacion,
     construir_prompt,
+    construir_prompt_dialogo,
     construir_prompt_narracion,
     construir_prompt_propuesta,
     validar,
@@ -78,6 +80,15 @@ class ResultadoPropuesta:
 
     estado: Estado
     propuesta: dict[str, Any] | None = None
+    motivo: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class ResultadoDialogo:
+    """Lo que devuelve `conversar`: la réplica o el motivo por el que no la hay."""
+
+    estado: Estado
+    texto: str = ""
     motivo: str | None = None
 
 
@@ -183,6 +194,42 @@ class ClienteLLM:
         if isinstance(texto, ErrorValidacion):
             return ResultadoNarracion("error", motivo=texto.motivo)
         return ResultadoNarracion("ok", texto=texto)
+
+    def conversar(
+        self,
+        hablante: int,
+        oyente: int,
+        nivel: int,
+        previo: str,
+        contexto: Mapping[str, Any] | str,
+    ) -> ResultadoDialogo:
+        """Pide la réplica de un diálogo; nunca lanza, como `narrar`.
+
+        El registro viaja en el prompt, pero el texto se devuelve crudo: quien
+        lo recorta al nivel del grafo es el motor, con
+        `tribal.culture.lenguaje.formatear`.
+        """
+        cuerpo: dict[str, Any] = {
+            "model": self.modelo,
+            "messages": construir_prompt_dialogo(hablante, oyente, nivel, previo, contexto),
+            "format": ESQUEMA_DIALOGO,
+            "stream": False,
+            "options": {"temperature": TEMPERATURA, "num_predict": MAX_TOKENS},
+        }
+        try:
+            estado, bruto = self._transporte(
+                "POST", f"{self.endpoint}/api/chat", cuerpo, self.timeout
+            )
+        except Exception as exc:  # conexión rechazada, timeout, transporte roto
+            return ResultadoDialogo("degradado", motivo=f"transporte: {exc}")
+
+        if estado != 200:
+            return ResultadoDialogo("degradado", motivo=f"http {estado}")
+
+        texto = _texto_de(bruto)
+        if isinstance(texto, ErrorValidacion):
+            return ResultadoDialogo("error", motivo=texto.motivo)
+        return ResultadoDialogo("ok", texto=texto)
 
     def proponer(self, contexto: Mapping[str, Any] | str) -> ResultadoPropuesta:
         """Pide una combinación nueva; nunca lanza, como `decidir` y `narrar`.

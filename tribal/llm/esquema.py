@@ -17,6 +17,7 @@ from typing import Any, cast, get_args
 
 from tribal.core.acciones import NombreAccion
 from tribal.culture.arbol import RAMAS
+from tribal.culture.lenguaje import registro
 
 #: Vocabulario real del motor; no se duplican los strings a mano.
 ACCIONES: tuple[str, ...] = get_args(NombreAccion)
@@ -69,6 +70,23 @@ SISTEMA_NARRACION = (
 )
 #: JSON schema de la narración. El campo es libre; el esqueleto no.
 ESQUEMA_NARRACION: dict[str, Any] = {
+    "type": "object",
+    "properties": {"texto": {"type": "string"}},
+    "required": ["texto"],
+    "additionalProperties": False,
+}
+
+#: Conversador (concepto §6): la réplica a lo que acaba de decir otro.
+SISTEMA_DIALOGO = (
+    "Eres un homínido de una tribu paleolítica y contestas a lo que acaba de "
+    "decirte alguien del grupo. Obedece el registro que se te indica: `gestos` "
+    "es un gesto sin palabras, `proto_palabras` son dos o tres palabras y "
+    "`vocabulario` es una frase completa. Devuelve solo un objeto JSON con el "
+    "campo texto."
+)
+#: JSON schema de la réplica. Solo `texto`: el motor impone después el registro,
+#: y el sobre `{texto}` es el mismo que ya despachan los backends de test.
+ESQUEMA_DIALOGO: dict[str, Any] = {
     "type": "object",
     "properties": {"texto": {"type": "string"}},
     "required": ["texto"],
@@ -237,6 +255,35 @@ def construir_prompt_narracion(
             "role": "user",
             "content": f"Hito: {hito}\nEstado: {estado}\nEscribe una sola frase y responde "
             "con el JSON del esquema.",
+        },
+    ]
+
+
+def construir_prompt_dialogo(
+    hablante: int,
+    oyente: int,
+    nivel_lenguaje: int,
+    previo: str,
+    contexto: Mapping[str, Any] | str,
+) -> list[dict[str, str]]:
+    """Mensajes de `/api/chat` para la réplica de un diálogo.
+
+    El registro viaja en el prompt para que el modelo no gaste palabras de más,
+    pero quien manda es el motor: `culture.lenguaje.formatear` recorta la
+    respuesta al mismo nivel, así que el prompt no puede ampliarlo.
+    """
+    estado = (
+        contexto
+        if isinstance(contexto, str)
+        else json.dumps(contexto, ensure_ascii=False, sort_keys=True)
+    )
+    return [
+        {"role": "system", "content": SISTEMA_DIALOGO},
+        {
+            "role": "user",
+            "content": f"Hablante: {hablante}\nOyente: {oyente}\n"
+            f"Registro: {registro(nivel_lenguaje)}\nTurno previo: {previo}\n"
+            f"Estado: {estado}\nResponde con el JSON del esquema.",
         },
     ]
 

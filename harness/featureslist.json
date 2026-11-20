@@ -912,11 +912,14 @@
         "un dialogo de al menos 2 turnos asociado a dos individuos, indexado en memoria",
         "la complejidad del texto depende de la rama lenguaje: sin proto_palabras gestos, con vocabulario sintaxis"
       ],
-      "status": "pending",
+      "status": "done",
       "depends_on": [
         "MEM-LOOP",
         "PERSONA"
-      ]
+      ],
+      "started": "2026-11-20",
+      "review_rounds": 1,
+      "closed": "2026-11-20"
     },
     {
       "id": "CONTENIDO",

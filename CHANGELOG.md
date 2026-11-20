@@ -12,6 +12,7 @@ añade aquí una entrada por cada feature cerrada del arnés.
 
 ### Añadido
 
+- dialogo de dos turnos con registro por rama (HABLA)
 - prompt por individuo con genoma, habilidades, saliencia e hitos (PERSONA)
 - feat: memoria con texto, narracion y filtro por individuo (MEM-LOOP)
 - feat: estado discarded, revive y remove (HARNESS-REMOVE)

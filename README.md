@@ -1,7 +1,7 @@
 # 🏹 Tribal
 
 ![Python](https://img.shields.io/badge/Python-3.12+-blue?logo=python&logoColor=white)
-![Version](https://img.shields.io/badge/Version-0.1.42-green)
+![Version](https://img.shields.io/badge/Version-0.1.43-green)
 ![Author](https://img.shields.io/badge/Author-Pedro0020-blueviolet)
 
 > Una banda de homínidos despierta en un mundo hostil sin nada y, generación tras generación, **la civilización aparece sola**.
@@ -421,11 +421,31 @@ vuelo (4 por defecto), así que en partidas largas una parte de los hitos queda
 sin frase (p. ej. 34 entradas / 18 narradas en 6000 ticks) y lo que llega
 después de cerrar la cola se descarta. El hecho nunca se pierde; la frase sí.
 
-El diálogo no se narra: es lo que el individuo dijo en la decisión, y se asocia
-a él (`tipo="dialogo"`, `individuo_id`). `Diario.ultimas(n)` ordena **por
-`tick`** (estable para empates), no por orden de llegada: una decisión
-asíncrona que aterriza tarde puede anotar un tick anterior al último hito, y el
-diario sigue cronológico. `resumen()["diario"]` publica `{entradas, narradas,
+**El diálogo es de dos turnos cuando hay interlocutor.** El turno 1 es el
+`dialogo` que ya traía la decisión y entra en el diario **en el instante en que
+se habla**, ya recortado al registro: si la réplica llega, se le pega debajo
+(una sola entrada `A: …` / `B: …`, `tipo="dialogo"`, `individuo_id` =
+hablante); si no llega —cierre, guardado, timeout o error del modelo—, el turno
+1 se queda solo y no se inventa contestación. El texto se indexa dos veces
+—`dialogo_N` para el hablante y `dialogo_N_b` para el oyente—, así que los dos
+lo recuperan de su propia memoria. Sin vecino, sin hueco en vuelo o sin
+cadencia, se anota el turno 1 solo. Un diálogo no se narra: es lo que alguien
+dijo, no la frase del cronista, así que su entrada queda con `narrada=false` y
+sin `narrador_id`.
+
+**El registro lo impone la rama `lenguaje`, no el modelo**
+(`tribal/culture/lenguaje.py`): sin `proto_palabras` no hay palabras —el motor
+pone el gesto—, con `proto_palabras` la frase se recorta a tres palabras y con
+`vocabulario` pasa entera. Un modelo elocuente no adelanta el lenguaje de la
+tribu ni cuando la réplica no llega ni en las últimas palabras de quien habló
+antes de morir. La réplica es una inferencia más, con cadencia propia
+(`DIALOGO_CADA_TICKS`) y el mismo presupuesto en vuelo, y no caduca: no decide
+nada, completa un turno 1 que ya está anotado.
+
+`Diario.ultimas(n)` ordena **por `tick`** (estable para empates), no por orden
+de llegada: una decisión asíncrona que aterriza tarde puede anotar un tick
+anterior al último hito, y el diario sigue cronológico.
+`resumen()["diario"]` publica `{entradas, narradas,
 dialogos, ultimas}` con las últimas tres entradas ya ordenadas; el `resumen()`
 legible de `run` imprime esas tres y `report diary` usa la misma vista.
 

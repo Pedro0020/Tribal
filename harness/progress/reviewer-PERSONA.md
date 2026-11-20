@@ -53,6 +53,7 @@ en el contexto real de `_encolar_dilema`; `test_los_hitos_propios_sobreviven_a_r
 - `uv run python -m agents --json run doctor checkup` → `7/7 verificaciones superadas`
 - `uv run python -m agents --json run secrets scan` → 13 hallazgos, **todos preexistentes** en `agents/tests/test_redaction.py` (9) y
   `agents/tests/test_secrets_agent.py` (4), fixtures del detector de secretos; ninguno en `tribal/` ni en los ficheros del diff.
+- `uv run python -m agents --json run test coverage_report` → **timeout interno de 600 s** del propio agente ("superó el timeout de 600s") al correr la suite con `--cov`; no es un fallo de la feature: la puerta ya ejecutó pytest tests/ completo en verde (508 passed). No condiciona el veredicto.
 - `uv run python -m agents --json run review review_package` → 49 ficheros; sin hallazgos nuevos en `tribal/llm/persona.py`; los `long_function`
   de `tribal/sim.py` son preexistentes (`__init__`, `step`, `resumen`, `_aplicar_contadores` ya superaba el umbral antes de las 3 líneas nuevas).
 
