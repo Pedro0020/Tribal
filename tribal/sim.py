@@ -32,11 +32,13 @@ from tribal.core.modelos import (
 from tribal.culture import beneficios as modulo_beneficios
 from tribal.culture import lenguaje, tradiciones, transmision
 from tribal.culture import propuestas as modulo_propuestas
+from tribal.culture import relato as modulo_relato
 from tribal.culture.arbol import Nodo
 from tribal.culture.combinaciones import COMBINACIONES
 from tribal.culture.diario import Diario
 from tribal.culture.grafo import Grafo
 from tribal.culture.propuestas import PropuestaInvalida
+from tribal.culture.relato import RelatoInvalido
 from tribal.llm import candidatas as modulo_candidatas
 from tribal.llm.cola import (
     ColaLLM,
@@ -44,9 +46,11 @@ from tribal.llm.cola import (
     PeticionDialogo,
     PeticionNarracion,
     PeticionNodo,
+    PeticionRelato,
     PropuestaNodo,
     Respuesta,
     TextoDialogo,
+    TextoRelato,
 )
 from tribal.llm.embeddings import IndiceRecuerdos, Recuerdo, embedder_por_defecto
 from tribal.store.repositorio import BaseInvalida, Repositorio
@@ -264,6 +268,12 @@ class Simulacion:
         self.propuestas_por_origen: dict[str, int] = {"combinacion": 0, "llm": 0}
         self._propuestas_rechazos: dict[str, int] = {}
         self._propuesta_pedida_tick = -PROPUESTA_CADA_TICKS
+        #: Relatos de mito y rito (E3): cuántos se pidieron y cuántos llegaron a
+        #: escribir el nodo. El motor valida con `tribal.culture.relato`; un
+        #: texto vacío o un nodo que ya tiene relato no toca el grafo.
+        self.relatos_solicitados = 0
+        self.relatos_aplicados = 0
+        self.relatos_rechazados = 0
         #: Último tick en que se pidió una réplica de diálogo (cadencia propia:
         #: una conversación son dos inferencias y no puede comerse la cola).
         self._dialogo_pedido_tick = -DIALOGO_CADA_TICKS
@@ -536,6 +546,9 @@ class Simulacion:
             "propuestas_por_origen": dict(self.propuestas_por_origen),
             "propuestas_rechazos": dict(self._propuestas_rechazos),
             "propuesta_pedida_tick": self._propuesta_pedida_tick,
+            "relatos_solicitados": self.relatos_solicitados,
+            "relatos_aplicados": self.relatos_aplicados,
+            "relatos_rechazados": self.relatos_rechazados,
             "dialogo_pedido_tick": self._dialogo_pedido_tick,
             "saliencia_acumulada": {str(k): v for k, v in self._saliencia_acumulada.items()},
             "sin_portadores": dict(self._sin_portadores),
@@ -605,6 +618,11 @@ class Simulacion:
             str(clave): int(valor) for clave, valor in datos["propuestas_rechazos"].items()
         }
         self._propuesta_pedida_tick = int(datos["propuesta_pedida_tick"])
+        # Claves nuevas desde CONTENIDO: una partida guardada antes las tiene a
+        # cero, que es el estado de una partida recién creada.
+        self.relatos_solicitados = int(datos.get("relatos_solicitados", 0))
+        self.relatos_aplicados = int(datos.get("relatos_aplicados", 0))
+        self.relatos_rechazados = int(datos.get("relatos_rechazados", 0))
         # Clave nueva desde HABLA: una partida guardada antes no la tiene y la
         # cadencia arranca como en una partida recién creada.
         self._dialogo_pedido_tick = int(datos.get("dialogo_pedido_tick", -DIALOGO_CADA_TICKS))
@@ -829,6 +847,8 @@ class Simulacion:
                 )
         for propuesta in self.cola.drenar_propuestas(self.mundo.tick):
             self._aplicar_propuesta(propuesta)
+        for relato in self.cola.drenar_relatos():
+            self._aplicar_relato(relato)
         vivos = {individuo.id: individuo for individuo in self.mundo.individuos}
         for respuesta in self.cola.drenar(self.mundo.tick):
             if respuesta.decision is None:
@@ -1092,6 +1112,70 @@ class Simulacion:
         self.propuestas_rechazadas += 1
         clave = motivo.split(":", 1)[0].strip() or "otro"
         self._propuestas_rechazos[clave] = self._propuestas_rechazos.get(clave, 0) + 1
+
+    def _solicitar_relato(self, nodo: Nodo, individuo: Individuo) -> None:
+        """Pide al modelo el relato de un mito o un rito recién nacido (E3).
+
+        El motor no lo escribe: encola el nodo y la historia de esta partida
+        —qué hitos han pasado, cuántos viven, en qué tick— para que el texto
+        dependa de lo que ocurrió y no del azar del muestreo. Sin hueco en la
+        cola, el nodo se queda con su descripción del árbol.
+        """
+        if self.cola is None or nodo.id not in modulo_relato.NODOS:
+            return
+        peticion = PeticionRelato(
+            id=self._peticion_id + 1,
+            tick=self.mundo.tick,
+            individuo_id=individuo.id,
+            nodo_id=nodo.id,
+            contexto={
+                "seed": self.mundo.seed,
+                "tick": self.mundo.tick,
+                "nodo": {
+                    "id": nodo.id,
+                    "titulo": nodo.titulo,
+                    "rama": nodo.rama,
+                    "requisitos": list(nodo.requisitos),
+                },
+                "hitos": sorted(self._hitos_vistos),
+                "poblacion": self.poblacion,
+                "estacion": self.mundo.estacion,
+            },
+        )
+        if self.cola.solicitar_relato(peticion):
+            self._peticion_id += 1
+            self.relatos_solicitados += 1
+
+    def _aplicar_relato(self, respuesta: TextoRelato) -> None:
+        """Escribe el relato en su nodo y lo indexa como memoria tribal (E3).
+
+        El motor no confía en el modelo: `culture.relato` comprueba que el nodo
+        sea simbólico, que siga activo y que no tenga ya relato. Un texto que
+        no pasa no toca el grafo; solo suma un rechazo.
+        """
+        try:
+            nodo = modulo_relato.validar(self.grafo, respuesta.nodo_id, respuesta.texto)
+        except RelatoInvalido:
+            self.relatos_rechazados += 1
+            return
+        self.relatos_aplicados += 1
+        # El mito es de la tribu, no de quien lo pidió: memoria tribal (D1/D3)
+        # para que cualquiera lo recupere. No sustituye al recuerdo del nodo.
+        self._registrar_recuerdo(
+            f"relato_{nodo.id}",
+            nodo.contenido,
+            tipo="relato",
+            tick=respuesta.tick,
+        )
+
+    @property
+    def relatos_llm(self) -> dict[str, Any]:
+        """Resumen serializable del canal de contenido simbólico (E3)."""
+        return {
+            "solicitados": self.relatos_solicitados,
+            "aplicados": self.relatos_aplicados,
+            "rechazados": self.relatos_rechazados,
+        }
 
     @property
     def propuestas_llm(self) -> dict[str, Any]:
@@ -1421,6 +1505,9 @@ class Simulacion:
             f"{nodo.rama} {nodo.id} {nodo.titulo} practicando {accion}",
             tipo="nodo",
         )
+        # Un mito o un rito no nacen con la descripción del árbol: el relato lo
+        # pone el modelo (E3) y el motor lo valida al aplicarlo.
+        self._solicitar_relato(nodo, individuo)
         return True
 
     def _hito_nodo(self, nodo: Nodo, individuo: Individuo) -> None:

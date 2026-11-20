@@ -135,6 +135,32 @@ class TextoDialogo:
     texto: str
 
 
+@dataclass(frozen=True, slots=True)
+class PeticionRelato:
+    """El relato de un nodo simbólico (E3). No decide nada y no caduca.
+
+    Un mito que el modelo cuenta tarde sigue describiendo el mismo rito: el
+    nodo ya nació, así que el texto no pierde validez por esperar.
+    """
+
+    id: int
+    tick: int
+    individuo_id: int
+    nodo_id: str
+    contexto: Mapping[str, Any]
+
+
+@dataclass(frozen=True, slots=True)
+class TextoRelato:
+    """Lo que devolvió el que cuenta el mito: el texto y a qué nodo pertenece."""
+
+    id: int
+    individuo_id: int
+    nodo_id: str
+    tick: int
+    texto: str
+
+
 class ColaLLM:
     """Hilo dedicado + dos colas acotadas. `sincrona` existe para los tests."""
 
@@ -155,12 +181,13 @@ class ColaLLM:
         self.ventana = ventana
         self.sincrona = sincrona
         self._peticiones: queue.Queue[
-            Peticion | PeticionNarracion | PeticionNodo | PeticionDialogo | None
+            Peticion | PeticionNarracion | PeticionNodo | PeticionDialogo | PeticionRelato | None
         ] = queue.Queue(maxsize=max_en_vuelo)
         self._resultados: queue.Queue[Respuesta] = queue.Queue(maxsize=max_en_vuelo * 2)
         self._textos: queue.Queue[TextoNarrado] = queue.Queue(maxsize=max_en_vuelo * 2)
         self._propuestas: queue.Queue[PropuestaNodo] = queue.Queue(maxsize=max_en_vuelo * 2)
         self._dialogos: queue.Queue[TextoDialogo] = queue.Queue(maxsize=max_en_vuelo * 2)
+        self._relatos: queue.Queue[TextoRelato] = queue.Queue(maxsize=max_en_vuelo * 2)
         self._cerrojo = threading.Lock()
         self._hilo: threading.Thread | None = None
         self._cerrada = False
@@ -177,6 +204,7 @@ class ColaLLM:
         self._textos_sincronos: list[TextoNarrado] = []
         self._propuestas_sincronas: list[PropuestaNodo] = []
         self._dialogos_sincronos: list[TextoDialogo] = []
+        self._relatos_sincronos: list[TextoRelato] = []
 
     def encolar(self, peticion: Peticion) -> bool:
         """Acepta la petición si hay hueco. Nunca bloquea; `False` si está lleno."""
@@ -360,6 +388,49 @@ class ColaLLM:
                     break
         return sorted(pendientes, key=lambda item: (item.tick, item.id))
 
+    def solicitar_relato(self, peticion: PeticionRelato) -> bool:
+        """Pide el relato de un nodo simbólico sin bloquear (E3).
+
+        Comparte el presupuesto en vuelo con el resto de canales: si no hay
+        hueco, el nodo se queda con la descripción del árbol y el motor no
+        escribe el mito por su cuenta.
+        """
+        if self._cerrada:
+            return False
+        if self.sincrona:
+            self._relatos_sincronos.append(self._resolver_relato(peticion))
+            return True
+
+        self._arrancar()
+        with self._cerrojo:
+            if self._en_vuelo >= self.max_en_vuelo:
+                return False
+            self._en_vuelo += 1
+        try:
+            self._peticiones.put_nowait(peticion)
+        except queue.Full:  # el contador y la cola discrepan: no se acepta
+            with self._cerrojo:
+                self._en_vuelo -= 1
+            return False
+        return True
+
+    def drenar_relatos(self) -> list[TextoRelato]:
+        """Relatos ya resueltos, sin bloquear; ninguno caduca.
+
+        Un relato no actúa sobre el mundo: describe un nodo que ya nació, así
+        que una inferencia lenta no lo invalida.
+        """
+        if self.sincrona:
+            pendientes, self._relatos_sincronos = self._relatos_sincronos, []
+        else:
+            pendientes = []
+            while True:
+                try:
+                    pendientes.append(self._relatos.get_nowait())
+                except queue.Empty:
+                    break
+        return sorted(pendientes, key=lambda item: (item.tick, item.id))
+
     def registrar_aplicada(self) -> None:
         """El bucle aplicó la decisión; solo la cola lleva la cuenta."""
         with self._cerrojo:
@@ -406,6 +477,7 @@ class ColaLLM:
                 self._descartar_textos()
                 self._descartar_propuestas()
                 self._descartar_dialogos()
+                self._descartar_relatos()
                 return self._hilo is None or not self._hilo.is_alive()
             self._cerrada = True
 
@@ -416,6 +488,7 @@ class ColaLLM:
             self._descartar_textos()
             self._descartar_propuestas()
             self._descartar_dialogos()
+            self._descartar_relatos()
             return True
 
         # Lo aceptado y no empezado no se va a inferir: se descarta sin gastar
@@ -442,6 +515,7 @@ class ColaLLM:
         self._descartar_textos()
         self._descartar_propuestas()
         self._descartar_dialogos()
+        self._descartar_relatos()
         return not hilo.is_alive()
 
     def _descartar_resultados(self) -> None:
@@ -526,6 +600,21 @@ class ColaLLM:
                 with self._cerrojo:
                     self._en_vuelo = max(0, self._en_vuelo - 1)
                 continue
+            if isinstance(trabajo, PeticionRelato):
+                try:
+                    relato = self._resolver_relato(trabajo)
+                except Exception:  # el worker no puede morir: el nodo se queda igual
+                    relato = TextoRelato(
+                        id=trabajo.id,
+                        individuo_id=trabajo.individuo_id,
+                        nodo_id=trabajo.nodo_id,
+                        tick=trabajo.tick,
+                        texto="",
+                    )
+                self._guardar_relato(relato)
+                with self._cerrojo:
+                    self._en_vuelo = max(0, self._en_vuelo - 1)
+                continue
             peticion = trabajo
             try:
                 respuesta = self._resolver(peticion)
@@ -596,6 +685,16 @@ class ColaLLM:
             texto=resultado.texto,
         )
 
+    def _resolver_relato(self, peticion: PeticionRelato) -> TextoRelato:
+        resultado = self.cliente.relatar(peticion.contexto)
+        return TextoRelato(
+            id=peticion.id,
+            individuo_id=peticion.individuo_id,
+            nodo_id=peticion.nodo_id,
+            tick=peticion.tick,
+            texto=resultado.texto,
+        )
+
     def _guardar_texto(self, texto: TextoNarrado) -> None:
         """Deposita la frase; si no cabe, el diario conserva el hito sin narrar."""
         with contextlib.suppress(queue.Full):
@@ -610,6 +709,11 @@ class ColaLLM:
         """Deposita la réplica; si no cabe, el intercambio se queda en un turno."""
         with contextlib.suppress(queue.Full):
             self._dialogos.put_nowait(dialogo)
+
+    def _guardar_relato(self, relato: TextoRelato) -> None:
+        """Deposita el relato; si no cabe, el nodo se queda con su descripción."""
+        with contextlib.suppress(queue.Full):
+            self._relatos.put_nowait(relato)
 
     def _descartar_textos(self) -> None:
         """Vacía lo narrado y no leído: al cerrar nadie va a aplicarlo."""
@@ -637,3 +741,12 @@ class ColaLLM:
             except queue.Empty:
                 break
         self._dialogos_sincronos = []
+
+    def _descartar_relatos(self) -> None:
+        """Vacía los relatos y no leídos: al cerrar nadie va a escribirlos."""
+        while True:
+            try:
+                self._relatos.get_nowait()
+            except queue.Empty:
+                break
+        self._relatos_sincronos = []

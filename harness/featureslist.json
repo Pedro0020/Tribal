@@ -741,9 +741,10 @@
         "Un test demuestra que la ventaja del descubridor es condicional al contexto, no permanente",
         "uv run pytest -q pasa"
       ],
-      "status": "blocked",
+      "status": "discarded",
       "depends_on": [],
-      "blocked_reason": "duplicado de UTIL-001 (done): utilidad situacional ya implementada; pasar a discarded cuando exista harness discard"
+      "discarded_reason": "duplicado de UTIL-001 (done): la utilidad situacional ya esta implementada; el block ya lo dejaba escrito",
+      "discarded_on": "2026-11-20"
     },
     {
       "id": "EMER-003",
@@ -755,9 +756,10 @@
         "Un divergente que prueba el recurso nuevo sobrevive mas que un conformista que insiste en el viejo (test)",
         "uv run pytest -q pasa"
       ],
-      "status": "blocked",
+      "status": "discarded",
       "depends_on": [],
-      "blocked_reason": "duplicado de AMB-001 (done): gradiente ambiental ya implementado; pasar a discarded cuando exista harness discard"
+      "discarded_reason": "duplicado de AMB-001 (done): el gradiente ambiental ya esta implementado; el block ya lo dejaba escrito",
+      "discarded_on": "2026-11-20"
     },
     {
       "id": "F2-CONTRATO",
@@ -929,10 +931,13 @@
         "un mito o rito con texto del LLM queda en el grafo con su contenido y es recuperable",
         "el contenido no es una plantilla fija: dos partidas con distinta historia producen contenido distinto"
       ],
-      "status": "pending",
+      "status": "done",
       "depends_on": [
         "PERSONA"
-      ]
+      ],
+      "started": "2026-11-20",
+      "review_rounds": 0,
+      "closed": "2026-11-20"
     },
     {
       "id": "INVENTOR",

@@ -24,6 +24,7 @@ from tribal.llm.esquema import (
     ESQUEMA_DIALOGO,
     ESQUEMA_NARRACION,
     ESQUEMA_PROPUESTA,
+    ESQUEMA_RELATO,
     ESQUEMA_RESPUESTA,
     Decision,
     ErrorValidacion,
@@ -31,6 +32,7 @@ from tribal.llm.esquema import (
     construir_prompt_dialogo,
     construir_prompt_narracion,
     construir_prompt_propuesta,
+    construir_prompt_relato,
     validar,
 )
 from tribal.llm.http import Transporte, transporte_http
@@ -86,6 +88,15 @@ class ResultadoPropuesta:
 @dataclass(frozen=True, slots=True)
 class ResultadoDialogo:
     """Lo que devuelve `conversar`: la réplica o el motivo por el que no la hay."""
+
+    estado: Estado
+    texto: str = ""
+    motivo: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class ResultadoRelato:
+    """Lo que devuelve `relatar`: el relato del nodo o por qué no lo hay."""
 
     estado: Estado
     texto: str = ""
@@ -230,6 +241,35 @@ class ClienteLLM:
         if isinstance(texto, ErrorValidacion):
             return ResultadoDialogo("error", motivo=texto.motivo)
         return ResultadoDialogo("ok", texto=texto)
+
+    def relatar(self, contexto: Mapping[str, Any] | str) -> ResultadoRelato:
+        """Pide el relato de un nodo simbólico; nunca lanza, como `narrar`.
+
+        El texto es del modelo (E3); que el nodo sea simbólico, que no tenga ya
+        relato y que el texto quepa lo valida `tribal.culture.relato` al
+        aplicarlo. Aquí solo se desenvuelve el sobre.
+        """
+        cuerpo: dict[str, Any] = {
+            "model": self.modelo,
+            "messages": construir_prompt_relato(contexto),
+            "format": ESQUEMA_RELATO,
+            "stream": False,
+            "options": {"temperature": TEMPERATURA, "num_predict": MAX_TOKENS * 2},
+        }
+        try:
+            estado, bruto = self._transporte(
+                "POST", f"{self.endpoint}/api/chat", cuerpo, self.timeout
+            )
+        except Exception as exc:  # conexión rechazada, timeout, transporte roto
+            return ResultadoRelato("degradado", motivo=f"transporte: {exc}")
+
+        if estado != 200:
+            return ResultadoRelato("degradado", motivo=f"http {estado}")
+
+        texto = _texto_de(bruto)
+        if isinstance(texto, ErrorValidacion):
+            return ResultadoRelato("error", motivo=texto.motivo)
+        return ResultadoRelato("ok", texto=texto)
 
     def proponer(self, contexto: Mapping[str, Any] | str) -> ResultadoPropuesta:
         """Pide una combinación nueva; nunca lanza, como `decidir` y `narrar`.

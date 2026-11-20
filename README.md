@@ -1,7 +1,7 @@
 # 🏹 Tribal
 
 ![Python](https://img.shields.io/badge/Python-3.12+-blue?logo=python&logoColor=white)
-![Version](https://img.shields.io/badge/Version-0.1.43-green)
+![Version](https://img.shields.io/badge/Version-0.1.44-green)
 ![Author](https://img.shields.io/badge/Author-Pedro0020-blueviolet)
 
 > Una banda de homínidos despierta en un mundo hostil sin nada y, generación tras generación, **la civilización aparece sola**.
@@ -499,6 +499,35 @@ publica `aciertos`, `acierto`, `corregidas` y `sin_decision`. En CI usa un
 prueba el contrato y el filtrado, no la calidad de `tribal-llm`; el acierto del
 modelo real se mide aparte con `--backend http`, y sin servicio el comando no
 revienta: las decisiones quedan `sin_decision` y la tribu sigue por instinto.
+
+### Contenido simbólico: el mito lo cuenta el modelo (E3)
+
+El árbol trae una **descripción** de cada nodo, pero un mito no es su
+descripción: es el relato que la tribu cuenta. Cuando nace un nodo simbólico
+—`ritual` o `mito`— la simulación encola una petición más
+(`cola.solicitar_relato`) con el nodo y **la historia de la partida** —hitos
+vistos, población, tick, estación, semilla— y, cuando llega, el texto se escribe
+en el `Nodo` (`Grafo.anotar_contenido`) y se indexa como memoria **tribal**
+(`relato_<nodo>`, `tipo="relato"`), así que cualquiera lo recupera.
+
+El motor valida antes de escribir (`tribal/culture/relato.py`): solo los nodos
+simbólicos, solo mientras el nodo siga activo y con la descripción del árbol
+—un mito ya contado no se reescribe—, y el texto se recorta a
+`MAX_TEXTO = 240`. `origen`, `autor` y `tick` no cambian: el relato no toca el
+KPI de emergencia. Sin hueco en la cola, sin LLM o con el servicio caído el
+nodo se queda con su descripción y no se pierde nada del motor. El contenido
+viaja con la partida porque vive en el `Nodo`: SQLite (`nodos.contenido`), el
+volcado markdown y la memoria lo conservan; el informe JSON sigue publicando
+solo los metadatos del nodo. `Simulacion.relatos_llm` cuenta solicitados,
+aplicados y rechazados del canal.
+
+El texto lo aporta el modelo; el motor no tiene plantilla. Con `--llm stub` el
+texto sale de un banco fijo de seis frases elegidas por hash del prompt: la
+corrida es reproducible, pero **dos semillas pueden acabar con el mismo
+relato**. Que el contenido siga a la historia se prueba en los tests con un
+backend guionizado que responde a lo que lee del prompt
+(`test_dos_partidas_con_historia_distinta_escriben_relatos_distintos`), no con
+el stub.
 
 ### Arranque de Ollama y el modelo `tribal-llm`
 

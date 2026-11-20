@@ -5,7 +5,9 @@ El grafo de cultura: nodos descubiertos, aristas y el KPI de emergencia.
 requisitos están activos, y nace ya con su `origen` (concepto §8b), que es un
 dato de nacimiento. `Nodo` es `frozen`, así que no hay setter que lo reescriba
 después; volver a descubrir el mismo nodo es idempotente y devuelve el que ya
-existía, con su autor y su tick originales.
+existía, con su autor y su tick originales. La única escritura posterior es
+`anotar_contenido`: el relato que el modelo pone al mito o al rito (E3), que no
+toca `origen`, `autor` ni `tick`.
 
 `pct_fuera_arbol` es el KPI de `objetivo.md` §3.2: porcentaje de nodos activos
 de origen `combinacion`, `interaccion` o `llm` — los niveles 1 y 2 de concepto
@@ -147,6 +149,20 @@ class Grafo:
         self.nodos[nodo.id] = nodo
         self.aristas.extend(Arista(requisito, nodo.id) for requisito in nodo.requisitos)
         return nodo
+
+    def anotar_contenido(self, nodo_id: str, contenido: str) -> Nodo:
+        """Sustituye el `contenido` del nodo por el relato del modelo (E3).
+
+        Solo el texto: `origen`, `autor` y `tick` siguen siendo de nacimiento,
+        que es lo que mide la emergencia (concepto §8b). Quién puede escribir
+        qué lo decide `tribal.culture.relato`; aquí solo se cambia la frase.
+        """
+        nodo = self.nodos.get(nodo_id)
+        if nodo is None:
+            raise ValueError(f"nodo desconocido: {nodo_id!r}")
+        anotado = replace(nodo, contenido=contenido)
+        self.nodos[nodo_id] = anotado
+        return anotado
 
     def avanzar(self, rama: Rama, autor: int, tick: int) -> Nodo | None:
         """Descubre el primer nodo no descubierto de `rama` cuyos requisitos se cumplen.

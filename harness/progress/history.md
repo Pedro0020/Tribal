@@ -1945,3 +1945,35 @@ $ veredicto reviewer (ronda 2): aprobado
 ```
 
 </details>
+- **Descartada:** EMER-002 — Utilidad situacional: el beneficio depende del contexto · 2026-11-20 · motivo: duplicado de UTIL-001 (done): la utilidad situacional ya esta implementada; el block ya lo dejaba escrito
+- **Descartada:** EMER-003 — Gradiente ambiental: la crisis cambia que conducta paga · 2026-11-20 · motivo: duplicado de AMB-001 (done): el gradiente ambiental ya esta implementado; el block ya lo dejaba escrito
+
+## CONTENIDO — Contenido simbolico real
+
+- **Cerrada:** 2026-11-20
+- **Verificación:** ./init.sh en verde · 537 passed in 638.34s (0:10:38)
+- **Cambios:** tribal/culture/relato.py (nuevo), tribal/culture/grafo.py (anotar_contenido), tribal/llm/esquema.py, tribal/llm/cliente.py, tribal/llm/cola.py, tribal/sim.py, tests/test_contenido.py (nuevo, 10 tests), tests/test_diario.py (backend falso), README
+- **Decisiones:** Canal relato asincrono: el modelo aporta el texto, el motor valida (nodo simbolico y activo, aun con la descripcion del arbol, tope 240) y escribe; no hay plantilla. Se indexa memoria tribal relato_<nodo>. El contexto del prompt lleva hitos, poblacion, tick, estacion y seed, que es lo que hace que la historia cambie el contenido. Un relato en vuelo se pierde al guardar: solo enriquece, el nodo conserva su descripcion.
+- **Pendiente:** _(nada)_
+
+<details><summary>Evidencia</summary>
+
+```
+$ uv run python -m agents --json run harness gate
+success: true | ready: true | errors: 0 | warnings: 0 | ENTORNO LISTO
+pytest: 537 passed in 654.30s (0:10:54)
+
+$ uv run ruff check tribal/ tests/ agents/   -> All checks passed!
+$ uv run ruff format --check tribal/ tests/  -> 98 files already formatted
+$ uv run mypy tribal/ tests/                 -> Success: no issues found in 98 source files
+
+$ veredicto reviewer: aprobado
+- run(1500, seed, headless=True) con backend falso: ritual y mito con el texto del modelo
+  (identico caracter a caracter, != ARBOL), recuperables como relato_<nodo> (tipo relato, individuo None)
+- guardar -> reanudar conserva texto y contadores; export obsidian escribe el relato en nodos/mito.md
+- criterio 2 con mutacion: contexto constante hace caer el test; seeds 42 vs 7 -> prompts y textos
+  distintos; misma semilla x2 -> prompt y texto identicos
+- fallos (timeout, 500, esquema invalido, vacio, nodo no simbolico, cola llena): nodo intacto, sube rechazados
+```
+
+</details>

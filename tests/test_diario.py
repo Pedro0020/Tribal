@@ -312,6 +312,7 @@ def test_el_dialogo_de_una_decision_se_asocia_a_su_individuo() -> None:
 def test_con_backend_falso_cada_hito_y_el_dialogo_quedan_en_el_diario() -> None:
     """Los cuatro hitos del criterio y el diálogo, con un backend de mentira."""
     narraciones: list[str] = []
+    relatos: list[str] = []
 
     def transporte(
         _metodo: str,
@@ -322,7 +323,12 @@ def test_con_backend_falso_cada_hito_y_el_dialogo_quedan_en_el_diario() -> None:
         formato = (cuerpo or {}).get("format")
         propiedades = formato.get("properties") if isinstance(formato, dict) else None
         if isinstance(propiedades, dict) and "texto" in propiedades:
-            narraciones.append("narracion")
+            # El cronista y el que cuenta el mito comparten el sobre `{texto}`:
+            # el encargo del prompt es lo que distingue los dos canales.
+            if "Cuenta el relato" in (cuerpo or {})["messages"][-1]["content"]:
+                relatos.append("relato")
+            else:
+                narraciones.append("narracion")
             return _ollama({"texto": "lo vieron y desde entonces lo cuentan"})
         return _ollama(_cuerpo_decision("beber", dialogo="bebo yo primero"))
 
@@ -348,6 +354,8 @@ def test_con_backend_falso_cada_hito_y_el_dialogo_quedan_en_el_diario() -> None:
     assert all(entrada.narrada for entrada in simulacion.diario.entradas)
     assert all(entrada.individuo_id == individuo.id for entrada in simulacion.diario.entradas)
     assert len(narraciones) == 4
+    # El rito nace con su relato (E3): un quinto texto, pero no una narración.
+    assert len(relatos) == 1
 
     assert simulacion.cola is not None
     assert simulacion.cola.encolar(

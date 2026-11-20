@@ -93,6 +93,22 @@ ESQUEMA_DIALOGO: dict[str, Any] = {
     "additionalProperties": False,
 }
 
+#: El que cuenta el mito (E3): el motor le da el nodo y lo que ha pasado.
+SISTEMA_RELATO = (
+    "Eres quien cuenta los mitos de una tribu paleolítica. Te doy un nodo de "
+    "su cultura recién nacido —un rito o un mito— y lo que la tribu ha vivido: "
+    "escribe su relato en tercera persona, en dos o tres frases, atado a esos "
+    "hechos. No expliques el encargo. Devuelve solo un objeto JSON con el campo "
+    "texto."
+)
+#: JSON schema del relato. Como el del cronista, solo `texto`: el motor valida.
+ESQUEMA_RELATO: dict[str, Any] = {
+    "type": "object",
+    "properties": {"texto": {"type": "string"}},
+    "required": ["texto"],
+    "additionalProperties": False,
+}
+
 #: Inventor de concepto §10: propone un cruce, no escribe en el grafo.
 SISTEMA_PROPUESTA = (
     "Eres un inventor de una tribu paleolítica. Propón una técnica nueva que "
@@ -284,6 +300,27 @@ def construir_prompt_dialogo(
             "content": f"Hablante: {hablante}\nOyente: {oyente}\n"
             f"Registro: {registro(nivel_lenguaje)}\nTurno previo: {previo}\n"
             f"Estado: {estado}\nResponde con el JSON del esquema.",
+        },
+    ]
+
+
+def construir_prompt_relato(contexto: Mapping[str, Any] | str) -> list[dict[str, str]]:
+    """Mensajes de `/api/chat` para el que cuenta el mito o el rito (E3).
+
+    El contexto es plano —el nodo y la historia de la partida—, nunca objetos
+    vivos del mundo: el modelo pone el texto y el motor lo valida con el grafo
+    de este tick.
+    """
+    estado = (
+        contexto
+        if isinstance(contexto, str)
+        else json.dumps(contexto, ensure_ascii=False, sort_keys=True)
+    )
+    return [
+        {"role": "system", "content": SISTEMA_RELATO},
+        {
+            "role": "user",
+            "content": f"Estado: {estado}\nCuenta el relato y responde con el JSON del esquema.",
         },
     ]
 
