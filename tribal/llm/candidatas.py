@@ -17,6 +17,7 @@ decisión: no es un caso normal, pero está definido.
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from typing import Any, cast
 
 from tribal.agents import instinto
@@ -24,23 +25,26 @@ from tribal.agents import necesidades as nec
 from tribal.core import acciones, recursos
 from tribal.core.acciones import Accion, NombreAccion
 from tribal.core.modelos import Individuo, Mundo, TipoRecurso, TipoTile
+from tribal.llm import persona
 
 #: Techo del contrato: el modelo elige entre 2 y 4, nunca entre todo el vocabulario.
 MAX_CANDIDATAS = 4
 
 
-def estado_para(individuo: Individuo, mundo: Mundo) -> dict[str, Any]:
+def estado_para(individuo: Individuo, mundo: Mundo, *, hitos: Iterable[str] = ()) -> dict[str, Any]:
     """Estado serializable y sus hechos de viabilidad, sin objetos vivos.
 
     Es lo que viaja al prompt y lo que lee la validación del motor: si el
     modelo elige `huir` sin amenaza, el motor lo ve en `amenaza` y corrige.
+    Lleva además `persona`: dos individuos en la misma situación no reciben el
+    mismo prompt porque no son la misma persona (auditoría C1).
     """
     agua = recursos.mas_cercano(mundo, individuo, (TipoRecurso.AGUA,))
     comida = recursos.mas_cercano(mundo, individuo, (TipoRecurso.BAYAS, TipoRecurso.CAZA))
     amenaza = instinto.depredador_cercano(individuo, mundo)
     bosque = acciones.junto_a(mundo, individuo, TipoTile.BOSQUE)
     agua_cerca = acciones.junto_a(mundo, individuo, TipoTile.AGUA)
-    return {
+    estado: dict[str, Any] = {
         "tick": mundo.tick,
         "individuo": individuo.id,
         "energia": round(individuo.necesidades.energia, 1),
@@ -53,6 +57,8 @@ def estado_para(individuo: Individuo, mundo: Mundo) -> dict[str, Any]:
         "bosque": bosque,
         "agua_cerca": agua_cerca,
     }
+    estado["persona"] = persona.describir(individuo, hitos)
+    return estado
 
 
 def candidatas(individuo: Individuo, mundo: Mundo) -> list[Accion]:

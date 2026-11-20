@@ -68,6 +68,10 @@ SITIOS_CON_TEMPERAMENTO = {
     # Persistencia (F3-001): etiqueta el temperamento en la columna
     # `personalidad` del guardado. Medición para consultar, no conducta.
     ("tribal/store/repositorio.py", "_fila_individuo"),
+    # Prompt del decididor (auditoría C1): clasifica el temperamento que viaja
+    # en `persona` para que el LLM decida como ese individuo. Describe, no
+    # cambia ninguna regla del motor.
+    ("tribal/llm/persona.py", "describir"),
 }
 
 

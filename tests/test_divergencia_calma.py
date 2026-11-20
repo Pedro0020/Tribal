@@ -267,6 +267,10 @@ SITIOS_CON_DIVERGENCIA = {
     # Persistencia (F3-001): serializa el genoma para guardarlo en SQLite. Lee el
     # rasgo para escribirlo, no para decidir: el repositorio no muta el mundo.
     ("tribal/store/repositorio.py", "_fila_individuo"),
+    # Prompt del decididor (auditoría C1): describe la persona —genoma,
+    # temperamento, saber, saliencia e hitos— para que el LLM elija como ese
+    # individuo. Es texto, no conducta: ninguna regla del motor lee el resultado.
+    ("tribal/llm/persona.py", "_rasgos"),
 }
 
 
@@ -306,6 +310,11 @@ def test_el_rasgo_solo_se_lee_donde_es_conducta() -> None:
     for ruta in sorted(RAIZ.glob("tribal/**/*.py")):
         relativa = ruta.relative_to(RAIZ).as_posix()
         if relativa == "tribal/core/genoma.py":
+            continue
+        # `persona._rasgos` publica el rasgo como clave del JSON que lee el LLM;
+        # lo lee por atributo (la lista blanca de arriba), nunca por `getattr`
+        # con cadena ni para un umbral. Es descripción, no conducta.
+        if relativa == "tribal/llm/persona.py":
             continue
         for nodo in ast.walk(ast.parse(ruta.read_text(encoding="utf-8"))):
             if isinstance(nodo, ast.Constant) and nodo.value == "divergencia":

@@ -1900,3 +1900,19 @@ $ uv run mypy tribal/ tests/                -> Success: no issues found in 92 so
 ```
 
 </details>
+
+## PERSONA — Prompt por individuo
+
+- **Cerrada:** 2026-11-20
+- **Verificación:** ./init.sh en verde · 508 passed in 338.52s (0:05:38)
+- **Cambios:** tribal/llm/persona.py (nuevo), tribal/llm/candidatas.py, tribal/llm/esquema.py, tribal/sim.py, tests/test_persona.py (nuevo), tests/test_divergencia_calma.py, tests/test_puerta_f1.py, README.md, harness/progress/*-PERSONA.md
+- **Decisiones:** persona = genoma redondeado + temperamento + habilidades + saliencia + hitos (max 4, sin duplicados); hitos propios = motivos de saliencia anotados por el funil unico Simulacion._premiar (no se toca Individuo ni store); persistencia tolerante con .get para saves viejos; SISTEMA menciona persona sin cambiar el contrato de 4 campos; validacion del motor sigue leyendo solo el estado fisico
+- **Pendiente:** _(nada)_
+
+<details><summary>Evidencia</summary>
+
+```
+uv run pytest -q -> 1090 passed, 15 skipped in 404.22s (0:06:44), EXIT=0. harness gate -> ENTORNO LISTO, errors 0, warnings 0. Reviewer independiente: mutaciones (quitar persona, fijar genoma, _premiar sin anotar, _encolar_dilema sin hitos) hacen caer los tests; ruff check/format y mypy limpios.
+```
+
+</details>

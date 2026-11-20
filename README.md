@@ -1,7 +1,7 @@
 # 🏹 Tribal
 
 ![Python](https://img.shields.io/badge/Python-3.12+-blue?logo=python&logoColor=white)
-![Version](https://img.shields.io/badge/Version-0.1.41-green)
+![Version](https://img.shields.io/badge/Version-0.1.42-green)
 ![Author](https://img.shields.io/badge/Author-Pedro0020-blueviolet)
 
 > Una banda de homínidos despierta en un mundo hostil sin nada y, generación tras generación, **la civilización aparece sola**.
@@ -265,6 +265,14 @@ llama al cliente y deposita la respuesta en otra cola acotada. **El LLM nunca se
 llama desde el hilo del bucle**: el tick encola hasta `max_pensando` peticiones
 (4 por defecto, por saliencia) —solo si hay dilema real (sed y energía en
 conflicto, o salud crítica)— y recoge al final lo que haya llegado.
+
+El prompt de decidir no es el mismo para todos: el estado lleva una `persona`
+con los rasgos del genoma (`inteligencia`, `divergencia`, `fuerza`), el
+temperamento, las habilidades aprendidas, la saliencia y los hitos propios del
+individuo (`tribal/llm/persona.py`). El motor no lee esa descripción —la
+validación sigue mirando solo el estado físico—, así que sin `--llm` nada
+cambia; con él, dos individuos en el mismo dilema deciden como personas
+distintas.
 
 El presupuesto son dos cosas: como mucho `--llm-max-en-vuelo` peticiones
 aceptadas sin respuesta (4 por defecto; si está lleno, el individuo sigue por

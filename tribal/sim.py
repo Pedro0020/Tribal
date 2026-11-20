@@ -183,6 +183,9 @@ class Simulacion:
         self.diario = Diario()
         #: Tipos de hito de "primera vez" ya anotados: cada uno entra una sola vez.
         self._hitos_vistos: set[str] = set()
+        #: Hitos propios por individuo (`saliencia.SUBIDA`), sin repetir: lo que
+        #: su persona lleva al prompt del decididor (auditoría C1).
+        self._hitos_individuo: dict[int, list[str]] = {}
         #: Quién ha descubierto una combinación y quién ha existido alguna vez.
         #: Con los dos conjuntos, `resumen` mide la supervivencia de cada grupo
         #: (eje 6: no se puede refinar lo que no se mide).
@@ -398,9 +401,9 @@ class Simulacion:
             # del pozo suman saliencia a quien los hace. El que la recibe no
             # gana peso por que le ayuden.
             if aplicada and accion.nombre == "ensenar":
-                saliencia.subir(individuo, "ensenanza")
+                self._premiar(individuo, "ensenanza")
             elif aplicada and accion.nombre == "cuidar":
-                saliencia.subir(individuo, "rescate")
+                self._premiar(individuo, "rescate")
             # Un nodo nuevo como mucho por tick: el árbol avanza al ritmo de la
             # tribu, no de golpe en el primer tick en que alguien come. Practicar
             # se cuenta siempre, descubra nodo o no: así se mide la imitación.
@@ -420,7 +423,7 @@ class Simulacion:
                 None,
             )
             if autor is not None:
-                saliencia.subir(autor, "tradicion")
+                self._premiar(autor, "tradicion")
             if "primera_tradicion" not in self._hitos_vistos:
                 self._hitos_vistos.add("primera_tradicion")
                 self._hito("primera_tradicion", autor, f"{tradicion.titulo} ({tradicion.id})")
@@ -489,6 +492,7 @@ class Simulacion:
             "migraciones": self.migraciones,
             "movidos": self._movidos,
             "hitos_vistos": sorted(self._hitos_vistos),
+            "hitos_individuo": {str(k): list(v) for k, v in self._hitos_individuo.items()},
             "descubridores": sorted(self._descubridores),
             "registrados": sorted(self._registrados),
             "div_inicial": self._div_inicial,
@@ -535,6 +539,9 @@ class Simulacion:
         self.migraciones = int(datos["migraciones"])
         self._movidos = int(datos["movidos"])
         self._hitos_vistos = set(datos["hitos_vistos"])
+        self._hitos_individuo = {
+            int(quien): list(hitos) for quien, hitos in datos.get("hitos_individuo", {}).items()
+        }
         self._descubridores = {int(quien) for quien in datos["descubridores"]}
         self._registrados = {int(quien) for quien in datos["registrados"]}
         self._div_inicial = float(datos["div_inicial"])
@@ -665,7 +672,11 @@ class Simulacion:
             if encoladas >= self.config.max_pensando:
                 break
             nombres = tuple(opcion.nombre for opcion in opciones)
-            contexto = modulo_candidatas.estado_para(individuo, self.mundo)
+            contexto = modulo_candidatas.estado_para(
+                individuo,
+                self.mundo,
+                hitos=self._hitos_individuo.get(individuo.id, ()),
+            )
             #: GraphRAG ligero: los recuerdos relevantes viajan como datos del
             #: contexto, nunca dentro del hilo del LLM ni del render. El texto
             #: va en el contexto (D1) y solo lo propio y lo tribal (D3).
@@ -929,7 +940,7 @@ class Simulacion:
             # no reparten saliencia: con 17-22 por partida convertirían el
             # top-3 de la puerta F2 en un empate.
             if nodo.id in COMBINACIONES:
-                saliencia.subir(autor, "combinacion")
+                self._premiar(autor, "combinacion")
         self._registrar_recuerdo(
             nodo.id,
             f"{nodo.origen} {nodo.rama} {nodo.id} {nodo.titulo}",
@@ -1002,8 +1013,20 @@ class Simulacion:
         if self._crisis_ticks < saliencia.TICKS_CRISIS:
             return
         for individuo in self.mundo.individuos:
-            saliencia.subir(individuo, "crisis")
+            self._premiar(individuo, "crisis")
         self._crisis_ticks = 0
+
+    def _premiar(self, individuo: Individuo, motivo: str) -> None:
+        """Sube la saliencia y anota el hito propio una sola vez (auditoría C1).
+
+        La saliencia se suma siempre —su techo y su decaimiento no cambian—;
+        el motivo entra en la persona solo la primera vez para que el prompt
+        cuente la historia sin repetir la misma crisis.
+        """
+        saliencia.subir(individuo, motivo)
+        hitos = self._hitos_individuo.setdefault(individuo.id, [])
+        if motivo not in hitos:
+            hitos.append(motivo)
 
     def _reproducir(self) -> None:
         """Una cría por pareja disponible y tick; el cooldown evita la explosión."""
@@ -1198,7 +1221,7 @@ class Simulacion:
                 # Hito narrativo: el cruce es de la tribu, pero el peso es de
                 # quien lo hizo (concepto §10b). No depende de su divergencia:
                 # la experimentación sí, la saliencia no.
-                saliencia.subir(individuo, "combinacion")
+                self._premiar(individuo, "combinacion")
                 self._registrar_recuerdo(
                     candidata.id,
                     f"combinacion {candidata.rama} {candidata.id} {candidata.titulo}",
@@ -1247,11 +1270,11 @@ class Simulacion:
             return False
         # Hito narrativo: ser el primero de la tribu en un escalón de la rama
         # —el primer fuego, la primera palabra, el primer líder— (concepto §10b).
-        saliencia.subir(individuo, "primer_nodo")
+        self._premiar(individuo, "primer_nodo")
         # Efecto cultural de una tradición viva: el descubrimiento de su rama
         # pesa un poco más en la memoria del grupo.
         if tradiciones.activa_en(self.grafo, rama):
-            saliencia.subir(individuo, "tradicion_practica")
+            self._premiar(individuo, "tradicion_practica")
         self._hito_nodo(nodo, individuo)
         self._registrar_recuerdo(
             nodo.id,

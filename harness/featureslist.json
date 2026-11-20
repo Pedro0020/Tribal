@@ -896,10 +896,13 @@
         "dos individuos con distinto genoma y la misma situacion reciben prompts distintos",
         "el prompt del decididor incluye rasgos del genoma, habilidades, saliencia e hitos propios"
       ],
-      "status": "pending",
+      "status": "done",
       "depends_on": [
         "MEM-LOOP"
-      ]
+      ],
+      "started": "2026-11-20",
+      "review_rounds": 0,
+      "closed": "2026-11-20"
     },
     {
       "id": "HABLA",
