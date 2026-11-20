@@ -1003,6 +1003,13 @@ class Simulacion:
         propuestas y el nivel 1 dependía del censo. El motor sigue validando
         cada propuesta; el inventor es cualquier vivo, no siempre un divergente
         que haya gastado el tick experimentando.
+
+        El reloj pide en el primer tick de cada ventana de `PROPUESTA_CADA_TICKS`
+        y corre después del bucle de individuos, así que en la práctica se lleva
+        casi todas las peticiones: el experimento de un divergente abre el turno
+        solo cuando cae en ese mismo tick (semilla 1: 0 de 6 a 600 ticks, 2 de
+        30 a 3000). Es el mismo canal en los dos casos; el reloj existe para que
+        el invento no dependa de que haya un divergente sano.
         """
         if self.cola is None or not self._en_crisis():
             return
@@ -1019,7 +1026,10 @@ class Simulacion:
 
         La dispara el experimento de un divergente o el turno de invención por
         reloj; una petición por tick como mucho. El contexto son datos planos
-        —ids, ramas y niveles—, nunca objetos del mundo.
+        —ids, ramas y niveles— de lo que la tribu ya tiene. El catálogo **no**
+        viaja en el prompt: se queda en la validación del motor
+        (`propuestas.validar`), para que el inventor proponga en vez de copiar
+        la lista curada.
         """
         if self.cola is None:
             return
@@ -1035,7 +1045,6 @@ class Simulacion:
                 {"id": nodo.id, "rama": nodo.rama, "nivel": nodo.nivel} for nodo in activos
             ],
             "nodos": sorted(self.grafo.nodos),
-            "catalogo": sorted(COMBINACIONES),
         }
         peticion = PeticionNodo(
             id=self._peticion_id + 1,
@@ -1071,9 +1080,10 @@ class Simulacion:
             return
 
         self.propuestas_aceptadas += 1
-        # Canal de la propuesta: catálogo curado o cruce nuevo del modelo. El
-        # nodo es `combinacion` en ambos casos (nivel 1 de §8b); `llm` aquí
-        # cuenta el canal, no un origen de nodo.
+        # Canal de la propuesta aceptada: un cruce del catálogo curado, que la
+        # validación reconoce como un caso particular, o un nodo inventado por
+        # el modelo. `llm` aquí se refiere al canal, no al origen del nodo: un
+        # `comb_*` de la regla de plausibilidad cuenta como `combinacion`.
         canal = "combinacion" if nodo.id in COMBINACIONES else "llm"
         self.propuestas_por_origen[canal] = self.propuestas_por_origen.get(canal, 0) + 1
         self._registrar_nodo_propuesto(nodo, respuesta.individuo_id)
@@ -1389,14 +1399,15 @@ class Simulacion:
 
         Solo pasa en crisis (concepto §9b y §13): en calma la tradición basta y
         el motor no gasta ticks en experimentar, así que sin crisis no aparece
-        ningún nodo `combinacion`. El catálogo tiene prioridad: si hay un cruce
-        con sus dos nodos activos, se intenta como siempre. Después —o cuando el
-        catálogo ya no tiene candidatos— el experimento se ofrece al inventor
-        (`_solicitar_propuesta_llm`), que propone un nodo nuevo que el motor
-        valida (F2-006). Si el cruce no cuaja, el intento se cuenta igual,
-        porque el experimento ocurrió. Descubrirlo enseña al autor la habilidad
-        de la técnica: el nodo es de la tribu, pero la ventaja es de quien la
-        sabe usar (concepto §9b).
+        ningún nodo `combinacion`. El experimento se ofrece al inventor
+        (`_solicitar_propuesta_llm`) siempre que la cola tenga turno, haya o no
+        cruces del catálogo disponibles: el catálogo es un caso particular de la
+        validación (`propuestas.validar`), no la primera opción. En el mismo
+        experimento, y con la probabilidad de siempre, el divergente puede
+        completar un cruce del catálogo cuyos dos nodos ya estén activos. Si el
+        cruce no cuaja, el intento se cuenta igual, porque el experimento
+        ocurrió. Descubrirlo enseña al autor la habilidad de la técnica: el nodo
+        es de la tribu, pero la ventaja es de quien la sabe usar (concepto §9b).
         """
         if not self._en_crisis():
             return False
@@ -1412,14 +1423,15 @@ class Simulacion:
             if combinacion.id not in self.grafo.nodos
             and all(self.grafo.activo(requisito) for requisito in combinacion.requisitos)
         ]
-        # Sin catálogo pendiente solo se experimenta si el inventor tiene turno:
-        # si no, el divergente come o bebe como cualquier otro (la dinámica de
-        # F1 sin LLM no cambia).
+        # El catálogo no habilita ni bloquea el experimento: sin cruce curado
+        # pendiente, el divergente igual prueba si el inventor tiene turno; sin
+        # turno ni catálogo, come o bebe como cualquier otro (la dinámica de F1
+        # sin LLM no cambia).
         puede_proponer = (
             self.cola is not None
             and self.mundo.tick - self._propuesta_pedida_tick >= PROPUESTA_CADA_TICKS
         )
-        if not candidatas and not puede_proponer:
+        if not puede_proponer and not candidatas:
             return False
         exceso = individuo.genoma.divergencia - modulo_genoma.UMBRAL_DIVERGENTE
         margen = modulo_genoma.DIVERGENCIA_MAX - modulo_genoma.UMBRAL_DIVERGENTE
@@ -1427,6 +1439,12 @@ class Simulacion:
             return False
 
         self.intentos_divergentes += 1
+        # Primero el inventor: el experimento es del modelo aunque el catálogo
+        # todavía tenga cruces por probar. Una petición cada
+        # `PROPUESTA_CADA_TICKS` como mucho, y el motor valida lo que vuelve.
+        if puede_proponer:
+            self._propuesta_pedida_tick = self.mundo.tick
+            self._solicitar_propuesta_llm(individuo)
         if candidatas:
             candidata = self.mundo.azar.choice(candidatas)
             if self.mundo.azar.random() < PROB_COMPLETAR_COMBINACION:
@@ -1451,13 +1469,6 @@ class Simulacion:
                     f"combinacion {candidata.rama} {candidata.id} {candidata.titulo}",
                     tipo="combinacion",
                 )
-
-        # El inventor propone lo que el catálogo no tiene. Una petición cada
-        # `PROPUESTA_CADA_TICKS` como mucho, y solo cuando el experimento ya
-        # ocurrió de verdad: el canal tiene ritmo, no inunda el grafo.
-        if puede_proponer:
-            self._propuesta_pedida_tick = self.mundo.tick
-            self._solicitar_propuesta_llm(individuo)
         return True
 
     def _practicar(self, individuo: Individuo, accion: str, *, descubrir: bool) -> bool:

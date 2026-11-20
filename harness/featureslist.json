@@ -947,10 +947,13 @@
         "con backend falso aparecen nodos origen=llm sin que el catalogo se agote",
         "el catalogo pasa a ser un caso particular de validacion, no la primera opcion"
       ],
-      "status": "pending",
+      "status": "done",
       "depends_on": [
         "PERSONA"
-      ]
+      ],
+      "started": "2026-11-20",
+      "review_rounds": 2,
+      "closed": "2026-11-20"
     },
     {
       "id": "SOCIAL",

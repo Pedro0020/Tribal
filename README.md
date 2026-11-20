@@ -1,7 +1,7 @@
 # 🏹 Tribal
 
 ![Python](https://img.shields.io/badge/Python-3.12+-blue?logo=python&logoColor=white)
-![Version](https://img.shields.io/badge/Version-0.1.44-green)
+![Version](https://img.shields.io/badge/Version-0.1.45-green)
 ![Author](https://img.shields.io/badge/Author-Pedro0020-blueviolet)
 
 > Una banda de homínidos despierta en un mundo hostil sin nada y, generación tras generación, **la civilización aparece sola**.
@@ -1415,8 +1415,40 @@ dos ids. No toca la comida: veinte cruces multiplicando bayas o caza
 desestabilizaban la ecología de 8000 ticks. La habilidad que la disfruta es la
 de la rama propuesta; el autor no la aprende de regalo, la copia enseñando o
 imitando como cualquier técnica. Las variantes de una misma rama no se apilan:
-el portador disfruta la mejor, no `1.01^20`. Las cinco curadas siguen teniendo
-prioridad en el backend y conservan sus efectos y habilidades.
+el portador disfruta la mejor, no `1.01^20`. Si el modelo propone el id de una
+de las cinco curadas, la validación la reconoce como un **caso particular**:
+exige que los padres sean los de su plantilla y nace con sus efectos y
+habilidades.
+
+### El inventor propone aunque quede catálogo (E2): limpieza de intención
+
+E2 cambia **qué ve y con qué se valida**, no la magnitud del canal. Las cifras
+con el backend de la puerta son **idénticas antes y después** de la feature: en
+`HEAD` ya había **19 nodos `origen="llm"` de 42 activos** (semilla 1, 3000
+ticks, crisis) y el primero nacía en el **tick 101** con `caceria_dirigida` y
+`canto_ritual` todavía sin descubrir. Lo que arregla E2 es la intención: el
+inventor propone sobre lo que la tribu tiene y el catálogo deja de ser la
+primera opción; no multiplica los inventos. El sesgo vivo de contenido está en
+`SISTEMA_PROPUESTA` («misma rama o adyacentes»), y eso pertenece a
+`RAMAS-EMERGENTES`.
+
+Un divergente sano que gasta el tick experimentando ofrece el cruce al
+**inventor** (`_solicitar_propuesta_llm`) antes de intentar el catálogo, haya o
+no cruces curados disponibles. El turno por reloj (`_proponer_si_toca`) pide en
+el primer tick de la ventana de 100 y existe para que el nivel 1 no dependa del
+censo de divergentes, así que se lleva casi todas las peticiones: el
+experimento de un divergente abre el turno solo cuando cae en ese mismo tick
+(semilla 1: 0 de 6 a 600 ticks, 2 de 30 a 3000). El catálogo no viaja en el
+prompt: el modelo recibe los nodos activos (id, rama, nivel) y los ids ya
+descubiertos, y la lista curada se queda en la validación del motor
+(`propuestas.validar`), que es la misma puerta para toda propuesta —los dos
+padres activos, comprobados antes que la plantilla— con el catálogo como caso
+particular. En el mismo experimento, y con la probabilidad de siempre (15 % por
+divergente y tick, 50 % de completarlo), el divergente puede descubrir un cruce
+curado. Con un backend falso que copia el catálogo solo si el prompt se lo da
+—el de `tests/test_inventor.py`— aparecen nodos `origen="llm"` sin que el
+catálogo se haya agotado; con el prompt viejo, que sí lo llevaba, no nacería
+ninguno.
 
 La utilidad se interpola entre 1.0 (recurso lleno: no hay premio, lo que sobra
 no distingue a nadie) y ese efecto nominal, según

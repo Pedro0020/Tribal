@@ -12,6 +12,7 @@ añade aquí una entrada por cada feature cerrada del arnés.
 
 ### Añadido
 
+- el catalogo deja de ser el primer filtro (INVENTOR)
 - contenido simbolico contado por el modelo (CONTENIDO)
 - dialogo de dos turnos con registro por rama (HABLA)
 - prompt por individuo con genoma, habilidades, saliencia e hitos (PERSONA)

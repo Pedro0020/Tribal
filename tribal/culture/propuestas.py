@@ -2,19 +2,18 @@
 Propuestas de nodo del LLM: nivel 1 de concepto §8b, validadas por el motor.
 
 El modelo no escribe en el grafo: propone y el motor decide. Una propuesta es
-una combinación de dos técnicas **ya activas**. Si el id está en
-`combinaciones.py`, la propuesta se delega al catálogo curado y el nodo nace
-con `origen="combinacion"`, como si lo hubiera cruzado un divergente. Si el id
-no está en el catálogo, se aplica una **regla de plausibilidad**: los dos
-requisitos activos, de la misma rama o de ramas adyacentes en `RAMAS`, y la
-rama propuesta es una de las dos. El contenido se ancla a los dos requisitos y
-el efecto es un −1 %/−2 % de sed derivado de sus ids
-(`beneficios.perfil_de`). Un id `comb_*` nace como `combinacion` (regla de
-plausibilidad) y **no puede encadenarse**: sus requisitos no pueden ser otro
-`comb_*` ni un `llm_*`. El resto de propuestas nuevas nace como `llm` —nivel 1
-de §8b: el modelo une dos nodos existentes en un paso no previsto—. El catálogo
-curado sigue teniendo prioridad en el backend y conserva sus efectos y
-habilidades.
+una combinación de dos técnicas **ya activas**, y todas pasan por la misma
+puerta: los dos requisitos activos y, si el id no trae plantilla, de la misma
+rama o de ramas adyacentes en `RAMAS`, con la rama propuesta entre ellas. El
+**catálogo curado es un caso particular de esa validación**, no la primera
+opción del inventor: si el id está en `combinaciones.py`, lo que se comprueba
+de más es que los requisitos sean los de su plantilla, y el nodo nace con
+`origen="combinacion"`, como si lo hubiera cruzado un divergente. El contenido
+se ancla a los dos requisitos y el efecto es un −1 %/−2 % de sed derivado de
+sus ids (`beneficios.perfil_de`). Un id `comb_*` nace como `combinacion`
+(regla de plausibilidad) y **no puede encadenarse**: sus requisitos no pueden
+ser otro `comb_*` ni un `llm_*`. El resto de propuestas nuevas nace como `llm`
+—nivel 1 de §8b: el modelo une dos nodos existentes en un paso no previsto—.
 
 Lo que no cumple la regla se rechaza y se cuenta: un nodo inventado no puede
 saltarse el árbol por ser una frase bonita. La validación vive aquí y no en el
@@ -29,7 +28,7 @@ from dataclasses import dataclass
 
 from tribal.culture.arbol import ARBOL, RAMAS, Nodo, Origen, Rama
 from tribal.culture.combinaciones import COMBINACIONES
-from tribal.culture.grafo import Grafo, PrerequisitoFaltante
+from tribal.culture.grafo import Grafo
 
 #: Id de nodo: minúsculas, empieza por letra, sin acentos ni espacios.
 ID_VALIDO = re.compile(r"^[a-z][a-z0-9_]{1,39}$")
@@ -101,29 +100,17 @@ def parsear(datos: object) -> Propuesta:
 def validar(propuesta: Propuesta, grafo: Grafo, *, autor: int, tick: int) -> Nodo:
     """Crea el nodo si la propuesta es plausible; `PropuestaInvalida` si no.
 
-    El catálogo manda: si el id existe en `COMBINACIONES`, se comprueba que la
-    propuesta no cambie sus requisitos y se delega en `Grafo.descubrir`, que
-    vuelve a validar prerrequisitos y escribe `origen="combinacion"`. Un id
-    nuevo solo entra si los dos requisitos están activos, son de la misma rama o
-    de ramas adyacentes, y la rama propuesta es una de las dos.
+    La puerta es la misma para toda propuesta: los dos padres activos. Si el id
+    tiene plantilla en `COMBINACIONES`, el catálogo entra como **un caso más**
+    de esa validación —se exige además que los padres sean los suyos— y el nodo
+    nace `combinacion` con sus efectos curados. Si no, se exige la regla de
+    plausibilidad de ramas y el nodo nace `llm`.
     """
     if propuesta.id in ARBOL:
         raise PropuestaInvalida(f"duplicado: {propuesta.id!r} ya está en el árbol")
 
     if propuesta.id in grafo.nodos:
         raise PropuestaInvalida(f"duplicado: {propuesta.id!r} ya está descubierto")
-
-    if propuesta.id in COMBINACIONES:
-        plantilla = COMBINACIONES[propuesta.id]
-        if set(propuesta.requisitos) != set(plantilla.requisitos):
-            raise PropuestaInvalida(
-                f"catalogo: {propuesta.id!r} exige {plantilla.requisitos}, "
-                f"no {propuesta.requisitos}"
-            )
-        try:
-            return grafo.descubrir(propuesta.id, autor=autor, tick=tick, origen="combinacion")
-        except PrerequisitoFaltante as exc:
-            raise PropuestaInvalida(f"prerrequisito: {exc}") from None
 
     # La cadena comb -> comb (o comb -> llm) era inflación: cada cruce se
     # apoyaba en el anterior y el KPI crecía con el grafo, no con la cultura.
@@ -142,6 +129,17 @@ def validar(propuesta: Propuesta, grafo: Grafo, *, autor: int, tick: int) -> Nod
             raise PropuestaInvalida(f"prerrequisito: {requisito!r} no está activo")
         ramas.append(nodo.rama)
         niveles.append(nodo.nivel)
+
+    # El catálogo ya no va por delante: sus padres se validan aquí como los de
+    # cualquier propuesta. Lo único que añade es que la plantilla fija el cruce.
+    plantilla = COMBINACIONES.get(propuesta.id)
+    if plantilla is not None:
+        if set(propuesta.requisitos) != set(plantilla.requisitos):
+            raise PropuestaInvalida(
+                f"catalogo: {propuesta.id!r} exige {plantilla.requisitos}, "
+                f"no {propuesta.requisitos}"
+            )
+        return grafo.descubrir(propuesta.id, autor=autor, tick=tick, origen="combinacion")
 
     if not _ramas_plausibles(ramas, propuesta.rama):
         raise PropuestaInvalida(

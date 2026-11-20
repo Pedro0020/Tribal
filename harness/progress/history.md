@@ -1977,3 +1977,37 @@ $ veredicto reviewer: aprobado
 ```
 
 </details>
+
+## INVENTOR — Inventor sin prioridad de catalogo
+
+- **Cerrada:** 2026-11-20
+- **Verificación:** ./init.sh en verde · 542 passed in 424.90s (0:07:04)
+- **Cambios:** tribal/culture/propuestas.py (validar: puerta de padres comun y catalogo como caso particular), tribal/sim.py (contexto del inventor sin catalogo; turno del inventor antes del cruce), tests/test_inventor.py (nuevo, 8 tests), README
+- **Decisiones:** El catalogo deja de ser el primer filtro: toda propuesta pasa por la misma puerta (dos padres activos) y la plantilla del catalogo se busca despues; sin plantilla el nodo nace origen=llm. Se elimino el try/except que quedo inalcanzable. Medido: la magnitud no cambia (F2 identica byte a byte, 19 llm/42 ya en HEAD); la feature es limpieza de intencion y el sesgo vivo esta en SISTEMA_PROPUESTA, que es RAMAS-EMERGENTES.
+- **Pendiente:** _(nada)_
+
+<details><summary>Evidencia</summary>
+
+```
+$ uv run python -m agents --json run harness gate
+success: true | ready: true | errors: 0 | warnings: 0 | ENTORNO LISTO
+pytest: 542 passed in 384.86s (0:06:24)
+
+$ uv run ruff check tribal/ tests/ agents/   -> All checks passed!
+$ uv run ruff format --check tribal/ tests/  -> 99 files already formatted
+$ uv run mypy tribal/ tests/                 -> Success: no issues found in 99 source files
+
+$ veredicto reviewer (ronda 3): aprobado
+- criterio 1: 6 peticiones del inventor, 6/6 sin `catalogo` en el prompt; 5 nodos origen=llm
+  (ticks 101..501); al nacer el primero seguian pendientes caceria_dirigida y canto_ritual
+- criterio 2: motivo discriminante prerrequisito vs catalogo; caso positivo origen=combinacion;
+  experimento con azar (0.0, 0.0) deja cuchillo_al_fuego fuera de `nodos` del prompt
+- mutaciones que caen: sim.py de HEAD -> 2 failed; propuestas.py de HEAD -> 1 failed;
+  orden real de HEAD -> 1 failed (assert cuchillo_al_fuego not in nodos)
+- F2 identica byte a byte contra HEAD: 42 activos Â· 21/2/0/19 Â· 50.0 % Â· 30/19/11, success=True
+- determinismo por semilla; turno sin redistribuir (6/6 reloj a 600 ticks; 28/30 y 2/30 a 3000)
+- documentado que la premisa de E2 no se reproduce en HEAD (19 llm/42 ya existentes) y que el
+  sesgo vivo es SISTEMA_PROPUESTA, que corresponde a RAMAS-EMERGENTES
+```
+
+</details>
