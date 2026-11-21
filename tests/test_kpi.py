@@ -6,11 +6,13 @@ guionizado de la puerta F2 (`tribal.gate_f2.backend_guionizado`): decisiones,
 narración y propuestas de nodo deterministas, sin red. Sobre esa base:
 
 - se comprueban los cuatro hitos de §3.1;
-- se ejecuta **literalmente** el SQL de §3.2 (con `llm` en el numerador) y se
-  compara con `kpi.evaluar`;
+- se ejecuta **literalmente** el SQL de §3.2 —el que mide contra el seed
+  persistido en `mundo.nodos_semilla`— y se compara con `kpi.evaluar`;
 - se exige el umbral del 50 % con nodos reales: combinaciones y nodos `llm`
   (nivel 1) y un máximo de una tradición por rama, ninguna copiada de `llm`;
-- se comprueba que excluir `llm` del numerador daría otro número;
+- se comprueba que medir contra el árbol fijo (`origen != 'arbol'`) daría otro
+  número, para que el cambio quede anclado;
+- la era que publica el KPI es la frase del canal del modelo (F3);
 - las tradiciones se apagan si dejan de imitarse (`test_tradiciones.py`).
 """
 
@@ -26,6 +28,7 @@ import pytest
 
 from tribal.cli import main
 from tribal.config import SimConfig
+from tribal.culture import ramas
 from tribal.culture.kpi import UMBRAL_PCT, evaluar
 from tribal.gate_f2 import backend_guionizado
 from tribal.llm.cliente import ClienteLLM
@@ -35,11 +38,20 @@ from tribal.sim import run
 SEMILLA = 1
 TICKS = 3000
 
+#: El SQL literal de `objetivo.md` §3.2 tras RAMAS-EMERGENTES: el seed que la
+#: partida trae en `mundo.nodos_semilla` y la emergencia por origen, los dos
+#: umbrales del criterio. Se ejecuta tal cual, sin tocar la base a mano.
 SQL_OBJETIVO = """
-SELECT ROUND(100.0 * SUM(CASE WHEN origen IN ('combinacion','interaccion','llm')
-                         THEN 1 ELSE 0 END) / COUNT(*), 1) AS pct_fuera_arbol
-FROM nodos
-WHERE estado = 'activo';
+SELECT
+    ROUND(100.0 * SUM(CASE WHEN n.id NOT IN (
+               SELECT value FROM json_each(
+                   (SELECT nodos_semilla FROM mundo ORDER BY tick DESC LIMIT 1)
+               )
+           ) THEN 1 ELSE 0 END) / COUNT(*), 1) AS pct_fuera_seed,
+    ROUND(100.0 * SUM(CASE WHEN n.origen IN ('combinacion', 'interaccion', 'llm')
+           THEN 1 ELSE 0 END) / COUNT(*), 1) AS pct_emergentes
+FROM nodos n
+WHERE n.estado = 'activo';
 """
 
 
@@ -76,12 +88,14 @@ def test_la_consulta_literal_de_objetivo_coincide_con_evaluar(partida: Path) -> 
     fila = _consulta(partida, SQL_OBJETIVO)
     numerador = _consulta(
         partida,
-        "SELECT SUM(CASE WHEN origen IN ('combinacion','interaccion','llm') "
-        "THEN 1 ELSE 0 END), COUNT(*) FROM nodos WHERE estado = 'activo'",
+        "SELECT SUM(CASE WHEN n.id NOT IN (SELECT value FROM json_each("
+        "(SELECT nodos_semilla FROM mundo ORDER BY tick DESC LIMIT 1))) "
+        "THEN 1 ELSE 0 END), COUNT(*) FROM nodos n WHERE n.estado = 'activo'",
     )
 
-    assert float(fila["pct_fuera_arbol"]) == kpi.pct_fuera_arbol
-    assert int(numerador[0]) == kpi.fuera_arbol
+    assert float(fila["pct_fuera_seed"]) == kpi.pct_fuera_seed
+    assert float(fila["pct_emergentes"]) == kpi.pct_emergentes
+    assert int(numerador[0]) == kpi.fuera_seed
     assert int(numerador[1]) == kpi.activos
     assert (
         _consulta(partida, "SELECT COUNT(*) FROM nodos WHERE origen = 'llm' AND estado = 'activo'")[
@@ -91,15 +105,17 @@ def test_la_consulta_literal_de_objetivo_coincide_con_evaluar(partida: Path) -> 
     ), "el e2e debe tener nodos llm para que el cambio esté anclado"
 
 
-def test_excluir_llm_del_numerador_daria_otro_numero(partida: Path) -> None:
+def test_la_emergencia_por_origen_y_el_seed_son_medidas_distintas(partida: Path) -> None:
+    """El ancla de F4: la medida por origen es el segundo umbral, no el primero."""
     kpi = evaluar(partida)
-    sin_llm = _consulta(
+    del_arbol = _consulta(
         partida,
-        "SELECT ROUND(100.0 * SUM(CASE WHEN origen IN ('combinacion','interaccion') "
+        "SELECT ROUND(100.0 * SUM(CASE WHEN origen IN ('combinacion','interaccion','llm') "
         "THEN 1 ELSE 0 END) / COUNT(*), 1) AS pct FROM nodos WHERE estado = 'activo'",
     )
 
-    assert float(sin_llm["pct"]) != kpi.pct_fuera_arbol
+    assert float(del_arbol["pct"]) == kpi.pct_emergentes
+    assert float(del_arbol["pct"]) != kpi.pct_fuera_seed
 
 
 def test_ninguna_tradicion_copia_un_nodo_llm_ni_pasa_el_tope_por_rama(partida: Path) -> None:
@@ -123,8 +139,56 @@ def test_ninguna_tradicion_copia_un_nodo_llm_ni_pasa_el_tope_por_rama(partida: P
     assert max(por_rama.values()) <= 1, por_rama
 
 
-def test_la_partida_cumple_el_umbral_de_objetivo(partida: Path) -> None:
-    assert evaluar(partida).pct_fuera_arbol >= UMBRAL_PCT
+def _copia_sin_seed(origen: Path, destino: Path, *, vaciar: bool) -> None:
+    """Copia la partida y le quita el seed, como una base anterior al cambio."""
+    with sqlite3.connect(origen) as fuente, sqlite3.connect(destino) as copia:
+        fuente.backup(copia)
+    with sqlite3.connect(destino) as conexion:
+        if vaciar:
+            conexion.execute("UPDATE mundo SET nodos_semilla = '[]'")
+        else:
+            conexion.execute("ALTER TABLE mundo DROP COLUMN nodos_semilla")
+
+
+@pytest.mark.parametrize("vaciar", (False, True), ids=("sin-columna", "seed-vacio"))
+def test_una_base_sin_seed_se_migra_al_arranque_del_catalogo(
+    partida: Path, tmp_path: Path, vaciar: bool
+) -> None:
+    """RAMAS-EMERGENTES: abrir una base vieja le devuelve el seed, no un 100 % falso."""
+    vieja = tmp_path / "vieja.db"
+    _copia_sin_seed(partida, vieja, vaciar=vaciar)
+
+    kpi = evaluar(vieja)  # abrir la base es lo que la migra
+
+    fila = _consulta(vieja, "SELECT nodos_semilla FROM mundo ORDER BY tick DESC LIMIT 1")
+    assert json.loads(fila["nodos_semilla"]) == list(ramas.nodos_semilla())
+    # El SQL literal de objetivo.md §3.2 ya se ejecuta tal cual y coincide.
+    fila_kpi = _consulta(vieja, SQL_OBJETIVO)
+    assert float(fila_kpi["pct_fuera_seed"]) == kpi.pct_fuera_seed
+    assert float(fila_kpi["pct_emergentes"]) == kpi.pct_emergentes
+    # Con el seed vacío todo activo contaría como aprendido: 100 % por construcción.
+    assert kpi.pct_fuera_seed < 100.0, "la migración tiene que recuperar el seed"
+    # La misma partida mide lo mismo: el backfill devuelve el arranque que tuvo.
+    original = evaluar(partida)
+    assert (kpi.fuera_seed, kpi.activos) == (original.fuera_seed, original.activos)
+    assert kpi.pct_fuera_seed == original.pct_fuera_seed
+    assert kpi.pct_emergentes == original.pct_emergentes
+
+
+def test_la_partida_cumple_el_criterio_doble_de_objetivo(partida: Path) -> None:
+    kpi = evaluar(partida)
+
+    assert kpi.pct_fuera_seed >= UMBRAL_PCT
+    assert kpi.pct_emergentes >= UMBRAL_PCT
+    assert kpi.veredicto is True
+
+
+def test_el_kpi_publica_la_era_del_modelo(partida: Path) -> None:
+    """F3: la era llega al informe guardado, y es un resumen, no una etapa."""
+    kpi = evaluar(partida)
+
+    assert kpi.era
+    assert kpi.a_json()["era"] == kpi.era
 
 
 def test_report_kpi_json_publica_hitos_porcentaje_y_veredicto(
@@ -139,8 +203,10 @@ def test_report_kpi_json_publica_hitos_porcentaje_y_veredicto(
         "proto_lenguaje",
         "mito",
     }
-    assert datos["pct_fuera_arbol"] == evaluar(partida).pct_fuera_arbol
+    assert datos["pct_fuera_seed"] == evaluar(partida).pct_fuera_seed
+    assert datos["pct_emergentes"] == evaluar(partida).pct_emergentes
     assert datos["umbral"] == UMBRAL_PCT
+    assert datos["era"] == evaluar(partida).era
     assert datos["veredicto"] is True
 
 

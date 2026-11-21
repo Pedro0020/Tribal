@@ -163,7 +163,7 @@ def test_en_crisis_los_divergentes_intentan_y_aparecen_nodos_combinacion() -> No
     assert resumen["combinaciones_logradas"] > 0
     assert resumen["nodos_por_origen"]["combinacion"] > 0
     assert any(nodo["origen"] == "combinacion" for nodo in resumen["nodos"])
-    assert resumen["pct_fuera_arbol"] > 0.0
+    assert resumen["pct_fuera_seed"] > 0.0
 
 
 def test_sin_crisis_no_hay_intentos_ni_nodos_combinacion() -> None:

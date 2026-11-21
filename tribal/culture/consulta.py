@@ -8,12 +8,13 @@ del grafo, sin inventar citas:
 
 - **ruta** (`ruta`, `camino`, `lleva`/`llevo`, `llega`/`llegar`/`llego`,
   `conecta`, `hasta`): busca el nodo destino por título o id (fuzzy simple, sin
-  tildes y sin mayúsculas). Si la pregunta nombra una rama (`litica`, `fuego`,
-  `lenguaje`, `roles`, `simbolico`) y ningún título coincide, el destino es el
-  nodo activo más avanzado de esa rama. El camino es el más corto en aristas
-  tratadas como no dirigidas, desde la raíz de la rama del destino (su nivel 0,
-  o el nodo más antiguo si la rama no tiene raíz) hasta el destino. Cada paso
-  lleva su `origen`, `autor`, `tick` y la arista con la que se llegó.
+  tildes y sin mayúsculas). Si la pregunta nombra una rama —cualquiera de las
+  etiquetas presentes en el grafo, no una lista fija— y ningún título coincide,
+  el destino es el nodo activo más avanzado de esa rama. El camino es el más
+  corto en aristas tratadas como no dirigidas, desde la raíz de la rama del
+  destino (su nivel 0, o el nodo más antiguo si la rama no tiene raíz) hasta el
+  destino. Cada paso lleva su `origen`, `autor`, `tick` y la arista con la que se
+  llegó.
 - **apagados** (`apag*`, `perdid*`, `murieron`/`murio`,
   `fallecieron`/`fallecio`, `desaparecieron`/`desaparecio`): lista los nodos
   `apagado` con su tick y motivo, su autor (el portador original) y el último
@@ -33,7 +34,8 @@ from dataclasses import dataclass
 from difflib import SequenceMatcher
 from typing import Any
 
-from tribal.culture.arbol import RAMAS, Nodo
+from tribal.culture import ramas
+from tribal.culture.arbol import Nodo
 from tribal.culture.grafo import Grafo
 
 #: Palabras que piden una ruta. Se comparan sin tildes ni mayúsculas.
@@ -287,7 +289,7 @@ def _elegir_destino(grafo: Grafo, palabras: set[str]) -> tuple[Nodo | None, str]
     exactos = [(puntuacion, nodo) for puntuacion, nodo in candidatos if _exacto(nodo, palabras)]
     if exactos:
         return exactos[0][1], _aviso(exactos)
-    for rama in RAMAS:
+    for rama in ramas.ramas_del_grafo(grafo):
         if rama in palabras:
             nodo = _por_rama(grafo, rama)
             if nodo is not None:

@@ -9,24 +9,30 @@ existía, con su autor y su tick originales. La única escritura posterior es
 `anotar_contenido`: el relato que el modelo pone al mito o al rito (E3), que no
 toca `origen`, `autor` ni `tick`.
 
-`pct_fuera_arbol` es el KPI de `objetivo.md` §3.2: porcentaje de nodos activos
-de origen `combinacion`, `interaccion` o `llm` — los niveles 1 y 2 de concepto
-§8b; `llm` es nivel 1 — sobre **todos** los activos. `arbol` no es emergencia.
-En Fase 1 el motor recorre el árbol
-entero y, en crisis, descubre combinaciones y acepta cruces nuevos del modelo
-como `combinacion` (nivel 1). Las tradiciones añaden nodos de interacción
-acotados: dos por rama, con efecto propio y apagado si dejan de imitarse. Con
-esas dos capas el KPI supera el 50 % de `objetivo.md` §3.2 en la partida de
-3000 ticks de la semilla 1.
+`pct_fuera_seed` es el KPI de `objetivo.md` §3.2: porcentaje de nodos activos que
+**no estaban en el seed inicial** —el arranque mínimo que se persiste con la
+partida (`ramas.nodos_semilla`)—. Mide lo que la tribu ganó jugando, no lo que
+una tabla fija decía que era «árbol»: los escalones del catálogo que se descubren
+durante la partida cuentan como cultura aprendida. En Fase 1 el motor recorre el
+árbol entero y, en crisis, descubre combinaciones y acepta cruces nuevos del
+modelo como `combinacion` (nivel 1). Las tradiciones añaden nodos de interacción
+acotados: uno por rama, con efecto propio y apagado si dejan de imitarse.
 """
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from typing import Any
 
-from tribal.core.habilidades import Rama
-from tribal.culture.arbol import ARBOL, NIVEL_ORIGEN, ORIGENES, RAMAS, Nodo, Origen
+from tribal.culture.arbol import (
+    ARBOL,
+    NIVEL_ORIGEN,
+    ORIGENES,
+    ORIGENES_EMERGENTES,
+    Nodo,
+    Origen,
+)
 from tribal.culture.combinaciones import COMBINACIONES
 
 
@@ -50,9 +56,13 @@ class Arista:
 class Grafo:
     """Lo que la tribu ha descubierto, en RAM. La persistencia es de `store`."""
 
-    def __init__(self) -> None:
+    def __init__(self, semilla: Sequence[str] = ()) -> None:
         self.nodos: dict[str, Nodo] = {}
         self.aristas: list[Arista] = []
+        #: Ids que la tribu ya tenía al empezar (`ramas.nodos_semilla`): el
+        #: denominador de referencia del KPI. Viaja con la partida guardada, no
+        #: se recalcula, para que una base vieja no se mida contra otra tabla.
+        self.semilla: tuple[str, ...] = tuple(semilla)
         #: Cuántas veces se ha practicado cada nodo del árbol.
         self.veces_usado: dict[str, int] = {}
         #: Cuántas de esas veces las usó un conformista que no lo descubrió.
@@ -66,7 +76,7 @@ class Grafo:
         nodo = self.nodos.get(nodo_id)
         return nodo is not None and nodo.estado == "activo"
 
-    def activos_en_rama(self, rama: Rama) -> list[Nodo]:
+    def activos_en_rama(self, rama: str) -> list[Nodo]:
         """Nodos activos de `rama`, del más básico al más avanzado.
 
         Una práctica ejercita la rama entera —la técnica que está funcionando y
@@ -164,7 +174,7 @@ class Grafo:
         self.nodos[nodo_id] = anotado
         return anotado
 
-    def avanzar(self, rama: Rama, autor: int, tick: int) -> Nodo | None:
+    def avanzar(self, rama: str, autor: int, tick: int) -> Nodo | None:
         """Descubre el primer nodo no descubierto de `rama` cuyos requisitos se cumplen.
 
         `None` si la rama ya está entera o su siguiente escalón aún no tiene base.
@@ -196,18 +206,36 @@ class Grafo:
         activos = sum(1 for nodo in self.nodos.values() if nodo.estado == "activo")
         return {"activos": activos, "apagados": len(self.nodos) - activos}
 
-    def pct_fuera_arbol(self) -> float:
-        """KPI de `objetivo.md` §3.2: % de nodos activos de origen no `arbol`.
+    def cuenta_kpi(self) -> tuple[int, int, int]:
+        """`(fuera del seed, emergentes por origen, activos)`: la cuenta del KPI.
 
-        Cuenta `combinacion`, `interaccion` y `llm`: los dos primeros son los
-        niveles 1 y 2 de §8b y `llm` es nivel 1 (el modelo une 2+ nodos y el
-        motor lo valida). `arbol` no es emergencia.
+        El seed es el arranque mínimo persistido con la partida
+        (`ramas.nodos_semilla`), no un árbol fijo: lo que la tribu descubrió
+        jugando —incluidos los escalones del catálogo— cuenta como ganado.
+        `emergentes` es la fórmula anterior por origen, que `objetivo.md` §3.2
+        exige además del seed.
         """
         activos = [nodo for nodo in self.nodos.values() if nodo.estado == "activo"]
-        if not activos:
-            return 0.0
-        fuera = sum(1 for nodo in activos if nodo.origen in ("combinacion", "interaccion", "llm"))
-        return round(100.0 * fuera / len(activos), 1)
+        fuera = sum(1 for nodo in activos if nodo.id not in self.semilla)
+        emergentes = sum(1 for nodo in activos if nodo.origen in ORIGENES_EMERGENTES)
+        return fuera, emergentes, len(activos)
+
+    def pct_fuera_seed(self) -> float:
+        """KPI de `objetivo.md` §3.2: % de nodos activos que no estaban al empezar.
+
+        El porcentaje sale de `cuenta_kpi`, que es la única cuenta: `kpi`
+        publica el mismo numerador y denominador. Un grafo sin seed (los que
+        construyen los tests) mide todo como aprendido, que es lo que dice su
+        lista vacía; las partidas anteriores al cambio reciben el seed del
+        catálogo al abrirse, en la migración.
+        """
+        fuera, _, activos = self.cuenta_kpi()
+        return round(100.0 * fuera / activos, 1) if activos else 0.0
+
+    def pct_emergentes(self) -> float:
+        """% de nodos activos con origen `combinacion`, `interaccion` o `llm`."""
+        _, emergentes, activos = self.cuenta_kpi()
+        return round(100.0 * emergentes / activos, 1) if activos else 0.0
 
     def nodos_por_origen(self) -> dict[str, int]:
         """Cuántos nodos activos hay de cada nivel de emergencia (los cuatro, con ceros)."""
@@ -216,15 +244,14 @@ class Grafo:
 
     def a_json(self) -> dict[str, Any]:
         """Dict serializable y determinista: nodos, aristas y KPI."""
-        nodos = sorted(
-            self.nodos.values(), key=lambda nodo: (RAMAS.index(nodo.rama), nodo.nivel, nodo.id)
-        )
+        nodos = sorted(self.nodos.values(), key=lambda nodo: (nodo.rama, nodo.nivel, nodo.id))
         return {
             "nodos": [_nodo_a_json(nodo) for nodo in nodos],
             "aristas": [
                 {"origen": arista.origen, "destino": arista.destino} for arista in self.aristas
             ],
-            "pct_fuera_arbol": self.pct_fuera_arbol(),
+            "pct_fuera_seed": self.pct_fuera_seed(),
+            "nodos_semilla": list(self.semilla),
             "nodos_por_origen": self.nodos_por_origen(),
             "nivel_max": max((NIVEL_ORIGEN[nodo.origen] for nodo in nodos), default=0),
         }

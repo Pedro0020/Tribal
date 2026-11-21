@@ -2011,3 +2011,34 @@ $ veredicto reviewer (ronda 3): aprobado
 ```
 
 </details>
+- **Descartada:** PAPER-002 — Grimm et al. (2005) - validacion por patrones, no por porcentaje terminal · 2026-11-21 · motivo: Grimm et al. (2005): sin copia gratuita autorizada (Science, embargo). No se puede procesar sin el paper.
+- **Descartada:** PAPER-006 — Henrich y Boyd (1998) - sesgo conformista por frecuencia · 2026-11-21 · motivo: Henrich & Boyd (1998): sin PDF legal automatizable (Elsevier/paywall). No se puede procesar sin el paper.
+- **Descartada:** PAPER-010 — Bedau (1997) - emergencia debil como marco, no como KPI · 2026-11-21 · motivo: Bedau (1997): sin PDF legal automatizable (Noûs/Wiley). No se puede procesar sin el paper.
+- **Descartada:** PAPER-015 — Grimm et al. (2006) - protocolo ODD · 2026-11-21 · motivo: Grimm et al. (2006): sin PDF legal automatizable. El protocolo ODD se cubre con PAPER-016 (Grimm 2020, ya descargado).
+- **Descartada:** PAPER-018 — Kennedy (2019) - numero de replicas por precision · 2026-11-21 · motivo: Kennedy (2019): enlace del repositorio UW muerto/redirigido; sin copia legal. No se puede procesar sin el paper.
+
+## RAMAS-EMERGENTES — Ramas y eras emergentes mas KPI contra el seed
+
+- **Cerrada:** 2026-11-21
+- **Verificación:** ./init.sh en verde · 567 passed in 346.26s (0:05:46)
+- **Cambios:** tribal/culture/ramas.py (nuevo), tribal/culture/era.py (nuevo), tribal/culture/arbol.py (sin RAMAS), grafo.py (perder/contar/pct_fuera_seed), propuestas.py (validacion local), beneficios.py y tradiciones.py (familia), kpi.py (seed + emergentes), gate_f2.py, sim.py (nodos_semilla, era, canales), llm/ (cliente, cola, esquema), store/ (migracion nodos_semilla), cli.py, consulta.py, tests/test_ramas.py y test_era.py (nuevos), tests adaptados, README, objetivo.md §3.2
+- **Decisiones:** Snapshot al nacer: la etiqueta de rama se deriva al descubrir el nodo (coseno de EmbedderHashing contra los clusters que toca + co-transmision) y queda inmutable; no se recalcula al leer porque Nodo es frozen y el historico, los ids tradicion_<rama>_<n> y el frontmatter se volverian inestables. RAMAS deja de ser fuente de verdad; los efectos usan familia() con fallback. Criterio doble confirmado: pct_fuera_seed solo es trivialmente alto (85-88 %) y pct_emergentes conserva la serie historica (14.8 % real, 50-55 % mecanismo); exigir ambos evita que bajar el liston vuelva verde lo rojo. Migracion: base vieja sin nodos_semilla se rellena con el arranque minimo real.
+- **Pendiente:** _(nada)_
+
+<details><summary>Evidencia</summary>
+
+```
+$ uv run python -m agents --json run harness gate
+success: true | ready: true | errors: 0 | warnings: 0 | ENTORNO LISTO
+pytest: 567 passed in 345.45s (0:05:45)
+
+$ uv run ruff check tribal/ tests/ agents/   -> All checks passed!
+$ uv run ruff format --check tribal/ tests/  -> 103 files already formatted
+$ uv run mypy tribal/ tests/                 -> Success: no issues found in 103 source files
+
+$ veredicto reviewer (ronda 2): aprobado  [ronda 1 habia rechazado por B1/B2]
+- B1 cerrado: report kpi sobre tribu.db da lo que publica README §7 (77.8 % fuera del seed,
+  14.8 % emergentes, veredicto False); no queda 50-55
+```
+
+</details>

@@ -22,6 +22,7 @@ from typing import Any, Literal
 from tribal.llm.esquema import (
     EJEMPLOS,
     ESQUEMA_DIALOGO,
+    ESQUEMA_ERA,
     ESQUEMA_NARRACION,
     ESQUEMA_PROPUESTA,
     ESQUEMA_RELATO,
@@ -30,6 +31,7 @@ from tribal.llm.esquema import (
     ErrorValidacion,
     construir_prompt,
     construir_prompt_dialogo,
+    construir_prompt_era,
     construir_prompt_narracion,
     construir_prompt_propuesta,
     construir_prompt_relato,
@@ -97,6 +99,15 @@ class ResultadoDialogo:
 @dataclass(frozen=True, slots=True)
 class ResultadoRelato:
     """Lo que devuelve `relatar`: el relato del nodo o por qué no lo hay."""
+
+    estado: Estado
+    texto: str = ""
+    motivo: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class ResultadoEra:
+    """Lo que devuelve `resumir_era`: la frase de la era o por qué no la hay."""
 
     estado: Estado
     texto: str = ""
@@ -271,6 +282,35 @@ class ClienteLLM:
             return ResultadoRelato("error", motivo=texto.motivo)
         return ResultadoRelato("ok", texto=texto)
 
+    def resumir_era(self, contexto: Mapping[str, Any] | str) -> ResultadoEra:
+        """Pide la frase de la era; nunca lanza, como `narrar` y `relatar`.
+
+        La era es un resumen de lo que ya pasó: que el texto no esté vacío y
+        quepa lo valida `tribal.culture.era` al aplicarlo. Aquí solo se
+        desenvuelve el sobre.
+        """
+        cuerpo: dict[str, Any] = {
+            "model": self.modelo,
+            "messages": construir_prompt_era(contexto),
+            "format": ESQUEMA_ERA,
+            "stream": False,
+            "options": {"temperature": TEMPERATURA, "num_predict": MAX_TOKENS * 2},
+        }
+        try:
+            estado, bruto = self._transporte(
+                "POST", f"{self.endpoint}/api/chat", cuerpo, self.timeout
+            )
+        except Exception as exc:  # conexión rechazada, timeout, transporte roto
+            return ResultadoEra("degradado", motivo=f"transporte: {exc}")
+
+        if estado != 200:
+            return ResultadoEra("degradado", motivo=f"http {estado}")
+
+        texto = _texto_de(bruto, campo="era")
+        if isinstance(texto, ErrorValidacion):
+            return ResultadoEra("error", motivo=texto.motivo)
+        return ResultadoEra("ok", texto=texto)
+
     def proponer(self, contexto: Mapping[str, Any] | str) -> ResultadoPropuesta:
         """Pide una combinación nueva; nunca lanza, como `decidir` y `narrar`.
 
@@ -365,6 +405,12 @@ def backend_stub() -> Transporte:
             return 200, b'{"models": []}'
         prompt = _prompt_del_cuerpo(cuerpo)
         digest = hashlib.sha256(prompt.encode("utf-8")).hexdigest()
+        if _campo_de(cuerpo) == "era":
+            # La era del stub también es de guion: una frase de la lista, la que
+            # señala el hash del prompt.
+            frase = FRASES_STUB[int(digest, 16) % len(FRASES_STUB)]
+            sobre_era = {"message": {"role": "assistant", "content": json.dumps({"era": frase})}}
+            return 200, json.dumps(sobre_era).encode("utf-8")
         if _es_narracion(cuerpo):
             frase = FRASES_STUB[int(digest, 16) % len(FRASES_STUB)]
             sobre_texto = {
@@ -389,11 +435,21 @@ def backend_stub() -> Transporte:
 
 def _es_narracion(cuerpo: Mapping[str, Any]) -> bool:
     """El `format` distingue la petición del cronista de la de decisión."""
+    return _campo_de(cuerpo) == "texto"
+
+
+def _campo_de(cuerpo: Mapping[str, Any]) -> str:
+    """Campo de texto del `format`: `texto` (narración, diálogo, relato) o `era`."""
     formato = cuerpo.get("format")
     if not isinstance(formato, Mapping):
-        return False
+        return ""
     propiedades = formato.get("properties")
-    return isinstance(propiedades, Mapping) and "texto" in propiedades
+    if not isinstance(propiedades, Mapping):
+        return ""
+    for campo in ("era", "texto"):
+        if campo in propiedades:
+            return campo
+    return ""
 
 
 def _prompt_del_cuerpo(cuerpo: Mapping[str, Any]) -> str:
@@ -463,16 +519,16 @@ def _contenido(bruto: bytes) -> Decision | ErrorValidacion:
     return validar(datos)
 
 
-def _texto_de(bruto: bytes) -> str | ErrorValidacion:
-    """Igual que `_contenido`, para la respuesta del cronista: solo `texto`."""
+def _texto_de(bruto: bytes, *, campo: str = "texto") -> str | ErrorValidacion:
+    """Igual que `_contenido`, para la respuesta del cronista: solo un texto."""
     datos = _mensaje_json(bruto)
     if isinstance(datos, ErrorValidacion):
         return datos
     if not isinstance(datos, Mapping):
         return ErrorValidacion("la respuesta no es un objeto JSON")
-    texto = datos.get("texto")
+    texto = datos.get(campo)
     if not isinstance(texto, str):
-        return ErrorValidacion("falta 'texto' o no es texto")
+        return ErrorValidacion(f"falta {campo!r} o no es texto")
     return texto
 
 

@@ -47,8 +47,9 @@ puntuación, ni objetivo que cumplir más allá de sobrevivir y transmitir.
 ## 3. Criterio de hecho
 
 El proyecto está hecho cuando **una partida guardada demuestra cuatro hitos y
-un KPI**. No es una sensación ni un vídeo bonito: es una consulta sobre la
-base de datos de esa partida (concepto §15, puerta de Fase 3).
+un KPI doble** (nodos fuera del seed y nodos emergentes). No es una sensación ni
+un vídeo bonito: es una consulta sobre la base de datos de esa partida
+(concepto §15, puerta de Fase 3).
 
 ### 3.1 Los cuatro hitos
 
@@ -62,7 +63,7 @@ de cada uno de estos cuatro tipos**:
 | **Proto-lenguaje** | Un paso de lenguaje **posterior** a gestos/grunidos | `nodos` rama `lenguaje`, nivel > 0 |
 | **Mito** | Un relato compartido, no una observación suelta | `nodos` rama `simbolico`, tipo `mito` |
 
-### 3.2 El KPI: porcentaje de nodos fuera del árbol
+### 3.2 El KPI doble: nodos fuera del seed y nodos emergentes
 
 Cada nodo guarda su `origen` (`arbol` | `combinacion` | `interaccion` | `llm`),
 según los niveles de emergencia de concepto §8b:
@@ -76,32 +77,60 @@ según los niveles de emergencia de concepto §8b:
 - **Nivel 2 — `interaccion`:** el nodo nace de la dinámica social y **persiste**
   porque el grupo lo copia. Emergencia real.
 
-**Umbral:** al menos el **50 %** de los nodos de cultura activos deben tener
-`origen` distinto de `'arbol'` — es decir, ser de nivel 1 o 2. El denominador
-son **todos** los nodos activos de la partida, incluidos los de nivel 0: si se
-excluyeran, el porcentaje sería 100 % por construcción y no mediría nada.
+**El KPI no se mide contra un árbol fijo, sino contra el seed inicial**
+(`RAMAS-EMERGENTES`, auditoría F4). El seed es el arranque mínimo —los nodos sin
+prerrequisitos, `ramas.nodos_semilla`— y se escribe con cada volcado de la
+partida en `mundo.nodos_semilla`. Una base anterior a este cambio no lo tenía
+persistido: al abrirla, la migración le escribe el arranque mínimo del catálogo
+(`_migrar_nodos_semilla`), que es el que esa partida tuvo de verdad, en vez de
+dejarlo vacío —un seed vacío contaría el 100 % como aprendido y volvería el
+veredicto a `True` sin que la tribu hubiera ganado nada—. Cuenta como cultura
+ganada **todo nodo activo que no estaba al empezar**, incluidos los escalones del
+catálogo que la tribu descubre jugando; medirlos como «no emergencia» era lo que
+hacía que el árbol fijo fuese el punto de llegada y no solo el de partida.
+`origen` sigue publicándose por nodo (`nodos_por_origen`) porque distingue cómo
+nació cada uno.
 
-**Cómo se comprueba** — una consulta, no una opinión:
+**Umbral doble.** El criterio no se conforma con superar el seed: exige también
+que la emergencia por origen no se quede atrás. Veredicto =
+**4/4 hitos** **y** `pct_fuera_seed >= 50.0` **y** `pct_emergentes >= 50.0`,
+con el mismo umbral del **50 %** para las dos. `pct_fuera_seed` es lo que la
+tribu no tenía al empezar; `pct_emergentes` es el recuento por origen de siempre
+(`combinacion` + `interaccion` + `llm`). El primero, solo, lo cumpliría una
+partida que recorre el catálogo de principio a fin sin inventar nada; el segundo
+exige que la mitad de la cultura activa haya nacido fuera del catálogo. El
+denominador de los dos es **todos** los nodos activos, incluidos los del seed:
+si se excluyeran, el porcentaje sería 100 % por construcción y no mediría nada.
+
+**Cómo se comprueba** — una consulta, no una opinión. Se ejecuta **tal cual**
+sobre la base de la partida: si es anterior a este cambio, abrirla ya la ha
+migrado (lo hace la app en `report kpi`, no hay que tocar la base a mano) y la
+columna `mundo.nodos_semilla` trae el arranque mínimo del catálogo.
 
 ```sql
-SELECT ROUND(100.0 * SUM(CASE WHEN origen IN ('combinacion','interaccion','llm')
-                         THEN 1 ELSE 0 END) / COUNT(*), 1) AS pct_fuera_arbol
-FROM nodos
-WHERE estado = 'activo';
+SELECT
+    ROUND(100.0 * SUM(CASE WHEN n.id NOT IN (
+               SELECT value FROM json_each(
+                   (SELECT nodos_semilla FROM mundo ORDER BY tick DESC LIMIT 1)
+               )
+           ) THEN 1 ELSE 0 END) / COUNT(*), 1) AS pct_fuera_seed,
+    ROUND(100.0 * SUM(CASE WHEN n.origen IN ('combinacion', 'interaccion', 'llm')
+           THEN 1 ELSE 0 END) / COUNT(*), 1) AS pct_emergentes
+FROM nodos n
+WHERE n.estado = 'activo';
 ```
 
 > **Nota (corrección de F3-006).** `llm` es nivel 1 por concepto §8b: «el LLM
-> une 2+ nodos en un paso no previsto, validado». La versión anterior de este
-> SQL lo omitía por un **error de transcripción**, no de diseño: la prosa de
-> arriba ya pedía `origen` distinto de `'arbol'`. La solución E1 de
-> `auditoria-llm.md` §4 ya lo decía. El numerador cuenta, por tanto,
-> `combinacion`, `interaccion` y `llm`; el denominador sigue siendo todos los
-> nodos activos.
+> une 2+ nodos en un paso no previsto, validado». Hasta `RAMAS-EMERGENTES` el
+> numerador era solo `origen IN ('combinacion','interaccion','llm')`; desde F4
+> ese recuento es el **segundo** umbral (`pct_emergentes`) y el primero es el
+> seed. `report gate-f2` sigue publicando `pct_emergentes` como señal de la
+> puerta. La solución F4 de `auditoria-llm.md` §4 pedía este cambio.
 
 La partida se cierra con el resultado en `tribu.db` y la comprobación pasa a
-ser un test del repositorio (`tests/`) que ejecuta esa consulta y exige
-`pct_fuera_arbol >= 50.0`. Un cierre de Fase 3 sin ese test en verde no cuenta
-como hecho.
+ser un test del repositorio (`tests/test_kpi.py`) que ejecuta esa consulta
+literal y exige los dos umbrales. Un cierre de Fase 3 sin ese test en verde no
+cuenta como hecho.
 
 ### 3.3 Lo que **no** cuenta como hecho
 

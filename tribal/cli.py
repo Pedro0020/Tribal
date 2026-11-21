@@ -387,12 +387,14 @@ def build_parser() -> argparse.ArgumentParser:
 
     kpi = informes.add_parser(
         "kpi",
-        help="Criterio de hecho de objetivo.md §3: cuatro hitos y 50 % fuera del árbol.",
+        help="Criterio de hecho de objetivo.md §3: cuatro hitos y los dos umbrales del 50 %.",
         description=(
             "Ejecuta la comprobación de `objetivo.md` §3 sobre una partida guardada, "
             "sin simular ni escribir: los cuatro hitos de §3.1 (fuego, herramienta "
-            "compuesta, proto-lenguaje y mito) y el porcentaje de nodos activos de "
-            "origen `combinacion` o `interaccion` de §3.2, con el veredicto global. "
+            "compuesta, proto-lenguaje y mito), el porcentaje de nodos activos que no "
+            "estaban en el seed inicial que guarda la partida (§3.2, `pct_fuera_seed`), "
+            "el porcentaje de nodos emergentes por origen (`pct_emergentes`) "
+            "y la última era narrativa, con el veredicto global. "
             "Sale con 2 si el fichero no es una partida SQLite válida."
         ),
     )
@@ -437,7 +439,8 @@ def build_parser() -> argparse.ArgumentParser:
         description=(
             "Corre una partida por semilla con un backend guionizado determinista y "
             "publica nodos totales y por origen, nodos fuera del árbol con autor y "
-            "tick, porcentaje fuera del árbol, narraciones por individuo, concentración "
+            "tick, el porcentaje fuera del seed y el de emergencia por origen, la era "
+            "que puso el modelo, narraciones por individuo, concentración "
             "top-3 y el veredicto. Los valores por defecto son los de la puerta: "
             f"{SEMILLAS_PUERTA_F2[0]}-{SEMILLAS_PUERTA_F2[-1]} x {TICKS_PUERTA_F2} en crisis."
         ),
@@ -847,9 +850,9 @@ def _report(args: argparse.Namespace) -> int:
         "activos": conteo["activos"],
         "apagados": conteo["apagados"],
         "nodos_por_estado": {"activo": conteo["activos"], "apagado": conteo["apagados"]},
-        #: Nodos que no son escalones del árbol, con su origen y su autor. El KPI
-        #: `pct_fuera_arbol` solo cuenta `combinacion` e `interaccion`; `llm` se
-        #: publica aquí porque también nació fuera del árbol (F2-006).
+        #: Nodos que no son escalones del árbol, con su origen y su autor. La
+        #: lista es de emergencia por `origen`; el KPI `pct_fuera_seed` mide otra
+        #: cosa (lo que no estaba en el arranque), incluidos los escalones.
         "fuera_arbol": [
             nodo
             for nodo in grafo["nodos"]
@@ -1109,8 +1112,9 @@ def _report_kpi(args: argparse.Namespace) -> int:
     """`report kpi`: el criterio de hecho de `objetivo.md` §3 sobre la partida.
 
     No simula: abre el grafo guardado con `Repositorio` y publica los cuatro
-    hitos, el porcentaje fuera del árbol con su numerador/denominador y el
-    veredicto. Un fichero que no es una partida válida sale con 2.
+    hitos, los dos porcentajes de §3.2 (fuera del seed y emergentes por origen)
+    con su numerador/denominador y el veredicto. Un fichero que no es una
+    partida válida sale con 2.
     """
     if not args.db.exists():
         print(f"error: no existe la base {args.db}", file=sys.stderr)
@@ -1275,7 +1279,7 @@ def _texto_cultura(informe: dict[str, Any]) -> str:
         f"seed {informe['seed']}  ticks {informe['ticks']}",
         f"nodos {len(informe['nodos'])}  aristas {len(informe['aristas'])}  "
         f"activos {informe['activos']}  apagados {informe['apagados']}  "
-        f"pct_fuera_arbol {informe['pct_fuera_arbol']}  nivel_max {informe['nivel_max']}",
+        f"pct_fuera_seed {informe['pct_fuera_seed']}  nivel_max {informe['nivel_max']}",
     ]
     lineas.extend(
         f"  {nodo['rama']:<9} {nodo['nivel']}  {nodo['titulo']:<20} "

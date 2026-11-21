@@ -8,6 +8,12 @@ añade aquí una entrada por cada feature cerrada del arnés.
 
 ---
 
+## [Unreleased] — 2026-11-21
+
+### Añadido
+
+- ramas y eras emergentes con KPI contra el seed (RAMAS-EMERGENTES)
+
 ## [Unreleased] — 2026-11-20
 
 ### Añadido

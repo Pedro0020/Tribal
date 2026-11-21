@@ -11,6 +11,10 @@ para poder consultar sin deserializar.
 de un nodo es su rama del árbol y `popularidad` son las veces que se ha
 practicado; `origen`, `autor` y `tick` son datos de nacimiento (concepto §8b)
 y por eso tienen columna propia: sin ellos el KPI no se puede reconstruir.
+`mundo.nodos_semilla` (RAMAS-EMERGENTES) guarda el arranque mínimo como lista
+JSON: es el denominador de referencia del KPI y viaja con la partida. Una base
+anterior al cambio lo recibe en la migración, con el arranque mínimo del
+catálogo (`ramas.nodos_semilla`), que es el que esa partida tuvo.
 `tick_apagado` y `motivo_apagado` (F3-002) completan el dato de defunción del
 nodo: un nodo apagado no se borra, y su tick y su causa se conservan al reabrir.
 `telemetria` (F3-004) guarda una fila por intervalo —población, temperamentos,
@@ -46,7 +50,8 @@ CREATE TABLE IF NOT EXISTS mundo (
     tiles TEXT NOT NULL DEFAULT '',
     rng TEXT NOT NULL DEFAULT '',
     parches TEXT NOT NULL DEFAULT '',
-    depredadores TEXT NOT NULL DEFAULT ''
+    depredadores TEXT NOT NULL DEFAULT '',
+    nodos_semilla TEXT NOT NULL DEFAULT '[]'
 );
 
 CREATE TABLE IF NOT EXISTS individuos (

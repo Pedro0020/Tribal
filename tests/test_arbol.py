@@ -19,8 +19,9 @@ from tribal.core.modelos import (
     TipoRecurso,
     TipoTile,
 )
-from tribal.culture.arbol import ARBOL, RAMAS
+from tribal.culture.arbol import ARBOL
 from tribal.culture.grafo import Arista, Grafo, PrerequisitoFaltante
+from tribal.culture.ramas import FAMILIAS
 from tribal.sim import Simulacion, crear
 
 RAMAS_ESPERADAS = {"litica", "fuego", "lenguaje", "roles", "simbolico"}
@@ -63,9 +64,12 @@ def _hambriento(id_: int, habilidades: set[str]) -> Individuo:
     )
 
 
-def test_el_arbol_cubre_las_cinco_ramas_con_una_escalera_sin_huecos() -> None:
+def test_el_arbol_cubre_las_familias_del_catalogo_con_una_escalera_sin_huecos() -> None:
+    # Las ramas del catálogo son las familias; la tabla fija `RAMAS` ya no
+    # existe: se derivan de los propios nodos.
+    assert set(FAMILIAS) == RAMAS_ESPERADAS
     assert {nodo.rama for nodo in ARBOL.values()} == RAMAS_ESPERADAS
-    for rama in RAMAS:
+    for rama in FAMILIAS:
         niveles = {nodo.nivel for nodo in ARBOL.values() if nodo.rama == rama}
         assert niveles == set(range(max(niveles) + 1)), f"{rama}: escalera con huecos"
 
@@ -144,30 +148,43 @@ def test_el_origen_no_se_puede_reescribir_despues() -> None:
     assert grafo.aristas == []
 
 
-def test_pct_fuera_arbol_es_cero_sin_nodos_de_emergencia() -> None:
-    grafo = Grafo()
+def test_pct_fuera_seed_es_cero_si_todo_estaba_al_empezar() -> None:
+    grafo = Grafo(semilla=("guijarro", "lasca"))
     grafo.descubrir("guijarro", autor=1, tick=1)
     grafo.descubrir("lasca", autor=1, tick=2)
 
-    assert grafo.pct_fuera_arbol() == 0.0
-    assert grafo.a_json()["pct_fuera_arbol"] == 0.0
+    assert grafo.pct_fuera_seed() == 0.0
+    assert grafo.a_json()["pct_fuera_seed"] == 0.0
+    assert grafo.a_json()["nodos_semilla"] == ["guijarro", "lasca"]
     assert grafo.nodos_por_origen() == {"arbol": 2, "combinacion": 0, "interaccion": 0, "llm": 0}
 
 
-def test_pct_fuera_arbol_cuenta_combinacion_interaccion_y_llm() -> None:
-    grafo = Grafo()
-    grafo.descubrir("guijarro", autor=1, tick=1)  # arbol
-    grafo.descubrir("observar_rayo", autor=1, tick=2)  # arbol
-    grafo.descubrir("gestos", autor=1, tick=3)  # arbol
-    grafo.descubrir("lasca", autor=1, tick=4, origen="combinacion")
-    grafo.descubrir("bifaz", autor=1, tick=5, origen="interaccion")
+def test_pct_fuera_seed_cuenta_lo_que_no_estaba_al_empezar() -> None:
+    # Dos de los cinco nodos formaban parte del arranque mínimo.
+    grafo = Grafo(semilla=("guijarro", "lasca"))
+    grafo.descubrir("guijarro", autor=1, tick=1)  # seed
+    grafo.descubrir("observar_rayo", autor=1, tick=2)
+    grafo.descubrir("gestos", autor=1, tick=3)
+    grafo.descubrir("lasca", autor=1, tick=4)  # seed
+    grafo.descubrir("bifaz", autor=1, tick=5)
 
-    assert grafo.pct_fuera_arbol() == 40.0  # 2 de 5
+    assert grafo.pct_fuera_seed() == 60.0  # 3 de 5
 
-    # `llm` es nivel 1 de §8b: el modelo une 2+ nodos y el motor lo valida.
+    # El seed manda sobre el `origen`: un escalón del árbol nacido en la partida
+    # también es cultura ganada.
     grafo.descubrir("conservar_brasas", autor=1, tick=6, origen="llm")
     assert grafo.nodos_por_origen()["llm"] == 1
-    assert grafo.pct_fuera_arbol() == 50.0  # 3 de 6
+    assert grafo.pct_fuera_seed() == 66.7  # 4 de 6
+
+
+def test_sin_seed_el_kpi_cuenta_todo_lo_aprendido() -> None:
+    # Un grafo sin seed declarado (el que construyen los tests) mide todo: es lo
+    # que dice su lista vacía, y no se recae en el árbol fijo. Una partida vieja
+    # nunca llega aquí: al abrirla, la migración le escribe el seed del catálogo.
+    grafo = Grafo()
+    grafo.descubrir("guijarro", autor=1, tick=1)
+
+    assert grafo.pct_fuera_seed() == 100.0
 
 
 def test_sin_la_habilidad_no_se_descubre_nodo() -> None:
@@ -211,10 +228,16 @@ def test_la_simulacion_descubre_el_arbol_y_alguna_tradicion() -> None:
     resumen = simulacion.resumen()
     assert resumen["nodos"], "la corrida no descubrió ningún nodo"
     del_arbol = [nodo for nodo in resumen["nodos"] if nodo["origen"] == "arbol"]
-    assert del_arbol[0]["id"] == "guijarro"
+    # Orden estable y sin tabla de ramas: (rama, nivel, id), todo derivado.
+    assert [(nodo["rama"], nodo["nivel"], nodo["id"]) for nodo in resumen["nodos"]] == sorted(
+        (nodo["rama"], nodo["nivel"], nodo["id"]) for nodo in resumen["nodos"]
+    )
+    assert del_arbol[0]["nivel"] == 0
+    assert "guijarro" in {nodo["id"] for nodo in del_arbol}
     assert resumen["nodos_por_origen"]["arbol"] >= 5
     assert resumen["nodos_por_origen"]["interaccion"] >= 1
-    assert resumen["pct_fuera_arbol"] > 0.0
+    assert resumen["pct_fuera_seed"] > 0.0
+    assert resumen["nodos_semilla"], "el seed del arranque mínimo viaja con el resumen"
     ids = {nodo["id"] for nodo in resumen["nodos"]}
     assert all(
         arista["origen"] in ids and arista["destino"] in ids for arista in resumen["aristas"]
@@ -232,7 +255,7 @@ def test_report_culture_json_imprime_nodos_aristas_y_pct(
     assert datos["aristas"]
     assert datos["crisis"] is False
     assert datos["nivel_max"] == 2
-    assert datos["pct_fuera_arbol"] > 0.0
+    assert datos["pct_fuera_seed"] > 0.0
     assert datos["nodos_por_origen"]["arbol"] >= 5
     assert datos["nodos_por_origen"]["interaccion"] >= 1
 
@@ -256,5 +279,5 @@ def test_report_culture_sin_json_es_legible(capsys: pytest.CaptureFixture[str]) 
     assert main(["report", "culture", "--ticks", "300"]) == 0
 
     salida = capsys.readouterr().out
-    assert "pct_fuera_arbol" in salida
+    assert "pct_fuera_seed" in salida
     assert "Guijarro" in salida

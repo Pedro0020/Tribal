@@ -161,6 +161,28 @@ class TextoRelato:
     texto: str
 
 
+@dataclass(frozen=True, slots=True)
+class PeticionEra:
+    """El resumen narrativo de una era (auditoría F3). No decide nada.
+
+    A diferencia de una decisión no caduca: la era describe lo que ya ocurrió,
+    así que una inferencia lenta no la invalida.
+    """
+
+    id: int
+    tick: int
+    contexto: Mapping[str, Any]
+
+
+@dataclass(frozen=True, slots=True)
+class TextoEra:
+    """Lo que devolvió el cronista de la era: el texto y el tick que resume."""
+
+    id: int
+    tick: int
+    texto: str
+
+
 class ColaLLM:
     """Hilo dedicado + dos colas acotadas. `sincrona` existe para los tests."""
 
@@ -181,13 +203,20 @@ class ColaLLM:
         self.ventana = ventana
         self.sincrona = sincrona
         self._peticiones: queue.Queue[
-            Peticion | PeticionNarracion | PeticionNodo | PeticionDialogo | PeticionRelato | None
+            Peticion
+            | PeticionNarracion
+            | PeticionNodo
+            | PeticionDialogo
+            | PeticionRelato
+            | PeticionEra
+            | None
         ] = queue.Queue(maxsize=max_en_vuelo)
         self._resultados: queue.Queue[Respuesta] = queue.Queue(maxsize=max_en_vuelo * 2)
         self._textos: queue.Queue[TextoNarrado] = queue.Queue(maxsize=max_en_vuelo * 2)
         self._propuestas: queue.Queue[PropuestaNodo] = queue.Queue(maxsize=max_en_vuelo * 2)
         self._dialogos: queue.Queue[TextoDialogo] = queue.Queue(maxsize=max_en_vuelo * 2)
         self._relatos: queue.Queue[TextoRelato] = queue.Queue(maxsize=max_en_vuelo * 2)
+        self._eras: queue.Queue[TextoEra] = queue.Queue(maxsize=max_en_vuelo * 2)
         self._cerrojo = threading.Lock()
         self._hilo: threading.Thread | None = None
         self._cerrada = False
@@ -205,6 +234,7 @@ class ColaLLM:
         self._propuestas_sincronas: list[PropuestaNodo] = []
         self._dialogos_sincronos: list[TextoDialogo] = []
         self._relatos_sincronos: list[TextoRelato] = []
+        self._eras_sincronas: list[TextoEra] = []
 
     def encolar(self, peticion: Peticion) -> bool:
         """Acepta la petición si hay hueco. Nunca bloquea; `False` si está lleno."""
@@ -431,6 +461,47 @@ class ColaLLM:
                     break
         return sorted(pendientes, key=lambda item: (item.tick, item.id))
 
+    def solicitar_era(self, peticion: PeticionEra) -> bool:
+        """Pide el resumen de la era sin bloquear (auditoría F3).
+
+        Comparte el presupuesto en vuelo con el resto de canales: si no hay
+        hueco, esa era se queda sin frase y el motor no la escribe por su cuenta.
+        """
+        if self._cerrada:
+            return False
+        if self.sincrona:
+            self._eras_sincronas.append(self._resolver_era(peticion))
+            return True
+
+        self._arrancar()
+        with self._cerrojo:
+            if self._en_vuelo >= self.max_en_vuelo:
+                return False
+            self._en_vuelo += 1
+        try:
+            self._peticiones.put_nowait(peticion)
+        except queue.Full:  # el contador y la cola discrepan: no se acepta
+            with self._cerrojo:
+                self._en_vuelo -= 1
+            return False
+        return True
+
+    def drenar_eras(self) -> list[TextoEra]:
+        """Eras ya resueltas, sin bloquear; ninguna caduca.
+
+        Una era describe lo que ya pasó: una inferencia lenta no la invalida.
+        """
+        if self.sincrona:
+            pendientes, self._eras_sincronas = self._eras_sincronas, []
+        else:
+            pendientes = []
+            while True:
+                try:
+                    pendientes.append(self._eras.get_nowait())
+                except queue.Empty:
+                    break
+        return sorted(pendientes, key=lambda item: (item.tick, item.id))
+
     def registrar_aplicada(self) -> None:
         """El bucle aplicó la decisión; solo la cola lleva la cuenta."""
         with self._cerrojo:
@@ -478,6 +549,7 @@ class ColaLLM:
                 self._descartar_propuestas()
                 self._descartar_dialogos()
                 self._descartar_relatos()
+                self._descartar_eras()
                 return self._hilo is None or not self._hilo.is_alive()
             self._cerrada = True
 
@@ -489,6 +561,7 @@ class ColaLLM:
             self._descartar_propuestas()
             self._descartar_dialogos()
             self._descartar_relatos()
+            self._descartar_eras()
             return True
 
         # Lo aceptado y no empezado no se va a inferir: se descarta sin gastar
@@ -516,6 +589,7 @@ class ColaLLM:
         self._descartar_propuestas()
         self._descartar_dialogos()
         self._descartar_relatos()
+        self._descartar_eras()
         return not hilo.is_alive()
 
     def _descartar_resultados(self) -> None:
@@ -612,6 +686,15 @@ class ColaLLM:
                         texto="",
                     )
                 self._guardar_relato(relato)
+                with self._cerrojo:
+                    self._en_vuelo = max(0, self._en_vuelo - 1)
+                continue
+            if isinstance(trabajo, PeticionEra):
+                try:
+                    era = self._resolver_era(trabajo)
+                except Exception:  # el worker no puede morir: la era se queda igual
+                    era = TextoEra(id=trabajo.id, tick=trabajo.tick, texto="")
+                self._guardar_era(era)
                 with self._cerrojo:
                     self._en_vuelo = max(0, self._en_vuelo - 1)
                 continue
@@ -715,6 +798,15 @@ class ColaLLM:
         with contextlib.suppress(queue.Full):
             self._relatos.put_nowait(relato)
 
+    def _resolver_era(self, peticion: PeticionEra) -> TextoEra:
+        resultado = self.cliente.resumir_era(peticion.contexto)
+        return TextoEra(id=peticion.id, tick=peticion.tick, texto=resultado.texto)
+
+    def _guardar_era(self, era: TextoEra) -> None:
+        """Deposita la era; si no cabe, la tribu se queda sin esa frase."""
+        with contextlib.suppress(queue.Full):
+            self._eras.put_nowait(era)
+
     def _descartar_textos(self) -> None:
         """Vacía lo narrado y no leído: al cerrar nadie va a aplicarlo."""
         while True:
@@ -750,3 +842,12 @@ class ColaLLM:
             except queue.Empty:
                 break
         self._relatos_sincronos = []
+
+    def _descartar_eras(self) -> None:
+        """Vacía las eras y no leídas: al cerrar nadie va a aplicarlas."""
+        while True:
+            try:
+                self._eras.get_nowait()
+            except queue.Empty:
+                break
+        self._eras_sincronas = []

@@ -963,10 +963,13 @@
         "copiar al exitoso por prestigio, no al mayoritario: los linajes de copiados prestigiosos correlacionan con supervivencia",
         "los ancianos concentran conocimiento y su muerte sin ensenar apaga nodos"
       ],
-      "status": "pending",
+      "status": "blocked",
       "depends_on": [
         "MEM-LOOP"
-      ]
+      ],
+      "started": "2026-11-20",
+      "review_rounds": 1,
+      "blocked_reason": "Criterio 1 no sostenido: con la imitacion enganchada al momento de la practica hay 40 copias (14 en F2 + 26 sin LLM), pero imitaciones_con_eleccion = 0/70 (68 casos con un solo practicante visible, 2 donde el mas saliente era el practicante): la regla de prestigio nunca cambia el modelo, y el diferencial prestigioso-comun es identico al control (media +0,138 en ambos). Ademas mueve la invariante de crisis de test_divergencia (extinciones crisis/calma 0/1 -> 2/1). Criterio 2 a medias: la perdida por muerte del ultimo portador queda probada en las dos direcciones (11 perdidos, 10/11 con portador >=1500 ticks), pero los ancianos no concentran saber (habilidades_media no los favorece; sostienen mas nodos en 3 de 4 semillas con ambas bandas, excepcion la 2). El trabajo esta en la rama local social-wip (6a23e94) y en harness/progress/explorer-SOCIAL.md, implementer-SOCIAL.md y reviewer-SOCIAL.md; main queda limpia y con la puerta en verde. Decision pendiente del usuario: reformular SOCIAL (mas practicantes visibles o modelo social propio) o dejarla fuera."
     },
     {
       "id": "RAMAS-EMERGENTES",
@@ -978,11 +981,14 @@
         "la era es un resumen narrativo del LLM, no una etapa impuesta",
         "el SQL de objetivo.md seccion 3.2 mide contra el seed inicial, no contra un arbol fijo"
       ],
-      "status": "pending",
+      "status": "done",
       "depends_on": [
         "INVENTOR",
         "CONTENIDO"
-      ]
+      ],
+      "started": "2026-11-20",
+      "review_rounds": 1,
+      "closed": "2026-11-21"
     },
     {
       "id": "LLM-CONFIG",
@@ -995,6 +1001,545 @@
       ],
       "status": "pending",
       "depends_on": []
+    },
+    {
+      "id": "HARNESS-UTF8",
+      "title": "Informes de subagente por --content-file y linea de version en README",
+      "description": "Informes de subagente por --content-file y linea de version en README",
+      "acceptance_criteria": [
+        "los prompts de .opencode/agents/implementer.md y reviewer.md ordenan registrar el informe con --content-file, no con --content",
+        "README.md lleva una linea '**Version:** X.Y.Z' coherente con el badge y con pyproject, y commit_feature deja de avisar"
+      ],
+      "status": "pending",
+      "depends_on": []
+    },
+    {
+      "id": "TEST-COVERAGE",
+      "title": "coverage_report no agota el timeout con la suite completa",
+      "description": "coverage_report no agota el timeout con la suite completa",
+      "acceptance_criteria": [
+        "coverage_report termina por debajo del timeout de 600 s con la suite actual o el timeout es configurable y esta documentado",
+        "un test cubre el caso de suite lenta sin esperar 600 s"
+      ],
+      "status": "pending",
+      "depends_on": []
+    },
+    {
+      "id": "KPI-EMERGENCIA",
+      "title": "Metrica de emergencia: el 50% es procedencia, no emergencia",
+      "description": "Decision de rumbo a partir de investigacion-bibliografica-tribal.md (apartado 1): conservar el KPI del 50% como porcentaje de procedencia no prevista y anadir dos dimensiones independientes (novedad estructural por graphlets y retencion cultural por portadores/transmision/uso) para poder afirmar emergencia. Coordinado con RAMAS-EMERGENTES (medir contra el seed, no contra un arbol fijo).",
+      "acceptance_criteria": [
+        "verificar metadatos del paper (titulo, DOI, autores, anio) antes de citarlo",
+        "objetivo.md apartado 3 y arquitectura.md distinguen procedencia (50% de nodos no-arbol) de emergencia (novedad estructural + retencion + efecto conductual)",
+        "el SQL del KPI queda documentado como porcentaje de procedencia, no como medida total de emergencia",
+        "coherente con RAMAS-EMERGENTES: la medicion es contra el seed inicial, no contra un arbol fijo",
+        "las tres dimensiones se registran en vault con su fuente (papers 9-14 del documento) y sin imponer umbrales universales",
+        "uv run pytest -q en verde y harness gate success=true",
+        "si no encaja: mover el PDF a docs/papers/descartados/ y anotar el motivo en docs/papers/manifest.json",
+        "el veredicto (encaja/como o no encaja/motivo) queda en vault/01_PROYECTO y en docs/papers/manifest.json",
+        "uv run pytest -q en verde y harness gate success=true"
+      ],
+      "status": "pending",
+      "depends_on": [
+        "RAMAS-EMERGENTES"
+      ]
+    },
+    {
+      "id": "PAPER-001",
+      "title": "Lewis y Laland (2012) - fidelidad de transmision y acumulacion",
+      "description": "Imprescindible 1. Documento apartado 4: la acumulacion cultural depende mas de transmitir y combinar que de inventar. Registrar fidelidad y perdida por evento de transmision y conservar la genealogia de las combinaciones.",
+      "acceptance_criteria": [
+        "verificar metadatos del paper (titulo, DOI, autores, anio) antes de citarlo",
+        "registrar fidelidad y perdida por evento de transmision en tribal/culture, separando ensenanza de imitacion",
+        "distinguir invencion, modificacion y combinacion, conservando la genealogia (nodos de origen) de cada combinacion",
+        "test: la perdida de un rasgo en la transmision y la supervivencia de una combinacion quedan medibles y ancladas a una semilla",
+        "si no encaja: mover el PDF a docs/papers/descartados/ y anotar el motivo en docs/papers/manifest.json",
+        "el veredicto (encaja/como o no encaja/motivo) queda en vault/01_PROYECTO y en docs/papers/manifest.json",
+        "uv run pytest -q en verde y harness gate success=true"
+      ],
+      "status": "pending",
+      "depends_on": [
+        "RAMAS-EMERGENTES",
+        "LLM-CONFIG",
+        "HARNESS-UTF8",
+        "TEST-COVERAGE"
+      ]
+    },
+    {
+      "id": "PAPER-002",
+      "title": "Grimm et al. (2005) - validacion por patrones, no por porcentaje terminal",
+      "description": "Imprescindible 2. Documento apartado 6 (pattern-oriented modelling): una puerta no se aprueba por un unico porcentaje terminal; hay que reproducir varios patrones observables a distintas escalas.",
+      "acceptance_criteria": [
+        "verificar metadatos del paper (titulo, DOI, autores, anio) antes de citarlo",
+        "crear una bateria de patrones observables (forrajeo, supervivencia, red de interaccion, difusion y acumulacion cultural)",
+        "documentar que patrones reproduce la simulacion y con que semillas, no solo el KPI final",
+        "si no encaja: mover el PDF a docs/papers/descartados/ y anotar el motivo en docs/papers/manifest.json",
+        "el veredicto (encaja/como o no encaja/motivo) queda en vault/01_PROYECTO y en docs/papers/manifest.json",
+        "uv run pytest -q en verde y harness gate success=true"
+      ],
+      "status": "discarded",
+      "depends_on": [
+        "PAPER-001"
+      ],
+      "discarded_reason": "Grimm et al. (2005): sin copia gratuita autorizada (Science, embargo). No se puede procesar sin el paper.",
+      "discarded_on": "2026-11-21"
+    },
+    {
+      "id": "PAPER-003",
+      "title": "Deffner et al. (2020) - crisis espacial vs temporal",
+      "description": "Imprescindible 3. Documento apartado 3: separar cambio espacial (migracion) de cambio temporal del entorno; tras migrar sube la informacion social y la conformidad inicial.",
+      "acceptance_criteria": [
+        "verificar metadatos del paper (titulo, DOI, autores, anio) antes de citarlo",
+        "separar en los tests crisis espacial (recursos que migran) de crisis temporal (recursos que cambian en el sitio)",
+        "anadir informacion de experiencia local del demostrador y fiabilidad de la informacion social, sin imponer que toda crisis favorece al divergente",
+        "si no encaja: mover el PDF a docs/papers/descartados/ y anotar el motivo en docs/papers/manifest.json",
+        "el veredicto (encaja/como o no encaja/motivo) queda en vault/01_PROYECTO y en docs/papers/manifest.json",
+        "uv run pytest -q en verde y harness gate success=true"
+      ],
+      "status": "pending",
+      "depends_on": [
+        "RAMAS-EMERGENTES",
+        "LLM-CONFIG",
+        "HARNESS-UTF8",
+        "TEST-COVERAGE"
+      ]
+    },
+    {
+      "id": "PAPER-004",
+      "title": "Garg et al. (2021) - red de interaccion, movilidad y heterogeneidad",
+      "description": "Imprescindible 4. Documento apartado 5: la movilidad y la heterogeneidad ambiental cambian la red de interaccion y la difusion de informacion. Sus poblaciones (50/100/200 unidades familiares) no son comparables a 12 individuos.",
+      "acceptance_criteria": [
+        "verificar metadatos del paper (titulo, DOI, autores, anio) antes de citarlo",
+        "medir densidad de interacciones y efecto de movilidad/heterogeneidad sobre la red social, no solo densidad de poblacion",
+        "registrar que poblaciones y escalas usa el modelo de referencia y por que no se copian a Tribal",
+        "si no encaja: mover el PDF a docs/papers/descartados/ y anotar el motivo en docs/papers/manifest.json",
+        "el veredicto (encaja/como o no encaja/motivo) queda en vault/01_PROYECTO y en docs/papers/manifest.json",
+        "uv run pytest -q en verde y harness gate success=true"
+      ],
+      "status": "pending",
+      "depends_on": [
+        "RAMAS-EMERGENTES",
+        "LLM-CONFIG",
+        "HARNESS-UTF8",
+        "TEST-COVERAGE"
+      ]
+    },
+    {
+      "id": "PAPER-005",
+      "title": "Larooij y Tornberg (2025) - validacion de ABM con LLM",
+      "description": "Imprescindible 5. Documento apartado 7: separar realismo linguistico de validez del modelo; exigir baselines, replicas, metricas conductuales y ablaciones para cualquier afirmacion sobre cultura.",
+      "acceptance_criteria": [
+        "verificar metadatos del paper (titulo, DOI, autores, anio) antes de citarlo",
+        "documentar que baselines, replicas y ablaciones sostienen cada afirmacion sobre cultura hecha con el LLM",
+        "separar en los informes realismo del dialogo de validez del mecanismo social",
+        "si no encaja: mover el PDF a docs/papers/descartados/ y anotar el motivo en docs/papers/manifest.json",
+        "el veredicto (encaja/como o no encaja/motivo) queda en vault/01_PROYECTO y en docs/papers/manifest.json",
+        "uv run pytest -q en verde y harness gate success=true"
+      ],
+      "status": "pending",
+      "depends_on": [
+        "RAMAS-EMERGENTES",
+        "LLM-CONFIG",
+        "HARNESS-UTF8",
+        "TEST-COVERAGE"
+      ]
+    },
+    {
+      "id": "PAPER-006",
+      "title": "Henrich y Boyd (1998) - sesgo conformista por frecuencia",
+      "description": "Documento apartado 3: parametrizar la conformidad como sesgo de frecuencia P(j) proporcional a f_j^alfa, sin bonificacion de aptitud; alfa>1 es sesgo conformista.",
+      "acceptance_criteria": [
+        "verificar metadatos del paper (titulo, DOI, autores, anio) antes de citarlo",
+        "parametrizar la copia por frecuencia observada (alfa controla el sesgo) en tribal/agents, en vez de un bono al rasgo",
+        "test: medir efecto de alfa sobre supervivencia, difusion y diversidad, con la ventaja emergiendo de la conducta y no del rasgo",
+        "si no encaja: mover el PDF a docs/papers/descartados/ y anotar el motivo en docs/papers/manifest.json",
+        "el veredicto (encaja/como o no encaja/motivo) queda en vault/01_PROYECTO y en docs/papers/manifest.json",
+        "uv run pytest -q en verde y harness gate success=true"
+      ],
+      "status": "discarded",
+      "depends_on": [
+        "PAPER-005"
+      ],
+      "discarded_reason": "Henrich & Boyd (1998): sin PDF legal automatizable (Elsevier/paywall). No se puede procesar sin el paper.",
+      "discarded_on": "2026-11-21"
+    },
+    {
+      "id": "PAPER-007",
+      "title": "Morgan et al. (2022) - conformidad puede agravar el descenso",
+      "description": "Documento apartado 3: la conformidad puede agravar los descensos de aptitud ante cambios temporales; medir copia social, experimentacion individual y cambio ambiental por separado.",
+      "acceptance_criteria": [
+        "verificar metadatos del paper (titulo, DOI, autores, anio) antes de citarlo",
+        "medir por separado copia social, experimentacion individual y cambio ambiental",
+        "test de bloqueo conformista bajo cambio temporal: la informacion social obsoleta no se copia mas que la experimentacion",
+        "si no encaja: mover el PDF a docs/papers/descartados/ y anotar el motivo en docs/papers/manifest.json",
+        "el veredicto (encaja/como o no encaja/motivo) queda en vault/01_PROYECTO y en docs/papers/manifest.json",
+        "uv run pytest -q en verde y harness gate success=true"
+      ],
+      "status": "pending",
+      "depends_on": [
+        "RAMAS-EMERGENTES",
+        "LLM-CONFIG",
+        "HARNESS-UTF8",
+        "TEST-COVERAGE"
+      ]
+    },
+    {
+      "id": "PAPER-008",
+      "title": "Winterhalder (1986) - reparto como reduccion de varianza",
+      "description": "Documento apartado 5: el reparto de comida reduce el riesgo de inanicion en entorno estocastico, sin bonificacion directa al que comparte.",
+      "acceptance_criteria": [
+        "verificar metadatos del paper (titulo, DOI, autores, anio) antes de citarlo",
+        "introducir el reparto como mecanismo de reduccion de varianza del consumo y del riesgo individual en tribal/core",
+        "test: el reparto no da bonificacion directa al que comparte",
+        "la ventaja emerge del riesgo compartido",
+        "si no encaja: mover el PDF a docs/papers/descartados/ y anotar el motivo en docs/papers/manifest.json",
+        "el veredicto (encaja/como o no encaja/motivo) queda en vault/01_PROYECTO y en docs/papers/manifest.json",
+        "uv run pytest -q en verde y harness gate success=true"
+      ],
+      "status": "pending",
+      "depends_on": [
+        "RAMAS-EMERGENTES",
+        "LLM-CONFIG",
+        "HARNESS-UTF8",
+        "TEST-COVERAGE"
+      ]
+    },
+    {
+      "id": "PAPER-009",
+      "title": "Page y French (2020) - N=12 como grupo pequeno, no universal",
+      "description": "Documento apartado 5: la mediana de 25-30 personas no se aplica a todos los grupos paleoliticos; tratar N=12 como escenario pequeno y hacer sensibilidad.",
+      "acceptance_criteria": [
+        "verificar metadatos del paper (titulo, DOI, autores, anio) antes de citarlo",
+        "documentar N=12 como escenario de grupo pequeno (no paleolitico universal)",
+        "hacer sensibilidad sobre N (8/12/15/25/50), movilidad y composicion familiar en las puertas",
+        "si no encaja: mover el PDF a docs/papers/descartados/ y anotar el motivo en docs/papers/manifest.json",
+        "el veredicto (encaja/como o no encaja/motivo) queda en vault/01_PROYECTO y en docs/papers/manifest.json",
+        "uv run pytest -q en verde y harness gate success=true"
+      ],
+      "status": "pending",
+      "depends_on": [
+        "RAMAS-EMERGENTES",
+        "LLM-CONFIG",
+        "HARNESS-UTF8",
+        "TEST-COVERAGE"
+      ]
+    },
+    {
+      "id": "PAPER-010",
+      "title": "Bedau (1997) - emergencia debil como marco, no como KPI",
+      "description": "Documento apartado 1: la emergencia debil describe patrones macroscopicos derivados de reglas locales, no es un numero a optimizar.",
+      "acceptance_criteria": [
+        "verificar metadatos del paper (titulo, DOI, autores, anio) antes de citarlo",
+        "usar emergencia debil como marco explicativo en arquitectura.md, no como KPI",
+        "documentar que patrones colectivos se derivan de las reglas locales y como se reproducen",
+        "si no encaja: mover el PDF a docs/papers/descartados/ y anotar el motivo en docs/papers/manifest.json",
+        "el veredicto (encaja/como o no encaja/motivo) queda en vault/01_PROYECTO y en docs/papers/manifest.json",
+        "uv run pytest -q en verde y harness gate success=true"
+      ],
+      "status": "discarded",
+      "depends_on": [
+        "PAPER-009"
+      ],
+      "discarded_reason": "Bedau (1997): sin PDF legal automatizable (Noûs/Wiley). No se puede procesar sin el paper.",
+      "discarded_on": "2026-11-21"
+    },
+    {
+      "id": "PAPER-011",
+      "title": "Lehman y Stanley (2011) - novelty search",
+      "description": "Documento apartado 1: medir distancia conductual/estructural respecto a un archivo de estados anteriores, no solo contar nodos nuevos.",
+      "acceptance_criteria": [
+        "verificar metadatos del paper (titulo, DOI, autores, anio) antes de citarlo",
+        "crear un descriptor de estado cultural y comparar cada grafo con un archivo de grafos anteriores",
+        "test: la metrica de novedad distingue estructura nueva de simple adicion de nodos",
+        "si no encaja: mover el PDF a docs/papers/descartados/ y anotar el motivo en docs/papers/manifest.json",
+        "el veredicto (encaja/como o no encaja/motivo) queda en vault/01_PROYECTO y en docs/papers/manifest.json",
+        "uv run pytest -q en verde y harness gate success=true"
+      ],
+      "status": "pending",
+      "depends_on": [
+        "RAMAS-EMERGENTES",
+        "LLM-CONFIG",
+        "HARNESS-UTF8",
+        "TEST-COVERAGE"
+      ]
+    },
+    {
+      "id": "PAPER-012",
+      "title": "Pugh, Soros y Stanley (2016) - quality-diversity",
+      "description": "Documento apartado 2: separar novedad estructural (descriptor) de calidad conductual (efecto); una cultura puede ser novedosa sin ser util.",
+      "acceptance_criteria": [
+        "verificar metadatos del paper (titulo, DOI, autores, anio) antes de citarlo",
+        "separar en el reporte novedad estructural y efecto conductual, sin mezclarlas en una puntuacion unica",
+        "test: una cultura util no recibe bonus por ser nueva y una novedosa no recibe bonus por serlo",
+        "si no encaja: mover el PDF a docs/papers/descartados/ y anotar el motivo en docs/papers/manifest.json",
+        "el veredicto (encaja/como o no encaja/motivo) queda en vault/01_PROYECTO y en docs/papers/manifest.json",
+        "uv run pytest -q en verde y harness gate success=true"
+      ],
+      "status": "pending",
+      "depends_on": [
+        "RAMAS-EMERGENTES",
+        "LLM-CONFIG",
+        "HARNESS-UTF8",
+        "TEST-COVERAGE"
+      ]
+    },
+    {
+      "id": "PAPER-013",
+      "title": "Dolson et al. (2019) - MODES: medidas de dinamica abierta",
+      "description": "Documento apartado 1: registrar trayectorias temporales de novedad, complejidad y potencial ecologico para ver si la produccion de patrones se estanca.",
+      "acceptance_criteria": [
+        "verificar metadatos del paper (titulo, DOI, autores, anio) antes de citarlo",
+        "registrar trayectorias temporales de novedad y complejidad de la cultura",
+        "test: detectar si la produccion de patrones no redundantes se estanca o sigue creciendo",
+        "si no encaja: mover el PDF a docs/papers/descartados/ y anotar el motivo en docs/papers/manifest.json",
+        "el veredicto (encaja/como o no encaja/motivo) queda en vault/01_PROYECTO y en docs/papers/manifest.json",
+        "uv run pytest -q en verde y harness gate success=true"
+      ],
+      "status": "pending",
+      "depends_on": [
+        "RAMAS-EMERGENTES",
+        "LLM-CONFIG",
+        "HARNESS-UTF8",
+        "TEST-COVERAGE"
+      ]
+    },
+    {
+      "id": "PAPER-014",
+      "title": "Przulj (2007) - graphlet degree distribution",
+      "description": "Documento apartado 1: comparar grafos por distribucion de graphlets (motivos de 2-5 nodos) normalizada, contra el arbol inicial y contra grafos nulos que conserven tamano y grados.",
+      "acceptance_criteria": [
+        "verificar metadatos del paper (titulo, DOI, autores, anio) antes de citarlo",
+        "calcular distribuciones normalizadas de motivos de 2-5 nodos preservando tipos de nodo y arista en tribal/culture",
+        "comparar el grafo final con el arbol inicial y con grafos nulos (tamano y grados conservados), para descontar el efecto de anadir nodos",
+        "si no encaja: mover el PDF a docs/papers/descartados/ y anotar el motivo en docs/papers/manifest.json",
+        "el veredicto (encaja/como o no encaja/motivo) queda en vault/01_PROYECTO y en docs/papers/manifest.json",
+        "uv run pytest -q en verde y harness gate success=true"
+      ],
+      "status": "pending",
+      "depends_on": [
+        "RAMAS-EMERGENTES",
+        "LLM-CONFIG",
+        "HARNESS-UTF8",
+        "TEST-COVERAGE"
+      ]
+    },
+    {
+      "id": "PAPER-015",
+      "title": "Grimm et al. (2006) - protocolo ODD",
+      "description": "Documento apartado 6: documentar el modelo con ODD (Overview, Design concepts, Details) para describirlo y reproducirlo.",
+      "acceptance_criteria": [
+        "verificar metadatos del paper (titulo, DOI, autores, anio) antes de citarlo",
+        "anadir una seccion ODD a arquitectura.md (proposito, variables y escalas, secuencia de procesos, conceptos de diseno, inicializacion, entradas, submodelos)",
+        "la seccion ODD se mantiene al dia cuando cambia el modelo",
+        "si no encaja: mover el PDF a docs/papers/descartados/ y anotar el motivo en docs/papers/manifest.json",
+        "el veredicto (encaja/como o no encaja/motivo) queda en vault/01_PROYECTO y en docs/papers/manifest.json",
+        "uv run pytest -q en verde y harness gate success=true"
+      ],
+      "status": "discarded",
+      "depends_on": [
+        "PAPER-014"
+      ],
+      "discarded_reason": "Grimm et al. (2006): sin PDF legal automatizable. El protocolo ODD se cubre con PAPER-016 (Grimm 2020, ya descargado).",
+      "discarded_on": "2026-11-21"
+    },
+    {
+      "id": "PAPER-016",
+      "title": "Grimm et al. (2020) - ODD segunda actualizacion",
+      "description": "Documento apartado 6: anadir al ODD las decisiones especificas de Tribal (paso continuo, hilo asincrono del LLM, caducidad de respuestas, reglas de transmision, criterio SQL).",
+      "acceptance_criteria": [
+        "verificar metadatos del paper (titulo, DOI, autores, anio) antes de citarlo",
+        "el ODD incluye paso continuo, gestion de eventos, hilo asincrono del LLM, caducidad de respuestas, transmision y criterio SQL",
+        "el ODD no se usa como sustituto de la validacion, solo como descripcion reproducible",
+        "si no encaja: mover el PDF a docs/papers/descartados/ y anotar el motivo en docs/papers/manifest.json",
+        "el veredicto (encaja/como o no encaja/motivo) queda en vault/01_PROYECTO y en docs/papers/manifest.json",
+        "uv run pytest -q en verde y harness gate success=true"
+      ],
+      "status": "pending",
+      "depends_on": [
+        "RAMAS-EMERGENTES",
+        "LLM-CONFIG",
+        "HARNESS-UTF8",
+        "TEST-COVERAGE"
+      ]
+    },
+    {
+      "id": "PAPER-017",
+      "title": "ten Broeke et al. (2016) - metodo de analisis de sensibilidad",
+      "description": "Documento apartado 6: elegir metodo de sensibilidad para ABM (cribado de parametros primero, interacciones globales despues, Sobol).",
+      "acceptance_criteria": [
+        "verificar metadatos del paper (titulo, DOI, autores, anio) antes de citarlo",
+        "empezar con cribado de parametros y despues probar interacciones globales en las puertas",
+        "documentar que metodo de sensibilidad se usa y por que, en particular N x crisis x movilidad x divergencia",
+        "si no encaja: mover el PDF a docs/papers/descartados/ y anotar el motivo en docs/papers/manifest.json",
+        "el veredicto (encaja/como o no encaja/motivo) queda en vault/01_PROYECTO y en docs/papers/manifest.json",
+        "uv run pytest -q en verde y harness gate success=true"
+      ],
+      "status": "pending",
+      "depends_on": [
+        "RAMAS-EMERGENTES",
+        "LLM-CONFIG",
+        "HARNESS-UTF8",
+        "TEST-COVERAGE"
+      ]
+    },
+    {
+      "id": "PAPER-018",
+      "title": "Kennedy (2019) - numero de replicas por precision",
+      "description": "Documento apartado 6: el numero de semillas se elige por precision requerida, tamano de efecto y variabilidad de un piloto; no existe un numero universal.",
+      "acceptance_criteria": [
+        "verificar metadatos del paper (titulo, DOI, autores, anio) antes de citarlo",
+        "sustituir el fijo de 10 semillas por un piloto que estime variabilidad y defina cuantas semillas hacen falta para la precision deseada",
+        "documentar el intervalo de confianza de cada proporcion publicada (p. ej. Wilson 95%)",
+        "si no encaja: mover el PDF a docs/papers/descartados/ y anotar el motivo en docs/papers/manifest.json",
+        "el veredicto (encaja/como o no encaja/motivo) queda en vault/01_PROYECTO y en docs/papers/manifest.json",
+        "uv run pytest -q en verde y harness gate success=true"
+      ],
+      "status": "discarded",
+      "depends_on": [
+        "PAPER-017"
+      ],
+      "discarded_reason": "Kennedy (2019): enlace del repositorio UW muerto/redirigido; sin copia legal. No se puede procesar sin el paper.",
+      "discarded_on": "2026-11-21"
+    },
+    {
+      "id": "PAPER-019",
+      "title": "De Visscher et al. (2024) - ABC para ABM",
+      "description": "Documento apartado 6: al calibrar por ABC, usar varios patrones empiricos simultaneos y no ajustar solo para reproducir el porcentaje final.",
+      "acceptance_criteria": [
+        "verificar metadatos del paper (titulo, DOI, autores, anio) antes de citarlo",
+        "si se calibra por ABC, hacerlo contra varios patrones de referencia simultaneos",
+        "prohibir en las puertas ajustar parametros solo para reproducir el porcentaje final de nodos no previstos",
+        "si no encaja: mover el PDF a docs/papers/descartados/ y anotar el motivo en docs/papers/manifest.json",
+        "el veredicto (encaja/como o no encaja/motivo) queda en vault/01_PROYECTO y en docs/papers/manifest.json",
+        "uv run pytest -q en verde y harness gate success=true"
+      ],
+      "status": "pending",
+      "depends_on": [
+        "RAMAS-EMERGENTES",
+        "LLM-CONFIG",
+        "HARNESS-UTF8",
+        "TEST-COVERAGE"
+      ]
+    },
+    {
+      "id": "PAPER-020",
+      "title": "Gao et al. (2025) - LLM como selector acotado, no humano",
+      "description": "Documento apartado 7: no presentar el modelo de 3B como hominido simulado; presentarlo como selector heuristico acotado y validar sus elecciones por separado.",
+      "acceptance_criteria": [
+        "verificar metadatos del paper (titulo, DOI, autores, anio) antes de citarlo",
+        "los informes presentan el LLM como selector heuristico acotado, no como simulador humano",
+        "las elecciones del LLM se validan por separado de la narracion",
+        "si no encaja: mover el PDF a docs/papers/descartados/ y anotar el motivo en docs/papers/manifest.json",
+        "el veredicto (encaja/como o no encaja/motivo) queda en vault/01_PROYECTO y en docs/papers/manifest.json",
+        "uv run pytest -q en verde y harness gate success=true"
+      ],
+      "status": "pending",
+      "depends_on": [
+        "RAMAS-EMERGENTES",
+        "LLM-CONFIG",
+        "HARNESS-UTF8",
+        "TEST-COVERAGE"
+      ]
+    },
+    {
+      "id": "PAPER-021",
+      "title": "Wu et al. (2025) - benchmark de memoria a largo plazo",
+      "description": "Documento apartado 7: montar un benchmark interno de memoria cultural (quien enseno que, cuando, si fue sustituido, contradicciones con el historial).",
+      "acceptance_criteria": [
+        "verificar metadatos del paper (titulo, DOI, autores, anio) antes de citarlo",
+        "crear un benchmark interno de memoria cultural sobre el grafo y el diario",
+        "test: recuperacion correcta, atribucion de origen y deteccion de contradicciones temporales, sin asumir que una ventana larga es memoria fiable",
+        "si no encaja: mover el PDF a docs/papers/descartados/ y anotar el motivo en docs/papers/manifest.json",
+        "el veredicto (encaja/como o no encaja/motivo) queda en vault/01_PROYECTO y en docs/papers/manifest.json",
+        "uv run pytest -q en verde y harness gate success=true"
+      ],
+      "status": "pending",
+      "depends_on": [
+        "RAMAS-EMERGENTES",
+        "LLM-CONFIG",
+        "HARNESS-UTF8",
+        "TEST-COVERAGE"
+      ]
+    },
+    {
+      "id": "PAPER-022",
+      "title": "Willard y Louf (2023) - generacion guiada (constrained decoding)",
+      "description": "Documento apartado 8: forzar JSON valido con enum de acciones candidatas y esquema estricto; la correccion semantica sigue en el motor. Preprint.",
+      "acceptance_criteria": [
+        "verificar metadatos del paper (titulo, DOI, autores, anio) antes de citarlo",
+        "forzar JSON valido con el enum de acciones candidatas en tribal/llm, manteniendo la validacion semantica en el motor",
+        "test: un JSON malformado o una accion fuera de candidatas se rechaza sin romper el bucle",
+        "si no encaja: mover el PDF a docs/papers/descartados/ y anotar el motivo en docs/papers/manifest.json",
+        "el veredicto (encaja/como o no encaja/motivo) queda en vault/01_PROYECTO y en docs/papers/manifest.json",
+        "uv run pytest -q en verde y harness gate success=true"
+      ],
+      "status": "pending",
+      "depends_on": [
+        "RAMAS-EMERGENTES",
+        "LLM-CONFIG",
+        "HARNESS-UTF8",
+        "TEST-COVERAGE"
+      ]
+    },
+    {
+      "id": "PAPER-023",
+      "title": "Geng et al. (2025) - JSONSchemaBench",
+      "description": "Documento apartado 8: anadir pruebas de conformidad de esquema, cobertura de casos y latencia con el modelo local y el esquema real. Preprint.",
+      "acceptance_criteria": [
+        "verificar metadatos del paper (titulo, DOI, autores, anio) antes de citarlo",
+        "anadir pruebas de conformidad de esquema, cobertura de casos y latencia para el esquema real de Tribal",
+        "no usar la correccion del JSON como proxy de calidad de la decision",
+        "si no encaja: mover el PDF a docs/papers/descartados/ y anotar el motivo en docs/papers/manifest.json",
+        "el veredicto (encaja/como o no encaja/motivo) queda en vault/01_PROYECTO y en docs/papers/manifest.json",
+        "uv run pytest -q en verde y harness gate success=true"
+      ],
+      "status": "pending",
+      "depends_on": [
+        "RAMAS-EMERGENTES",
+        "LLM-CONFIG",
+        "HARNESS-UTF8",
+        "TEST-COVERAGE"
+      ]
+    },
+    {
+      "id": "PAPER-024",
+      "title": "Patil et al. (2025) - BFCL y benchmark de function calling",
+      "description": "Documento apartado 8: disenar un benchmark propio de dilemas (mismas candidatas, estado y semilla) midiendo eleccion, cumplimiento, justificacion y latencia.",
+      "acceptance_criteria": [
+        "verificar metadatos del paper (titulo, DOI, autores, anio) antes de citarlo",
+        "disenar un benchmark offline de dilemas con mismas candidatas, estado y semilla",
+        "medir eleccion, cumplimiento, justificacion y latencia, y publicar el resultado",
+        "si no encaja: mover el PDF a docs/papers/descartados/ y anotar el motivo en docs/papers/manifest.json",
+        "el veredicto (encaja/como o no encaja/motivo) queda en vault/01_PROYECTO y en docs/papers/manifest.json",
+        "uv run pytest -q en verde y harness gate success=true"
+      ],
+      "status": "pending",
+      "depends_on": [
+        "RAMAS-EMERGENTES",
+        "LLM-CONFIG",
+        "HARNESS-UTF8",
+        "TEST-COVERAGE"
+      ]
+    },
+    {
+      "id": "PAPER-025",
+      "title": "Baltes et al. (2026) - paquete de reproduccion de experimentos con LLM",
+      "description": "Documento apartado 9: incorporar un paquete de reproduccion por experimento (modelo, hash, prompt, candidatas, esquema, trazas, respuestas, version del motor).",
+      "acceptance_criteria": [
+        "verificar metadatos del paper (titulo, DOI, autores, anio) antes de citarlo",
+        "incorporar un paquete de reproduccion por experimento: modelo, hash, prompt, candidatas, esquema, trazas, respuestas y version del motor",
+        "test: la decision tape permite reproducir una partida sin volver a consultar al LLM",
+        "si no encaja: mover el PDF a docs/papers/descartados/ y anotar el motivo en docs/papers/manifest.json",
+        "el veredicto (encaja/como o no encaja/motivo) queda en vault/01_PROYECTO y en docs/papers/manifest.json",
+        "uv run pytest -q en verde y harness gate success=true"
+      ],
+      "status": "pending",
+      "depends_on": [
+        "RAMAS-EMERGENTES",
+        "LLM-CONFIG",
+        "HARNESS-UTF8",
+        "TEST-COVERAGE"
+      ]
     }
   ]
 }

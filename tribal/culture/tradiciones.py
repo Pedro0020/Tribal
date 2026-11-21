@@ -23,12 +23,18 @@ es una **variante social con identidad propia**:
 
 La tradición es de la tribu: sigue activa aunque muera el último que la imitó,
 pero no sobrevive al olvido del grupo.
+
+Desde RAMAS-EMERGENTES la rama de la tradición es el clúster de la práctica que
+copia (`original.rama`, dato de nacimiento) y puede ser una etiqueta derivada.
+El **texto** y el efecto, en cambio, salen de su familia —la rama del catálogo
+por la que se resuelve, ver `ramas.familia`—, así que una rama nueva no deja a
+la tradición sin variante ni lanza `KeyError`.
 """
 
 from __future__ import annotations
 
-from tribal.core.habilidades import Rama
-from tribal.culture.arbol import RAMAS, Nodo
+from tribal.culture import ramas
+from tribal.culture.arbol import Nodo
 from tribal.culture.grafo import Grafo
 
 #: Prefijo de los ids de tradición. El id no depende de un nodo concreto: la
@@ -43,9 +49,10 @@ TICKS_SIN_IMITACION = 1200
 #: Motivo con el que `sostener` apaga una tradición que dejó de copiarse.
 MOTIVO_SIN_IMITACION = "sin imitaciones"
 
-#: Título y contenido propios de cada variante. El texto dice qué práctica se
-#: copia y qué efecto pequeño tiene; no es la plantilla de un alias.
-_VARIANTES: dict[Rama, tuple[tuple[str, str], ...]] = {
+#: Título y contenido propios de cada variante, por familia del catálogo. El
+#: texto dice qué práctica se copia y qué efecto pequeño tiene; no es la
+#: plantilla de un alias. Se indexa con `ramas.familia`, no con el label crudo.
+_VARIANTES: dict[str, tuple[tuple[str, str], ...]] = {
     "litica": (
         (
             "Cantera del grupo",
@@ -84,13 +91,13 @@ _VARIANTES: dict[Rama, tuple[tuple[str, str], ...]] = {
 }
 
 
-def _tradiciones_de(grafo: Grafo, rama: Rama) -> list[Nodo]:
+def _tradiciones_de(grafo: Grafo, rama: str) -> list[Nodo]:
     return [
         nodo for nodo in grafo.nodos.values() if nodo.id.startswith(PREFIJO) and nodo.rama == rama
     ]
 
 
-def activa_en(grafo: Grafo, rama: Rama) -> bool:
+def activa_en(grafo: Grafo, rama: str) -> bool:
     """True si la rama tiene al menos una tradición viva."""
     return any(nodo.estado == "activo" for nodo in _tradiciones_de(grafo, rama))
 
@@ -98,12 +105,13 @@ def activa_en(grafo: Grafo, rama: Rama) -> bool:
 def evaluar(grafo: Grafo, tick: int) -> Nodo | None:
     """Crea como mucho una tradición por tick y la devuelve; None si no toca.
 
-    Recorre las ramas en orden y, dentro de cada una, los nodos en orden de id
-    para que la tradición que nace primero no dependa del orden de un
-    diccionario. El tope cuenta también las apagadas: una costumbre perdida no
-    se sustituye por otra en la misma rama.
+    Recorre las ramas presentes en el grafo —las que hay, no una tabla— por
+    orden de etiqueta y, dentro de cada una, los nodos por id, para que la
+    tradición que nace primero no dependa del orden de un diccionario. El tope
+    cuenta también las apagadas: una costumbre perdida no se sustituye por otra
+    en la misma rama.
     """
-    for rama in RAMAS:
+    for rama in ramas.ramas_del_grafo(grafo):
         if len(_tradiciones_de(grafo, rama)) >= MAX_POR_RAMA:
             continue
         for nodo_id in sorted(grafo.nodos):
@@ -118,7 +126,16 @@ def evaluar(grafo: Grafo, tick: int) -> Nodo | None:
                 continue
             ordinal = len(_tradiciones_de(grafo, rama))
             autor = grafo.ultimo_imitador.get(nodo_id, original.autor)
-            return grafo.agregar(_nueva_tradicion(original, rama, ordinal, autor=autor, tick=tick))
+            return grafo.agregar(
+                _nueva_tradicion(
+                    original,
+                    rama,
+                    ordinal,
+                    familia=ramas.familia(grafo, original),
+                    autor=autor,
+                    tick=tick,
+                )
+            )
     return None
 
 
@@ -143,9 +160,15 @@ def sostener(grafo: Grafo, tick: int) -> list[tuple[str, int]]:
     return apagadas
 
 
-def _nueva_tradicion(original: Nodo, rama: Rama, ordinal: int, *, autor: int, tick: int) -> Nodo:
-    """La variante social `ordinal` de `rama`, con identidad propia."""
-    titulo, contenido = _VARIANTES[rama][ordinal]
+def _nueva_tradicion(
+    original: Nodo, rama: str, ordinal: int, *, familia: str, autor: int, tick: int
+) -> Nodo:
+    """La variante social `ordinal` de `rama`, con identidad propia.
+
+    `rama` es el clúster del que cuelga (el de la práctica copiada) y `familia`
+    la rama del catálogo de la que salen el texto y el efecto.
+    """
+    titulo, contenido = _VARIANTES[familia][ordinal]
     return Nodo(
         id=f"{PREFIJO}{rama}_{ordinal + 1}",
         rama=rama,

@@ -16,7 +16,6 @@ from dataclasses import dataclass
 from typing import Any, cast, get_args
 
 from tribal.core.acciones import NombreAccion
-from tribal.culture.arbol import RAMAS
 from tribal.culture.lenguaje import registro
 
 #: Vocabulario real del motor; no se duplican los strings a mano.
@@ -109,19 +108,35 @@ ESQUEMA_RELATO: dict[str, Any] = {
     "additionalProperties": False,
 }
 
-#: Inventor de concepto §10: propone un cruce, no escribe en el grafo.
+#: El que nombra la era (auditoría F3): un resumen, no una etapa que se imponga.
+SISTEMA_ERA = (
+    "Eres el cronista de una tribu paleolítica. Te doy lo que la tribu ha vivido "
+    "hasta ahora —sus clústeres de cultura, sus hitos, su población— y escribes "
+    "en una sola frase en qué era está: un resumen de lo que ya pasó, no un plan. "
+    "No expliques el encargo. Devuelve solo un objeto JSON con el campo era."
+)
+#: JSON schema de la era. Campo propio (`era`) para que el backend distinga el
+#: canal de la narración y del relato.
+ESQUEMA_ERA: dict[str, Any] = {
+    "type": "object",
+    "properties": {"era": {"type": "string"}},
+    "required": ["era"],
+    "additionalProperties": False,
+}
+
+#: Inventor de concepto §10: propone un cruce, no escribe en el grafo. No lleva
+#: `rama`: el modelo no elige categoría, la deriva `culture.ramas` al nacer.
 SISTEMA_PROPUESTA = (
     "Eres un inventor de una tribu paleolítica. Propón una técnica nueva que "
-    "combine exactamente dos técnicas que ya están activas, de la misma rama o "
-    "de ramas adyacentes. No propongas una técnica que ya exista. Devuelve solo "
-    "un objeto JSON con los campos id, rama, requisitos, titulo y contenido."
+    "combine exactamente dos técnicas que ya están activas. No propongas una "
+    "técnica que ya exista. Devuelve solo un objeto JSON con los campos id, "
+    "requisitos, titulo y contenido."
 )
 #: JSON schema de la propuesta. El motor valida la plausibilidad después.
 ESQUEMA_PROPUESTA: dict[str, Any] = {
     "type": "object",
     "properties": {
         "id": {"type": "string"},
-        "rama": {"type": "string", "enum": list(RAMAS)},
         "requisitos": {
             "type": "array",
             "items": {"type": "string"},
@@ -131,7 +146,7 @@ ESQUEMA_PROPUESTA: dict[str, Any] = {
         "titulo": {"type": "string"},
         "contenido": {"type": "string"},
     },
-    "required": ["id", "rama", "requisitos", "titulo", "contenido"],
+    "required": ["id", "requisitos", "titulo", "contenido"],
     "additionalProperties": False,
 }
 
@@ -321,6 +336,26 @@ def construir_prompt_relato(contexto: Mapping[str, Any] | str) -> list[dict[str,
         {
             "role": "user",
             "content": f"Estado: {estado}\nCuenta el relato y responde con el JSON del esquema.",
+        },
+    ]
+
+
+def construir_prompt_era(contexto: Mapping[str, Any] | str) -> list[dict[str, str]]:
+    """Mensajes de `/api/chat` para el cronista de la era (auditoría F3).
+
+    El contexto es plano —clústeres, hitos, población, tick—: lo que ya ocurrió.
+    El motor valida después; la era no decide nada.
+    """
+    estado = (
+        contexto
+        if isinstance(contexto, str)
+        else json.dumps(contexto, ensure_ascii=False, sort_keys=True)
+    )
+    return [
+        {"role": "system", "content": SISTEMA_ERA},
+        {
+            "role": "user",
+            "content": f"Estado: {estado}\nNombra la era y responde con el JSON del esquema.",
         },
     ]
 

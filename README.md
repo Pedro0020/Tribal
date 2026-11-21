@@ -1,7 +1,7 @@
 # 🏹 Tribal
 
 ![Python](https://img.shields.io/badge/Python-3.12+-blue?logo=python&logoColor=white)
-![Version](https://img.shields.io/badge/Version-0.1.45-green)
+![Version](https://img.shields.io/badge/Version-0.1.46-green)
 ![Author](https://img.shields.io/badge/Author-Pedro0020-blueviolet)
 
 > Una banda de homínidos despierta en un mundo hostil sin nada y, generación tras generación, **la civilización aparece sola**.
@@ -22,7 +22,7 @@ El objetivo no es dibujar una tribu: es un experimento observable sobre cómo na
 
 ## Criterio de éxito
 
-La tribu pasa de **cero** a **fuego + una herramienta compuesta + proto-lenguaje + un mito**, y **al menos la mitad de esos nodos no estaban en el árbol de plausibilidad inicial**. Todo lo demás (escala, gráficos, duración) está al servicio de ese momento. El KPI exacto y la consulta que lo comprueba están en [`objetivo.md`](vault/01_PROYECTO/objetivo.md#3-criterio-de-hecho).
+La tribu pasa de **cero** a **fuego + una herramienta compuesta + proto-lenguaje + un mito**, **al menos la mitad de los nodos activos no estaban en el seed inicial** y **al menos la mitad nacieron fuera del catálogo** (`combinacion`/`interaccion`/`llm`). Todo lo demás (escala, gráficos, duración) está al servicio de ese momento. El KPI exacto y la consulta que lo comprueba están en [`objetivo.md`](vault/01_PROYECTO/objetivo.md#3-criterio-de-hecho).
 
 ## Flujo de trabajo: spec → plan → tareas
 
@@ -99,7 +99,7 @@ Para volver a mirar esa partida sin simular:
 ```bash
 uv run python -m tribal report db --db tribu.db
 # seed 1  tick 1200  poblacion 18  estacion sin estacion
-# nodos 27  aristas 24  arbol 23  combinacion 0  interaccion 4  llm 0
+# nodos 28  aristas 25  arbol 23  combinacion 0  interaccion 5  llm 0
 # diario 5  telemetria 20  recursos 89  recuerdos 0
 ```
 
@@ -130,15 +130,21 @@ uv run python -m tribal report kpi --db tribu.db
 #   herramienta_compuesta  no
 #   proto_lenguaje         si
 #   mito                   si
-#   pct_fuera_arbol         14.8 % (4/27, umbral 50.0 %)
+#   pct_fuera_seed          78.6 % (22/28, umbral 50.0 %)
+#   pct_emergentes          17.9 % (5/28, umbral 50.0 %)
+#   era                    el viejo se fue y su memoria se quedó en los suyos
 #   veredicto              False
 ```
 
 Cómo se lee: los cuatro hitos de §3.1 tienen que estar activos (`herramienta_compuesta`
 exige un nódulo lítico con ≥ 2 aristas entrantes, por eso aquí sale `no`), y el
-KPI de §3.2 es el porcentaje de nodos activos cuyo `origen` es `combinacion`,
-`interaccion` o `llm`. `veredicto` es `4/4 hitos && pct >= 50`. El comando sale
-con **0** aunque el veredicto sea `False`: es un informe, no una puerta.
+KPI de §3.2 es doble: el porcentaje de nodos activos que **no estaban en el seed
+inicial** —el arranque mínimo, persistido en la partida como
+`mundo.nodos_semilla`— y el de nodos **emergentes** por origen. `veredicto` es
+`4/4 hitos && pct_fuera_seed >= 50 && pct_emergentes >= 50`. La `era` es el
+resumen que el modelo pone a lo que ya pasó (vacía sin LLM): no es una etapa que
+el motor imponga. El comando sale con **0** aunque el veredicto sea `False`: es
+un informe, no una puerta.
 
 ### 5. Exportar a Obsidian
 
@@ -146,7 +152,7 @@ Sobre la partida de 1200 ticks del §3 (`tribu.db`, la misma que lee §4):
 
 ```bash
 uv run python -m tribal export obsidian --db tribu.db --out vault-tribu/
-# export obsidian: 27 nodos, 24 aristas, 28 ficheros -> vault-tribu
+# export obsidian: 28 nodos, 25 aristas, 29 ficheros -> vault-tribu
 ```
 
 En Obsidian, **Abrir carpeta como bóveda** sobre `vault-tribu/`: `index.md`
@@ -174,36 +180,52 @@ uv run python -m tribal culture ask --db tribu.db --query "que nodos se apagaron
 La respuesta sale de `nodos` + `aristas`, sin inventar citas; una pregunta sin
 respuesta no es un error (exit 0).
 
-### 7. La brecha del modelo real (14.8 %, veredicto `False`)
+### 7. La brecha del modelo real (77.8 % fuera del seed, 14.8 % emergentes, `False`)
 
-Otra partida: este comando **pisa** `tribu.db` con `--fresh`, así que a partir
-de aquí la base es la corrida real y no la de 1200 ticks de §3-§6. El backend
-guionizado demuestra el mecanismo (50-55 % y `True`), pero **el modelo real no
-alcanza el 50 %**. La corrida de cierre está publicada tal cual,
-sin sustituirla por el número del script:
+La partida de cierre es la que deja el comando de esta sección, y **pisa**
+`tribu.db` con `--fresh`: a partir de aquí la base es la corrida real y no la de
+1200 ticks de §3-§6. El `tribu.db` de la raíz es ese artefacto (gitignored) y
+con el KPI vigente (§11) se lee así:
+
+```bash
+uv run python -m tribal report kpi --db tribu.db
+# db tribu.db
+#   fuego                  si
+#   herramienta_compuesta  si
+#   proto_lenguaje         si
+#   mito                   si
+#   pct_fuera_seed          77.8 % (21/27, umbral 50.0 %)
+#   pct_emergentes          14.8 % (4/27, umbral 50.0 %)
+#   era                    (sin era: sin LLM)
+#   veredicto              False
+```
+
+Los cuatro hitos están y **el seed se supera** (21 de 27 nodos activos no
+estaban en el arranque mínimo), pero el criterio es doble (§11): con 4/27
+emergentes el veredicto es **`False` por la emergencia**. Los 27 activos se
+reparten en `{arbol: 23, combinacion: 4, interaccion: 0, llm: 0}` y esas cuatro
+combinaciones son las del catálogo: el modelo real no aportó ningún nodo nuevo,
+así que la tribu recorrió el catálogo y se quedó ahí. La brecha es del modelo,
+no del KPI.
+
+Así se produjo esa base. Requiere Ollama con `tribal-llm`; **no se ha vuelto a
+correr**: lo que se publica arriba es el KPI medido sobre el artefacto guardado,
+no una corrida nueva.
 
 ```bash
 uv run python -m tribal llm selfcheck --json     # servicio y modelo presentes
 uv run python -m tribal run --llm http --ticks 3000 --seed 1 --crisis \
     --db tribu.db --fresh                        # ventana 60 fps, ~60 s
-uv run python -m tribal report kpi --db tribu.db
-# pct_fuera_arbol  14.8 % (4/27, umbral 50.0 %)
-# veredicto        False
 ```
 
-En headless sin throttle el bucle corre a ~2 ms/tick y no da ventana al modelo:
-la corrida de 3000 ticks dura 7.04 s, hace 1 petición y aplica 0. La misma cola
-HTTP a 60 fps tarda 60.37 s y, en la corrida publicada, termina con 17
-peticiones, **0 aplicadas**, 16 descartadas y 1 fallo de transporte (los
-contadores dependen del timing): el modelo real no produjo nodos válidos.
-La brecha es del modelo, no del KPI, y se mide así; la evidencia completa está
-en [`arquitectura.md`](vault/01_PROYECTO/arquitectura.md#95-el-criterio-de-hecho-medido-report-kpi-f3-006).
+El bucle headless sin throttle corre a ~2 ms/tick y no da ventana al modelo, así
+que la corrida de cierre se hace a 60 fps. El diagnóstico completo está en
+[`arquitectura.md`](vault/01_PROYECTO/arquitectura.md#95-el-criterio-de-hecho-medido-report-kpi-f3-006).
 
-El `tribu.db` de la raíz es esa corrida real y **no se commitea** (`.gitignore`
-ignora `*.db`): tras clonar hay que generar el tuyo. Una partida con `--llm
-stub` da su propio porcentaje (el 14.8 % del ejemplo coincide por casualidad);
-el 14.8 % real tiene los cuatro hitos y falla solo por el umbral del 50 %. Lo
-reproducible es el mecanismo, no el número del modelo.
+El `tribu.db` de la raíz **no se commitea** (`.gitignore` ignora `*.db`): tras
+clonar hay que generar el tuyo. Una partida con `--llm stub` da su propio
+porcentaje y no se compara con el del modelo. Lo reproducible es el mecanismo,
+no el número del modelo.
 
 ### 8. Comprobar que se reproduce
 
@@ -234,10 +256,11 @@ es una ayuda de búsqueda, no una dependencia del juego.
 La Fase 1 está cerrada y **no usa LLM**: todo lo de abajo sale del motor de
 reglas y del azar de la semilla.
 
-- **Árbol de conocimiento** con cinco ramas (lítica, fuego, lenguaje, roles y
-  simbólico), niveles, prerrequisitos y `origen` por nodo. Cada rama avanza con
-  una práctica real (comer/tallar, frotar madera, hablar, enseñar/cuidar,
-  pintar), no con una recompensa al rasgo. → `report culture`.
+- **Árbol de conocimiento** con cinco ramas iniciales (lítica, fuego, lenguaje,
+  roles y simbólico) —hoy clústeres que se derivan del grafo, no una tabla—,
+  niveles, prerrequisitos y `origen` por nodo. Cada rama avanza con una práctica
+  real (comer/tallar, frotar madera, hablar, enseñar/cuidar, pintar), no con una
+  recompensa al rasgo. → `report culture`.
 - **Genoma y habilidades**: ocho rasgos heredables con mutación; las
   habilidades se enseñan e imitan y cambian el rendimiento de la acción.
 - **Divergentes y conformistas**: `divergencia` solo elige conducta (radio de
@@ -644,10 +667,14 @@ habilidades, parches, nodos y aristas):
  "nacimientos": 4, "muertes": 0, "media_energia": 75.23, "media_sed": 34.51,
  "tradiciones": 5, "intentos_divergentes": 0, "combinaciones_logradas": 0,
  "escasez": {"agua": 0.0, "bayas": 0.075, "caza": 0.125}, "migraciones": 0,
- "pct_fuera_arbol": 17.9,
+ "pct_fuera_seed": 78.6,
+ "nodos_semilla": ["arte_rupestre", "cazador", "gestos", "guijarro",
+                   "observar_rayo", "recolectora"],
  "nodos_por_origen": {"arbol": 23, "combinacion": 0, "interaccion": 5, "llm": 0},
  "nivel_max": 2, "memoria": {"recuerdos": 0, "recuperaciones": 0},
  "diario": {"entradas": 5, "narradas": 0, "dialogos": 0},
+ "era": {"texto": "", "tick": 0, "clusters": [{"rama": "litica", "nodos": 6,
+          "nivel_max": 4}, "..."]},
  "config": {"seed": 42, "individuos": 12, "crisis": false, "ticks_guardado": 300,
             "ticks_telemetria": 60, "...": "..."}}
 // recortado: el resumen completo añade genoma, habilidades, parches, nodos y aristas
@@ -685,7 +712,7 @@ desde el tick guardado) y `--benchmark`.
 ## Árbol de conocimiento (Fase 1)
 
 El **árbol de plausibilidad** de concepto §8 vive en `tribal/culture/arbol.py`:
-cinco ramas (lítica, fuego, lenguaje, roles y simbólico) con niveles y
+cinco ramas iniciales (lítica, fuego, lenguaje, roles y simbólico) con niveles y
 prerrequisitos. Los nodos de nivel 0 no exigen nada; el resto pide los
 anteriores de su rama y dos cruzan ramas a propósito (el `mito` necesita
 `proto_palabras` y `ritual`: sin palabras ni ceremonia sería una anécdota, y el
@@ -709,11 +736,11 @@ El árbol sigue decidiendo el nivel: una práctica solo descubre el siguiente
 escalón si sus prerrequisitos están activos, y como mucho nace **un nodo por
 tick**. En calma, la lítica, el fuego, el lenguaje y el símbolo se recorren
 en los primeros ticks; los roles esperan a que alguien esté herido (o haya un
-aprendiz al que enseñar). Eso mueve el `pct_fuera_arbol` de la Fase 1: las
-combinaciones (nivel 1) y las tradiciones (nivel 2) lo suben por encima de cero
-cuando nacen, así que el valor depende de la semilla y de si esa partida llegó
-a combinar o transmitir; en calma y sin ninguna de las dos puede seguir siendo
-0.0.
+aprendiz al que enseñar). El KPI de `objetivo.md` §3.2 mide dos cosas:
+`pct_fuera_seed`, cuánto de ese grafo no estaba en el arranque mínimo —sube con
+las combinaciones (nivel 1), las tradiciones (nivel 2) **y** los escalones del
+catálogo que la tribu ganó jugando— y `pct_emergentes`, el recuento por `origen`
+que ya se publica en `nodos_por_origen` y en la puerta F2.
 
 Cada nodo nace con su **origen** —`arbol | combinacion | interaccion | llm`,
 los niveles de emergencia de concepto §8b— escrito en el momento de crearlo y
@@ -722,25 +749,42 @@ se sale del guion. `tribal/culture/grafo.py` es el guardián: un nodo cuyos
 prerrequisitos no estén activos **no se descubre** (`PrerequisitoFaltante`), y
 redescubrirlo es idempotente. En esta fase el motor recorre el árbol entero
 —las prácticas de arriba alimentan las cinco ramas— y las tradiciones pueden
-sacarlo del árbol; por eso `pct_fuera_arbol` deja de ser 0.0 en las partidas
-donde nace una tradición o cuaja una combinación, y sigue en 0.0 en las que no.
-La Fase 3 lo intenta con dos capas honestas: más nodos de nivel 1 validadas por
-el motor y un máximo de una tradición por rama, con efecto propio y apagado si
-dejan de imitarse (ver `report kpi`).
+sacarlo del árbol. La Fase 3 lo intenta con dos capas honestas: más nodos de
+nivel 1 validadas por el motor y un máximo de una tradición por rama, con efecto
+propio y apagado si dejan de imitarse (ver `report kpi`).
+
+### Ramas derivadas (`RAMAS-EMERGENTES`)
+
+La tupla `RAMAS` ya no existe. Una **rama** es un clúster que se computa cuando
+el nodo nace (`tribal/culture/ramas.py`): entre los clústers que el nodo toca
+—los de sus requisitos y los de sus co-imitadores— gana el de mayor similitud
+coseno entre el texto del nodo y el de sus miembros (`EmbedderHashing`,
+determinista entre procesos); si ninguno llega al umbral, el nodo **funda su
+propia rama** y la etiqueta es su id. La etiqueta es un dato de nacimiento
+(`Nodo` es `frozen`): recalcularla al leer cambiaría etiquetas históricas, ids
+`tradicion_<rama>_n` y el frontmatter del volcado. El catálogo (`ARBOL`,
+`COMBINACIONES`) es el clúster inicial: sus cinco nombres son las **familias**
+con efecto conocido, y `ramas.familia` resuelve por vecino o por texto cuál le
+toca a un clúster nuevo (nunca lanza `KeyError`).
+
+Medido con el backend guionizado (semilla 1, 3000 ticks), las 19 propuestas del
+modelo caen en el clúster que tocan —su texto es casi el mismo en todas— y no
+aparece ninguna rama nueva: el umbral solo se cruza cuando el texto no comparte
+nada con lo que lo sostiene. El mecanismo está probado en
+`tests/test_ramas.py`, que sí funda ramas.
 
 ```bash
 uv run python -m tribal report culture             # legible
-uv run python -m tribal report culture --json      # nodos, activos/apagados y pct_fuera_arbol
+uv run python -m tribal report culture --json      # nodos, activos/apagados y pct_fuera_seed
 uv run python -m tribal report culture --seed 7 --ticks 900 --crisis
 ```
 
 El JSON incluye `fuera_arbol`: la lista de nodos que no son escalones del árbol
-con su `origen` (`combinacion`, `interaccion` o `llm`), su `autor` y su `tick`.
-El KPI `pct_fuera_arbol` cuenta `combinacion`, `interaccion` y `llm` como
-niveles 1 y 2 de §8b, como dice `objetivo.md` §3.2. Cada nodo lleva además
-`estado` (`activo`/`apagado`) y, si se apagó, `tick_apagado` y
-`motivo_apagado`; el informe cuenta `activos`, `apagados` y
-`nodos_por_estado`.
+con su `origen` (`combinacion`, `interaccion` o `llm`), su `autor` y su `tick`
+—la señal de emergencia—, y `pct_fuera_seed`, uno de los dos umbrales de §3.2,
+con su `nodos_semilla`. Cada nodo lleva además `estado` (`activo`/`apagado`) y, si se
+apagó, `tick_apagado` y `motivo_apagado`; el informe cuenta `activos`,
+`apagados` y `nodos_por_estado`.
 
 ## Transmisión y nodos apagados
 
@@ -769,13 +813,7 @@ de simular `--ticks` ticks (600 por defecto) en headless con la semilla y el
 
 ```
 seed 42  ticks 600
-nodos 28  aristas 25  activos 28  apagados 0  pct_fuera_arbol 17.9  nivel_max 2
-  litica    0  Guijarro             (arbol, autor 3, tick 1)
-  litica    1  Lasca                (arbol, autor 3, tick 4)
-  litica    1  Cantera del grupo    (interaccion, autor 9, tick 7)
-  litica    2  Bifaz                (arbol, autor 3, tick 7)
-  litica    3  Punta de lanza       (arbol, autor 3, tick 10)
-  litica    4  Caza cooperativa     (arbol, autor 3, tick 13)
+nodos 28  aristas 25  activos 28  apagados 0  pct_fuera_seed 78.6  nivel_max 2
   fuego     0  Observar el rayo     (arbol, autor 3, tick 2)
   fuego     1  Conservar brasas     (arbol, autor 3, tick 5)
   fuego     1  Vigilia del fuego    (interaccion, autor 9, tick 8)
@@ -787,6 +825,12 @@ nodos 28  aristas 25  activos 28  apagados 0  pct_fuera_arbol 17.9  nivel_max 2
   lenguaje  1  Decires del grupo    (interaccion, autor 11, tick 90)
   lenguaje  2  Vocabulario          (arbol, autor 11, tick 89)
   lenguaje  3  Transmisión eficaz   (arbol, autor 11, tick 90)
+  litica    0  Guijarro             (arbol, autor 3, tick 1)
+  litica    1  Lasca                (arbol, autor 3, tick 4)
+  litica    1  Cantera del grupo    (interaccion, autor 9, tick 7)
+  litica    2  Bifaz                (arbol, autor 3, tick 7)
+  litica    3  Punta de lanza       (arbol, autor 3, tick 10)
+  litica    4  Caza cooperativa     (arbol, autor 3, tick 13)
   roles     0  Cazador              (arbol, autor 14, tick 494)
   roles     0  Recolectora          (arbol, autor 14, tick 496)
   roles     1  Anciano              (arbol, autor 14, tick 498)
@@ -799,6 +843,10 @@ nodos 28  aristas 25  activos 28  apagados 0  pct_fuera_arbol 17.9  nivel_max 2
   simbolico 2  Mito                 (arbol, autor 3, tick 87)
   simbolico 3  Identidad del grupo  (arbol, autor 5, tick 88)
 ```
+
+El orden de la tabla es `(rama, nivel, id)`: ya no hay una tabla de ramas que
+dicte el orden —las etiquetas presentes se ordenan por su nombre—, y el
+resultado sigue siendo determinista entre procesos.
 
 ## Telemetría por intervalo
 
@@ -1070,67 +1118,103 @@ partida válida sale con **2**.
 `objetivo.md` §3 no se cierra con una impresión: se cierra con una consulta. Una
 partida está hecha cuando su grafo guardado tiene **un nodo activo de cada uno
 de los cuatro hitos** de §3.1 —fuego, herramienta compuesta (nódulo lítico con
-≥ 2 aristas entrantes), proto-lenguaje (lenguaje con nivel > 0) y mito— y el
-**50 %** de los nodos activos nació fuera del árbol (§3.2). `tribal/culture/kpi.py`
-lee esa partida con `Repositorio` y `report kpi` publica el veredicto:
+≥ 2 aristas entrantes), proto-lenguaje (lenguaje con nivel > 0) y mito— y se
+cumplen los **dos umbrales del 50 %** de §3.2: nodos activos fuera del seed
+inicial **y** nodos emergentes por origen (`combinacion`+`interaccion`+`llm`).
+`tribal/culture/kpi.py` lee esa partida con `Repositorio` y `report kpi` publica
+el veredicto:
 
 ```bash
 uv run python -m tribal report kpi --db tribu.db
 uv run python -m tribal report kpi --db tribu.db --json
 ```
 
-**El numerador incluye `llm`.** `llm` es nivel 1 de concepto §8b: «el LLM une
-2+ nodos en un paso no previsto, validado». La versión anterior del SQL lo
-omitía por un **error de transcripción**, no de diseño; la prosa ya pedía
-«origen distinto de `arbol`» y la solución E1 de `auditoria-llm.md` §4 ya lo
-decía. El SQL vigente es el de `objetivo.md` §3.2:
+**El KPI mide contra el seed, no contra un árbol fijo.** Desde
+`RAMAS-EMERGENTES`, `objetivo.md` §3.2 cuenta como cultura ganada todo nodo
+activo que no estaba en el arranque mínimo, incluidos los escalones del catálogo
+que la tribu descubre jugando. El seed —los nodos sin prerrequisitos— se
+persiste en cada volcado de la partida (`mundo.nodos_semilla`), así que una base
+vieja se mide contra el arranque que tuvo y no contra la tabla de hoy: al abrirla,
+la migración le rellena el seed con el arranque mínimo del catálogo. `origen`
+sigue publicándose por nodo (`nodos_por_origen`) porque es el dato de nacimiento
+que distingue una combinación de una tradición.
+
+**El criterio es doble.** El umbral del 50 % se aplica a **dos** porcentajes, y
+el veredicto es `4/4 hitos && pct_fuera_seed >= 50 && pct_emergentes >= 50`:
+`pct_fuera_seed` mide lo que la tribu ganó jugando y `pct_emergentes` es el
+recuento por `origen` (`combinacion`+`interaccion`+`llm`). El denominador de los
+dos son **todos** los nodos activos, incluidos los del seed. Los tres motivos,
+por escrito:
+
+- `pct_fuera_seed` es **trivialmente alto** y no basta solo: el grafo nace casi
+  vacío, así que con el backend guionizado da 85-88 % casi por construcción; mide
+  contra un arranque mínimo, no contra lo que la tribu inventó.
+- `pct_emergentes` es la **fórmula anterior** (`origen != 'arbol'`): mantiene la
+  continuidad con el 14.8 % histórico y con el 50-55 % del mecanismo, así que la
+  serie publicada no se rompe y las corridas viejas se pueden comparar.
+- exigir los dos evita que bajar el listón del seed convierta en verde lo que
+  antes era rojo: medir contra el arranque mínimo **no** puede ser una forma de
+  aprobar una partida que se limita a recorrer el catálogo.
+
+El SQL vigente es el de `objetivo.md` §3.2 y se ejecuta tal cual sobre la base
+(si es anterior al cambio, abrirla ya la ha migrado: no hay que tocarla a mano):
 
 ```sql
-SELECT ROUND(100.0 * SUM(CASE WHEN origen IN ('combinacion','interaccion','llm')
-                         THEN 1 ELSE 0 END) / COUNT(*), 1) AS pct_fuera_arbol
-FROM nodos
-WHERE estado = 'activo';
+SELECT
+    ROUND(100.0 * SUM(CASE WHEN n.id NOT IN (
+               SELECT value FROM json_each(
+                   (SELECT nodos_semilla FROM mundo ORDER BY tick DESC LIMIT 1)
+               )
+           ) THEN 1 ELSE 0 END) / COUNT(*), 1) AS pct_fuera_seed,
+    ROUND(100.0 * SUM(CASE WHEN n.origen IN ('combinacion', 'interaccion', 'llm')
+           THEN 1 ELSE 0 END) / COUNT(*), 1) AS pct_emergentes
+FROM nodos n
+WHERE n.estado = 'activo';
 ```
 
-**Evidencia real (no la del script).** Semilla 1, 3000 ticks, `--crisis`,
-`--llm http` contra `tribal-llm` en 127.0.0.1:11434 (selfcheck: disponible,
-90.6 ms). El bucle headless sin throttle corre a ~2 ms/tick y no da ventana al
-modelo; para que la cola HTTP responda se corre el mismo motor y la misma cola
-a 60 fps: **60.37 s**. El modelo **no llega al 50 %** y se publica tal cual:
+**Evidencia real (la del modelo, no la del script).** La base de la corrida de
+cierre —semilla 1, 3000 ticks, `--crisis`, `--llm http` contra `tribal-llm`—
+está en `tribu.db` y se mide sin simular:
 
-```
-db tribu.db
-  fuego                  si
-  herramienta_compuesta  si
-  proto_lenguaje         si
-  mito                   si
-  pct_fuera_arbol         14.8 % (4/27, umbral 50.0 %)
-  veredicto              False
+```bash
+uv run python -m tribal report kpi --db tribu.db
+# db tribu.db
+#   fuego                  si
+#   herramienta_compuesta  si
+#   proto_lenguaje         si
+#   mito                   si
+#   pct_fuera_seed          77.8 % (21/27, umbral 50.0 %)
+#   pct_emergentes          14.8 % (4/27, umbral 50.0 %)
+#   era                    (sin era: sin LLM)
+#   veredicto              False
 ```
 
-El resumen LLM de la corrida publicada: 17 peticiones, **0 aplicadas**, 16
-descartadas y 1 fallo (el timing varía); 3 propuestas de nodo, 0 aceptadas y 1
-rechazada por `transporte`. El
-modelo real no produjo nodos válidos; el veredicto real es **False**. La
-corrida literal `run --headless --llm http` sin throttle da el mismo 14.8 %
-(7.04 s, 1 petición, 0 aplicadas): el modelo no llega a intervenir. No se
-sustituye por el número del backend falso.
+`pct_fuera_seed` supera el umbral, pero `pct_emergentes` no: los 27 activos son
+`{arbol: 23, combinacion: 4, interaccion: 0, llm: 0}` y las cuatro combinaciones
+están en el catálogo. El modelo real no produjo ningún nodo que se quedara, así
+que el veredicto es **`False` por la emergencia**. Esa base es de antes del
+canal de era (de ahí `sin era`) y no se ha vuelto a correr aquí: el KPI se ha
+medido sobre el artefacto guardado, que es lo que el criterio pide. El
+diagnóstico completo está en `vault/01_PROYECTO/arquitectura.md` §9.5.
 
 **Test determinista del mecanismo (no es la evidencia del criterio).** Con el
-backend guionizado y semilla fija, `tests/test_kpi.py` da **50.0 % (21/42),
-4/4 hitos y `veredicto True`**. El barrido de 5 semillas del mismo backend:
+backend guionizado y semilla fija, `tests/test_kpi.py` da **85.7 % (36/42)** de
+`pct_fuera_seed` y **50.0 % (21/42)** de `pct_emergentes`, 4/4 hitos y
+`veredicto True`: los dos umbrales, no uno. El barrido de 5 semillas del mismo
+backend:
 
-| seed | activos | arbol | comb | inter | llm | nuevos | fuera | %fuera | ok |
-|---|---|---|---|---|---|---|---|---|---|
-| 1 | 42 | 21 | 2 | 0 | 19 | 21 | 21 | 50.0 | True |
-| 2 | 46 | 23 | 4 | 0 | 19 | 23 | 23 | 50.0 | True |
-| 3 | 46 | 23 | 4 | 0 | 19 | 23 | 23 | 50.0 | True |
-| 4 | 49 | 23 | 3 | 4 | 19 | 22 | 26 | 53.1 | True |
-| 5 | 52 | 23 | 5 | 5 | 19 | 24 | 29 | 55.8 | True |
+| seed | activos | arbol | comb | inter | llm | %seed | %emergentes | ok |
+|---|---|---|---|---|---|---|---|---|
+| 1 | 42 | 21 | 2 | 0 | 19 | 85.7 | 50.0 | True |
+| 2 | 46 | 23 | 4 | 0 | 19 | 87.0 | 50.0 | True |
+| 3 | 46 | 23 | 4 | 0 | 19 | 87.0 | 50.0 | True |
+| 4 | 49 | 23 | 3 | 4 | 19 | 87.8 | 53.1 | True |
+| 5 | 52 | 23 | 5 | 5 | 19 | 88.5 | 55.8 | True |
 
-`nuevos` es `comb` + `llm` (el K de la puerta F2); `fuera` es el numerador del
-KPI (`comb` + `inter` + `llm`). No hay cadenas `comb -> comb` ni
-`comb -> llm`: la validación las rechaza (`propuestas.validar`) y el backend
+`%seed` y `%emergentes` son los dos umbrales de §3.2: activos que no estaban en
+el arranque mínimo y recuento por `origen` (`comb` + `inter` + `llm`). No hay
+cadenas `comb -> comb`
+ni `comb -> llm`: la validación las rechaza (`propuestas.validar`) y el backend
 solo propone parejas del árbol/catálogo. Hay como mucho **una tradición por
 rama** (`tradicion_<rama>_1`), con identidad propia, efecto cultural (+0.25 de
 saliencia al descubrir en su rama), sin `llm` y con apagado a los 1200 ticks
@@ -1140,7 +1224,8 @@ sin imitación. El canal del modelo tiene un turno de invención por reloj cada
 
 El diagnóstico completo está en `vault/01_PROYECTO/arquitectura.md` §9.5. El
 `tribu.db` de la raíz (artefacto local, `.gitignore` ignora `*.db`) es la corrida
-real (14.8 %, veredicto False); el test de mecanismo usa su propia base temporal.
+real y mide 77.8 % de seed y 14.8 % de emergentes, con veredicto `False`; el
+test de mecanismo usa su propia base temporal.
 
 ## Configuración y semilla
 
@@ -1408,15 +1493,17 @@ nominal, el que se cobra cuando el recurso que explota el nodo está agotado:
 | `canto_ritual` | `ensenar` | agua | −10 % de tasa de sed |
 
 Además de esas cinco curadas, el motor acepta **combinaciones dinámicas**: una
-propuesta del modelo que une dos nodos activos de la misma rama o de ramas
-adyacentes. Nace como `combinacion`, con id `comb_*`, contenido anclado a los
-dos requisitos y un efecto de **−1 % o −2 % de sed** cuya magnitud sale de los
-dos ids. No toca la comida: veinte cruces multiplicando bayas o caza
-desestabilizaban la ecología de 8000 ticks. La habilidad que la disfruta es la
-de la rama propuesta; el autor no la aprende de regalo, la copia enseñando o
-imitando como cualquier técnica. Las variantes de una misma rama no se apilan:
-el portador disfruta la mejor, no `1.01^20`. Si el modelo propone el id de una
-de las cinco curadas, la validación la reconoce como un **caso particular**:
+propuesta del modelo que une dos nodos activos cualesquiera (la adyacencia de
+ramas desapareció con `RAMAS-EMERGENTES`: la puerta es local, los padres activos).
+Nace como `combinacion`, con id `comb_*`, contenido anclado a los dos requisitos
+y un efecto de **−1 % o −2 % de sed** cuya magnitud sale de los dos ids. No toca
+la comida: veinte cruces multiplicando bayas o caza desestabilizaban la ecología
+de 8000 ticks. La habilidad que la disfruta es la de su **familia** —la rama del
+catálogo por la que se resuelve el efecto—, no la que diga el modelo; el autor no
+la aprende de regalo, la copia enseñando o imitando como cualquier técnica. Las
+variantes de una misma rama no se apilan: el portador disfruta la mejor, no
+`1.01^20`. Si el modelo propone el id de una de las cinco curadas, la validación
+la reconoce como un **caso particular**:
 exige que los padres sean los de su plantilla y nace con sus efectos y
 habilidades.
 
@@ -1491,13 +1578,13 @@ uv run python -m tribal run --headless --json --ticks 5000 --crisis
 #     "escasez": {"agua": 0.5, "bayas": 0.503, "caza": 0.0}, "estacion": null,
 #     "migraciones": 12,
 #     "nodos_por_origen": {"arbol": 23, "combinacion": 3, "interaccion": 4, "llm": 0},
-#     "pct_fuera_arbol": 23.3
+#     "pct_fuera_seed": 80.0
 #     ... los cinco cruces, incluido "canto_ritual" (proto_palabras + ritual)
 uv run python -m tribal run --headless --json --ticks 5000
 # ... "intentos_divergentes": 0, "combinaciones_logradas": 0,
 #     "utilidad_media": {}, "migraciones": 0,
 #     "nodos_por_origen": {"arbol": 23, "combinacion": 0, "interaccion": 4, ...},
-#     "pct_fuera_arbol": 14.8
+#     "pct_fuera_seed": 77.8
 ```
 
 ### Resultado medido del barrido (EMER-001)
@@ -1668,7 +1755,8 @@ imitaciones y longevidad.
 
 `report gate-f2` corre una partida por semilla con un **backend guionizado**
 determinista y publica nodos totales y por origen, nodos fuera del árbol con su
-autor y su tick, el porcentaje fuera del árbol, las narraciones por individuo, la
+autor y su tick, el porcentaje fuera del seed (`pct_fuera_seed`) y el de
+emergencia por origen (`pct_emergentes`), las narraciones por individuo, la
 concentración top-3 y el veredicto. Los valores por defecto son los de la
 puerta: semillas 1-5 × 3000 ticks, en crisis, con la capa `script` y resolución
 síncrona.
@@ -1681,8 +1769,9 @@ uv run python -m tribal report gate-f2 --seeds 1-5 --ticks 3000 --llm stub
 
 El backend guionizado no inventa desde cero: propone combinaciones del catálogo
 (`combinaciones.py`) cuando sus dos requisitos ya están activos, propone cruces
-nuevos de dos nodos activos de la misma rama o de ramas adyacentes, e intercala
-propuestas imposibles (prerrequisitos inexistentes o ramas lejanas). El motor
+nuevos de dos nodos activos cualesquiera (la puerta es local: no hay adyacencia
+de ramas que comprobar), e intercala propuestas imposibles (prerrequisitos
+inexistentes o un id ya descubierto). El motor
 **valida** con `tribal/culture/propuestas.py`: un id del catálogo o un `comb_*`
 de la regla de plausibilidad nace con `origen="combinacion"`; un cruce del
 modelo nace con `origen="llm"`, que también es nivel 1 de §8b. Un `comb_*` **no
@@ -1706,22 +1795,26 @@ positivo. La concentración es `líneas de los tres más salientes / líneas
 narradas` y debe ser ≥ 50 %.
 
 ```
-seed | activos | arbol comb inter llm | nuevos | fuera | %fuera | lineas | top3 (peso narrativo) | conc | propuestas sol/ok/rech | ok
-   1 |      42 |   21    2     0  19 |     21 |    21 |  50.0% |     12 | 4:9700.6 2:9064.9 9:4275.5     |   1.0 |  30/19/11 | True
-   2 |      46 |   23    4     0  19 |     23 |    23 |  50.0% |     15 | 5:10860.6 11:7163.5 3:4557.5    |   0.7 |  30/19/11 | True
-   3 |      46 |   23    4     0  19 |     23 |    23 |  50.0% |     17 | 15:13913.3 12:11012.3 1:10847.0 |   0.9 |  30/19/11 | True
-   4 |      49 |   23    3     4  19 |     22 |    26 |  53.1% |     16 | 8:10081.0 2:7806.4 4:4892.2    |   0.8 |  30/19/11 | True
-   5 |      52 |   23    5     5  19 |     24 |    29 |  55.8% |     15 | 12:15547.2 1:14581.2 13:12657.6 |   0.9 |  30/19/11 | True
+seed | activos | arbol comb inter llm | nuevos | fuera | %seed | lineas | top3 (peso narrativo) | conc | propuestas sol/ok/rech | ok
+   1 |      42 |   21    2     0  19 |     21 |    21 |  85.7% |     12 | 4:9700.6 2:9064.9 9:4275.5     |   1.0 |  30/19/11 | True
+   2 |      46 |   23    4     0  19 |     23 |    23 |  87.0% |     15 | 5:10860.6 11:7163.5 3:4557.5    |   0.7 |  30/19/11 | True
+   3 |      46 |   23    4     0  19 |     23 |    23 |  87.0% |     17 | 15:13913.3 12:11012.3 1:10847.0 |   0.9 |  30/19/11 | True
+   4 |      49 |   23    3     4  19 |     22 |    26 |  87.8% |     16 | 8:10081.0 2:7806.4 4:4892.2    |   0.8 |  30/19/11 | True
+   5 |      52 |   23    5     5  19 |     24 |    29 |  88.5% |     15 | 12:15547.2 1:14581.2 13:12657.6 |   0.9 |  30/19/11 | True
 
 VEREDICTO F2->F3: 5/5 semillas | K=5 nodos fuera | concentración top-3 >= 50% | SUCCESS True
 ```
 
 Todo en **activos**: `activos` es el denominador; `nuevos` es `comb` + `llm`
-(el K de la puerta) y `fuera` es el numerador del KPI (`comb` + `inter` +
-`llm`). `%fuera` = `fuera / activos`, una sola fórmula y una sola cabecera. La
-tabla completa, con la lista de cada nodo fuera del árbol y su autor/tick, sale
-en la misma orden. Las cinco semillas pasan la puerta F2, con 19 propuestas
-aceptadas y 11 rechazadas por semilla.
+(el K de la puerta) y `fuera` es el recuento por origen (`comb` + `inter` +
+`llm`). `%seed` es uno de los dos umbrales de `objetivo.md` §3.2 (activos que no
+estaban en el arranque mínimo); el otro, `pct_emergentes`, es justo el recuento
+por origen y va en el JSON de la puerta. `%seed` es mucho más alto porque los
+escalones del catálogo ganados jugando también cuentan. La tabla completa, con la lista de cada nodo fuera
+del árbol y su autor/tick, sale en la misma orden, y una sección **ERA** publica
+la frase que el modelo puso a lo que ya pasó (no una etapa impuesta). Las cinco
+semillas pasan la puerta F2, con 19 propuestas aceptadas y 11 rechazadas por
+semilla.
 
 ## Principios
 

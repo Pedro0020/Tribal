@@ -15,7 +15,7 @@ from tribal.core import acciones
 from tribal.core.genoma import Genoma
 from tribal.core.habilidades import Habilidades
 from tribal.core.modelos import Individuo, Mundo, Necesidades, Recurso, TipoRecurso, TipoTile
-from tribal.culture.arbol import RAMAS
+from tribal.culture.ramas import FAMILIAS
 from tribal.sim import PRACTICAS, Simulacion, run
 
 SEMILLA = 42
@@ -69,8 +69,10 @@ def _tiles_con(tipo: TipoTile, x: int = 1, y: int = 1) -> list[list[TipoTile]]:
     return tiles
 
 
-def test_practicas_cubre_las_cinco_ramas_del_arbol() -> None:
-    assert {practica.rama for practica in PRACTICAS.values()} == set(RAMAS)
+def test_practicas_cubre_las_familias_del_catalogo() -> None:
+    # Las ramas ya no son una tabla fija: las familias salen del catálogo y
+    # cada práctica tiene que alimentar una.
+    assert {practica.rama for practica in PRACTICAS.values()} == set(FAMILIAS)
 
 
 @pytest.mark.parametrize(

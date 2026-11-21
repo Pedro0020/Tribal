@@ -21,6 +21,12 @@ Una base creada antes de F3-002 no tiene las columnas de apagado: al abrirla se
 añaden con `ALTER TABLE` (`_migrar_apagado`), tanto en lectura como en escritura,
 y las filas existentes conservan su estado. Lo mismo hace `_migrar_telemetria`
 con las columnas de F3-004. Así la partida vieja no se rechaza ni se recrea.
+
+`_migrar_nodos_semilla` completa lo que `_migrar_save` añade vacío: una partida
+anterior a RAMAS-EMERGENTES no persistía su seed, y dejarla en `'[]'` haría que
+el KPI contara todo nodo activo como aprendido (100 % por construcción). Se
+rellena con `ramas.nodos_semilla()`, el arranque mínimo con el que esas partidas
+se jugaron de verdad.
 """
 
 from __future__ import annotations
@@ -37,7 +43,7 @@ from typing import Any, cast
 
 from tribal.config import SimConfig
 from tribal.core.genoma import Genoma, temperamento
-from tribal.core.habilidades import Habilidades, Rama
+from tribal.core.habilidades import Habilidades
 from tribal.core.modelos import (
     Depredador,
     Individuo,
@@ -48,6 +54,7 @@ from tribal.core.modelos import (
     TipoRecurso,
     TipoTile,
 )
+from tribal.culture import ramas
 from tribal.culture.arbol import ORIGENES, Nodo, Origen
 from tribal.culture.arbol import Estado as EstadoNodo
 from tribal.culture.diario import Diario, Entrada
@@ -135,6 +142,7 @@ class Repositorio:
                 _migrar_apagado(conexion)
                 _migrar_telemetria(conexion)
                 _migrar_save(conexion)
+                _migrar_nodos_semilla(conexion)
                 conexion.commit()
             else:
                 self._comprobar_esquema(conexion)
@@ -143,6 +151,7 @@ class Repositorio:
                 _migrar_apagado(conexion)
                 _migrar_telemetria(conexion)
                 _migrar_save(conexion)
+                _migrar_nodos_semilla(conexion)
                 conexion.commit()
         except sqlite3.DatabaseError as exc:
             conexion.close()
@@ -173,8 +182,8 @@ class Repositorio:
                 conexion.execute(f"DELETE FROM {tabla}")
             conexion.execute(
                 "INSERT INTO mundo (tick, seed, ancho, alto, estacion, clima, config, "
-                "tiles, rng, parches, depredadores) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                "tiles, rng, parches, depredadores, nodos_semilla) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (
                     mundo.tick,
                     mundo.seed,
@@ -187,6 +196,9 @@ class Repositorio:
                     _json(_rng_a_json(mundo.azar)),
                     _json([_parche_a_json(parche) for parche in mundo.parches]),
                     _json([asdict(depredador) for depredador in mundo.depredadores]),
+                    # El seed va en los contadores de la simulación y se copia
+                    # aquí a columna propia para que el SQL del KPI lo consulte.
+                    _json([] if not contadores else list(contadores.get("nodos_semilla", []))),
                 ),
             )
             conexion.executemany(
@@ -305,6 +317,8 @@ class Repositorio:
         conexion = self._conexion()
         mundo = self._leer_mundo(conexion)
         grafo = self._leer_grafo(conexion)
+        # El seed es de la partida, no de la tabla de hoy: se lee de la base.
+        grafo.semilla = tuple(str(nodo_id) for nodo_id in mundo.get("nodos_semilla", ()))
         poblacion = self._leer_poblacion(conexion)
         return Estado(
             mundo=mundo,
@@ -391,7 +405,7 @@ class Repositorio:
     def _leer_mundo(self, conexion: sqlite3.Connection) -> dict[str, Any]:
         fila = conexion.execute(
             "SELECT tick, seed, ancho, alto, estacion, clima, config, tiles, rng, parches, "
-            "depredadores FROM mundo ORDER BY tick DESC LIMIT 1"
+            "depredadores, nodos_semilla FROM mundo ORDER BY tick DESC LIMIT 1"
         ).fetchone()
         if fila is None:
             return {}
@@ -407,6 +421,7 @@ class Repositorio:
             "rng": json.loads(fila["rng"]) if fila["rng"] else None,
             "parches": json.loads(fila["parches"]) if fila["parches"] else [],
             "depredadores": json.loads(fila["depredadores"]) if fila["depredadores"] else [],
+            "nodos_semilla": json.loads(fila["nodos_semilla"]) if fila["nodos_semilla"] else [],
         }
 
     def _leer_grafo(self, conexion: sqlite3.Connection) -> Grafo:
@@ -426,7 +441,7 @@ class Repositorio:
         ):
             nodo = Nodo(
                 id=str(fila["id"]),
-                rama=cast(Rama, fila["tipo"]),
+                rama=str(fila["tipo"]),
                 nivel=int(fila["nivel"]),
                 titulo=str(fila["titulo"]),
                 contenido=str(fila["contenido"]),
@@ -519,11 +534,12 @@ def _leer_partida(conexion: sqlite3.Connection, grafo: Grafo) -> EstadoPartida |
     pero no reanudar, y `Estado.partida` se queda en `None`.
     """
     fila = conexion.execute(
-        "SELECT tick, seed, ancho, alto, estacion, tiles, rng, parches, depredadores "
-        "FROM mundo ORDER BY tick DESC LIMIT 1"
+        "SELECT tick, seed, ancho, alto, estacion, tiles, rng, parches, depredadores, "
+        "nodos_semilla FROM mundo ORDER BY tick DESC LIMIT 1"
     ).fetchone()
     if fila is None or not fila["tiles"]:
         return None
+    grafo.semilla = tuple(str(nodo_id) for nodo_id in json.loads(fila["nodos_semilla"] or "[]"))
     tiles = [
         [TipoTile(int(tipo)) for tipo in fila_tiles]
         for fila_tiles in cast(list[list[int]], json.loads(fila["tiles"]))
@@ -815,6 +831,25 @@ def _migrar_save(conexion: sqlite3.Connection) -> None:
     conexion.execute(
         "CREATE TABLE IF NOT EXISTS contadores ("
         "id INTEGER PRIMARY KEY CHECK (id = 1), datos TEXT NOT NULL)"
+    )
+
+
+def _migrar_nodos_semilla(conexion: sqlite3.Connection) -> None:
+    """Añade `mundo.nodos_semilla` y rellena el seed de una partida anterior.
+
+    El seed no se persistía, así que la columna nueva nacía en `'[]'` y el KPI
+    contaba **todos** los nodos activos como aprendidos: 100 % sin que la tribu
+    hubiera ganado nada. Esas partidas se jugaron contra el arranque mínimo del
+    catálogo, así que se rellenan con `ramas.nodos_semilla()`, que es el mismo
+    seed que habrían guardado. Un valor distinto de `''`/`'[]'` es un seed real
+    y no se toca: nunca es vacío, porque el catálogo tiene nodos de nivel 0.
+    """
+    columnas = {str(fila[1]) for fila in conexion.execute("PRAGMA table_info(mundo)")}
+    if "nodos_semilla" not in columnas:
+        conexion.execute("ALTER TABLE mundo ADD COLUMN nodos_semilla TEXT NOT NULL DEFAULT '[]'")
+    conexion.execute(
+        "UPDATE mundo SET nodos_semilla = ? WHERE nodos_semilla IN ('', '[]')",
+        (_json(list(ramas.nodos_semilla())),),
     )
 
 

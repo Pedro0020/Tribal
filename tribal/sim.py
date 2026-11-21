@@ -21,7 +21,7 @@ from tribal.core import depredador as modulo_depredador
 from tribal.core import genoma as modulo_genoma
 from tribal.core import mundo as modulo_mundo
 from tribal.core.acciones import Accion, NombreAccion
-from tribal.core.habilidades import Habilidades, Rama
+from tribal.core.habilidades import Habilidades
 from tribal.core.modelos import (
     LONGEVIDAD_TICKS,
     Individuo,
@@ -30,7 +30,8 @@ from tribal.core.modelos import (
     TipoTile,
 )
 from tribal.culture import beneficios as modulo_beneficios
-from tribal.culture import lenguaje, tradiciones, transmision
+from tribal.culture import era as modulo_era
+from tribal.culture import lenguaje, ramas, tradiciones, transmision
 from tribal.culture import propuestas as modulo_propuestas
 from tribal.culture import relato as modulo_relato
 from tribal.culture.arbol import Nodo
@@ -44,12 +45,14 @@ from tribal.llm.cola import (
     ColaLLM,
     Peticion,
     PeticionDialogo,
+    PeticionEra,
     PeticionNarracion,
     PeticionNodo,
     PeticionRelato,
     PropuestaNodo,
     Respuesta,
     TextoDialogo,
+    TextoEra,
     TextoRelato,
 )
 from tribal.llm.embeddings import IndiceRecuerdos, Recuerdo, embedder_por_defecto
@@ -86,7 +89,7 @@ class Practica:
     si sus prerrequisitos ya están activos.
     """
 
-    rama: Rama
+    rama: str
     habilidad: str | None = None
 
 
@@ -125,6 +128,11 @@ PROB_COMPLETAR_COMBINACION = 0.5
 #: las cinco del catálogo: una propuesta cada 100 ticks ≈ 30 por partida de
 #: 3000, y el motor valida cada cruce antes de inscribirlo.
 PROPUESTA_CADA_TICKS = 100
+#: Ticks mínimos entre dos resúmenes de era (RAMAS-EMERGENTES, F3). La era es
+#: un resumen de lo que ya pasó, no una etapa: basta con mirar el grafo cada
+#: `ERA_CADA_TICKS` para que el informe no repita la misma frase de hace 3000
+#: ticks. Sin LLM no hay era, y no pasa nada: el grafo sigue ahí.
+ERA_CADA_TICKS = 500
 #: Ticks mínimos entre dos réplicas pedidas al LLM. Un diálogo son dos
 #: inferencias que compiten con decisiones, narraciones y propuestas en el mismo
 #: presupuesto en vuelo: sin cadencia, un grupo de vecinos pediría una réplica
@@ -196,7 +204,10 @@ class Simulacion:
         self._movidos = 0
         self._ms_acumulados = 0.0
         #: Lo que la tribu ha descubierto. Vive aquí y no en el mundo.
-        self.grafo = Grafo()
+        #: El seed —el arranque mínimo, persistido con la partida— es contra lo
+        #: que se mide `pct_fuera_seed`: no contra un árbol fijo.
+        self.nodos_semilla: tuple[str, ...] = ramas.nodos_semilla()
+        self.grafo = Grafo(self.nodos_semilla)
         #: Historia de la tribu (concepto §10): hitos y diálogos, con su frase si
         #: el LLM la puso. La entrada se registra siempre; narrar es opcional.
         self.diario = Diario()
@@ -274,6 +285,14 @@ class Simulacion:
         self.relatos_solicitados = 0
         self.relatos_aplicados = 0
         self.relatos_rechazados = 0
+        #: Era (RAMAS-EMERGENTES, F3): la última frase que el modelo puso a lo
+        #: que ya pasó, con el tick que resume. Es un resumen, no una etapa: no
+        #: decide nada y sin LLM se queda vacía.
+        self._era: dict[str, Any] = {}
+        self.eras_solicitadas = 0
+        self.eras_aplicadas = 0
+        self.eras_rechazadas = 0
+        self._era_pedida_tick = -ERA_CADA_TICKS
         #: Último tick en que se pidió una réplica de diálogo (cadencia propia:
         #: una conversación son dos inferencias y no puede comerse la cola).
         self._dialogo_pedido_tick = -DIALOGO_CADA_TICKS
@@ -463,6 +482,7 @@ class Simulacion:
         tradiciones.sostener(self.grafo, self.mundo.tick)
         self._reproducir()
         self.agrupamiento_max = max(self.agrupamiento_max, self._junto_al_agua())
+        self._pedir_era_si_toca()
 
         #: Protagonismo acumulado del tick: la puerta F2→F3 mide la narración
         #: contra el área real bajo la curva, no contra un top instantáneo
@@ -549,6 +569,12 @@ class Simulacion:
             "relatos_solicitados": self.relatos_solicitados,
             "relatos_aplicados": self.relatos_aplicados,
             "relatos_rechazados": self.relatos_rechazados,
+            "era": dict(self._era),
+            "eras_solicitadas": self.eras_solicitadas,
+            "eras_aplicadas": self.eras_aplicadas,
+            "eras_rechazadas": self.eras_rechazadas,
+            "era_pedida_tick": self._era_pedida_tick,
+            "nodos_semilla": list(self.nodos_semilla),
             "dialogo_pedido_tick": self._dialogo_pedido_tick,
             "saliencia_acumulada": {str(k): v for k, v in self._saliencia_acumulada.items()},
             "sin_portadores": dict(self._sin_portadores),
@@ -623,6 +649,15 @@ class Simulacion:
         self.relatos_solicitados = int(datos.get("relatos_solicitados", 0))
         self.relatos_aplicados = int(datos.get("relatos_aplicados", 0))
         self.relatos_rechazados = int(datos.get("relatos_rechazados", 0))
+        # Clave nueva desde RAMAS-EMERGENTES: una partida guardada antes no
+        # tiene era ni seed; se quedan como en una partida recién creada.
+        self._era = dict(datos.get("era", {}))
+        self.eras_solicitadas = int(datos.get("eras_solicitadas", 0))
+        self.eras_aplicadas = int(datos.get("eras_aplicadas", 0))
+        self.eras_rechazadas = int(datos.get("eras_rechazadas", 0))
+        self._era_pedida_tick = int(datos.get("era_pedida_tick", -ERA_CADA_TICKS))
+        self.nodos_semilla = tuple(datos.get("nodos_semilla", self.nodos_semilla))
+        self.grafo.semilla = self.nodos_semilla
         # Clave nueva desde HABLA: una partida guardada antes no la tiene y la
         # cadencia arranca como en una partida recién creada.
         self._dialogo_pedido_tick = int(datos.get("dialogo_pedido_tick", -DIALOGO_CADA_TICKS))
@@ -849,6 +884,8 @@ class Simulacion:
             self._aplicar_propuesta(propuesta)
         for relato in self.cola.drenar_relatos():
             self._aplicar_relato(relato)
+        for era in self.cola.drenar_eras():
+            self._aplicar_era(era)
         vivos = {individuo.id: individuo for individuo in self.mundo.individuos}
         for respuesta in self.cola.drenar(self.mundo.tick):
             if respuesta.decision is None:
@@ -1185,6 +1222,63 @@ class Simulacion:
             "solicitados": self.relatos_solicitados,
             "aplicados": self.relatos_aplicados,
             "rechazados": self.relatos_rechazados,
+        }
+
+    def _pedir_era_si_toca(self) -> None:
+        """Pide una era cada `ERA_CADA_TICKS` ticks (RAMAS-EMERGENTES, F3).
+
+        La era **resume lo que ya pasó**: el contexto son los clústeres del
+        grafo, los hitos vistos y la población, nunca una etapa que el motor
+        vaya a imponer. Sin cola no se pide nada y el informe se queda sin era;
+        con la cola llena, esa era se pierde y el motor no la inventa.
+        """
+        if self.cola is None or self.mundo.tick <= 0:
+            return
+        if self.mundo.tick - self._era_pedida_tick < ERA_CADA_TICKS:
+            return
+        self._era_pedida_tick = self.mundo.tick
+        peticion = PeticionEra(
+            id=self._peticion_id + 1,
+            tick=self.mundo.tick,
+            contexto={
+                "seed": self.mundo.seed,
+                "tick": self.mundo.tick,
+                "poblacion": self.poblacion,
+                "hitos": sorted(self._hitos_vistos),
+                "clusters": modulo_era.clusters(self.grafo),
+                "tradiciones": self.tradiciones,
+                "nodos_activos": sum(
+                    1 for nodo in self.grafo.nodos.values() if nodo.estado == "activo"
+                ),
+                "pct_fuera_seed": self.grafo.pct_fuera_seed(),
+                "estacion": self.mundo.estacion,
+            },
+        )
+        if self.cola.solicitar_era(peticion):
+            self._peticion_id += 1
+            self.eras_solicitadas += 1
+
+    def _aplicar_era(self, respuesta: TextoEra) -> None:
+        """Guarda la frase de la era; si no pasa la validación, no cambia nada.
+
+        No toca el grafo ni el mundo: la era describe lo que ya ocurrió. Una
+        respuesta vacía se cuenta como rechazo y la anterior sigue vigente.
+        """
+        try:
+            texto = modulo_era.validar(respuesta.texto)
+        except modulo_era.EraInvalida:
+            self.eras_rechazadas += 1
+            return
+        self.eras_aplicadas += 1
+        self._era = {"texto": texto, "tick": respuesta.tick}
+
+    @property
+    def eras_llm(self) -> dict[str, Any]:
+        """Resumen serializable del canal de eras (RAMAS-EMERGENTES, F3)."""
+        return {
+            "solicitadas": self.eras_solicitadas,
+            "aplicadas": self.eras_aplicadas,
+            "rechazadas": self.eras_rechazadas,
         }
 
     @property
@@ -1758,6 +1852,13 @@ class Simulacion:
             "parches": self._parches(),
             "migraciones": self.migraciones,
             **self.grafo.a_json(),
+            #: Era (RAMAS-EMERGENTES, F3): el resumen narrativo de lo que ya
+            #: pasó y los clústeres de los que sale. Sin LLM, `texto` vacío.
+            "era": {
+                "texto": str(self._era.get("texto", "")),
+                "tick": int(self._era.get("tick", 0)),
+                "clusters": modulo_era.clusters(self.grafo),
+            },
             #: Memoria recuperable: cuántos hitos hay indexados y cuántas
             #: consultas hizo el tick al construir contextos de LLM.
             "memoria": {

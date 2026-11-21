@@ -2,12 +2,12 @@
 
 La propuesta del LLM no escribe en el grafo: el motor la valida. Una
 combinación del catálogo se delega a `Grafo.descubrir`; un cruce nuevo solo
-entra si sus dos requisitos están activos y son de la misma rama o de ramas
-adyacentes. El cruce del modelo nace con `origen="llm"` y un `comb_*` de la
-regla de plausibilidad con `origen="combinacion"`; ambos son nivel 1 de §8b. Un
-`comb_*` no puede encadenarse con otro `comb_*` ni con un `llm_*`. La narración
-se concentra porque el
-cronista sale del peso de saliencia, no del censo.
+entra si sus dos requisitos están activos —la puerta es local, sin adyacencia de
+ramas desde RAMAS-EMERGENTES—. El cruce del modelo nace con `origen="llm"` y un
+`comb_*` de la regla de plausibilidad con `origen="combinacion"`; ambos son nivel
+1 de §8b. Un `comb_*` no puede encadenarse con otro `comb_*` ni con un `llm_*`.
+La narración se concentra porque el cronista sale del peso de saliencia, no del
+censo.
 """
 
 from __future__ import annotations
@@ -39,7 +39,6 @@ def test_una_propuesta_nueva_plausible_nace_como_llm() -> None:
     grafo = _grafo("guijarro", "lasca", "bifaz", "observar_rayo", "conservar_brasas")
     propuesta = Propuesta(
         id="hacha_de_mano",
-        rama="litica",
         requisitos=("bifaz", "conservar_brasas"),
         titulo="Hacha de mano",
         contenido="El bifaz atado a un mango de madera golpea con más fuerza.",
@@ -50,6 +49,8 @@ def test_una_propuesta_nueva_plausible_nace_como_llm() -> None:
     assert nodo.origen == "llm", "nivel 1 de §8b: el modelo une dos nodos activos"
     assert (nodo.autor, nodo.tick) == (7, 99)
     assert nodo.requisitos == ("bifaz", "conservar_brasas")
+    # La rama no viaja en la propuesta: se deriva del clúster de los padres.
+    assert nodo.rama in {grafo.nodos["bifaz"].rama, grafo.nodos["conservar_brasas"].rama}
     assert "Bifaz" in nodo.contenido and "Conservar brasas" in nodo.contenido
     # Bifaz es nivel 2; el cruce nuevo un escalón por encima.
     assert nodo.nivel == 3
@@ -91,7 +92,6 @@ def test_una_combinacion_comb_no_puede_encadenarse() -> None:
     for requisitos in (("comb_base", "lasca"), ("llm_base", "lasca")):
         propuesta = Propuesta(
             id="comb_nueva",
-            rama="litica",
             requisitos=requisitos,
             titulo="Cadena",
             contenido="No puede apoyarse en otro nodo emergente.",
@@ -103,7 +103,6 @@ def test_una_combinacion_comb_no_puede_encadenarse() -> None:
     aceptada = validar(
         Propuesta(
             id="comb_nueva",
-            rama="litica",
             requisitos=("guijarro", "lasca"),
             titulo="Cruce limpio",
             contenido="Dos nodos del árbol y nada más.",
@@ -115,17 +114,25 @@ def test_una_combinacion_comb_no_puede_encadenarse() -> None:
     assert aceptada.origen == "combinacion"
 
 
-def test_una_propuesta_de_ramas_no_adyacentes_se_rechaza() -> None:
+def test_una_propuesta_con_un_padre_apagado_se_rechaza() -> None:
+    """La puerta es local: el requisito tiene que existir **y** estar activo.
+
+    Antes de RAMAS-EMERGENTES este hueco lo cubría la regla de adyacencia de
+    ramas (`rama`: dos ramas lejanas no se cruzaban). Esa regla era el guion
+    hecho código; lo que de verdad no puede pasar es cruzar algo que la tribu
+    ya perdió.
+    """
     grafo = _grafo("guijarro", "lasca", "bifaz", "arte_rupestre")
+    grafo.apagar("arte_rupestre", tick=5, motivo="sin portadores")
+
     propuesta = Propuesta(
         id="piedra_que_canta",
-        rama="litica",
         requisitos=("bifaz", "arte_rupestre"),
         titulo="Piedra que canta",
-        contenido="Un cruce entre lítica y símbolo que el árbol no permite.",
+        contenido="Cuelga de una técnica que la tribu ya no tiene.",
     )
 
-    with pytest.raises(PropuestaInvalida, match="rama"):
+    with pytest.raises(PropuestaInvalida, match="prerrequisito"):
         validar(propuesta, grafo, autor=7, tick=99)
     assert "piedra_que_canta" not in grafo.nodos
 
@@ -134,7 +141,6 @@ def test_una_propuesta_con_prerrequisito_inactivo_se_rechaza() -> None:
     grafo = _grafo("guijarro", "lasca")
     propuesta = Propuesta(
         id="canto_que_habla",
-        rama="lenguaje",
         requisitos=("lasca", "gestos"),
         titulo="Canto que habla",
         contenido="Combina una lasca con algo que la tribu todavía no sabe.",
@@ -149,7 +155,6 @@ def test_una_combinacion_del_catalogo_nace_con_origen_combinacion() -> None:
     grafo = _grafo("guijarro", "lasca", "bifaz")
     propuesta = Propuesta(
         id="raedera",
-        rama="litica",
         requisitos=("lasca", "bifaz"),
         titulo="Raedera",
         contenido="La lasca ancha raspada con el filo del bifaz limpia la piel.",
@@ -162,7 +167,6 @@ def test_una_combinacion_del_catalogo_nace_con_origen_combinacion() -> None:
 
     otra = Propuesta(
         id="raedera",
-        rama="litica",
         requisitos=("lasca", "guijarro"),
         titulo="Raedera",
         contenido="Requisitos cambiados a mano.",
@@ -176,12 +180,34 @@ def test_parsear_rechaza_un_id_inventado() -> None:
         parsear(
             {
                 "id": "NO VALE",
-                "rama": "litica",
                 "requisitos": ["lasca", "bifaz"],
                 "titulo": "Mala",
                 "contenido": "La forma no vale.",
             }
         )
+
+
+def test_parsear_ignora_la_rama_que_el_modelo_insista_en_mandar() -> None:
+    """El modelo ya no elige categoría: si manda `rama`, se ignora.
+
+    Lo que discrimina: la propuesta se acepta sin que su `rama` tenga nada que
+    ver con el clúster al que acaba perteneciendo el nodo.
+    """
+    propuesta = parsear(
+        {
+            "id": "llm_canto",
+            "rama": "simbolico",
+            "requisitos": ["lasca", "conservar_brasas"],
+            "titulo": "Canto al fuego",
+            "contenido": "La lasca golpea la brasa y el grupo canta lo que ve arder.",
+        }
+    )
+    grafo = _grafo("guijarro", "lasca", "observar_rayo", "conservar_brasas")
+
+    nodo = validar(propuesta, grafo, autor=1, tick=9)
+
+    assert nodo.rama != "simbolico"
+    assert nodo.rama in {grafo.nodos["lasca"].rama, grafo.nodos["conservar_brasas"].rama}
 
 
 def test_gate_f2_e2e_crea_nodos_y_rechaza_los_imposibles() -> None:
@@ -196,7 +222,7 @@ def test_gate_f2_e2e_crea_nodos_y_rechaza_los_imposibles() -> None:
     assert fila.propuestas["por_origen"]["llm"] >= 1
     assert fila.propuestas["aceptadas"] == sum(fila.propuestas["por_origen"].values())
     assert fila.propuestas["rechazadas"] >= 1
-    assert {"prerrequisito", "rama"} <= set(fila.propuestas["rechazos"])
+    assert {"prerrequisito", "duplicado"} <= set(fila.propuestas["rechazos"])
 
     ids = {nodo["id"] for nodo in fila.fuera_arbol}
     assert all(nodo["origen"] in ORIGENES_FUERA for nodo in fila.fuera_arbol)

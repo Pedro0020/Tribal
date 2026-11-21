@@ -34,7 +34,7 @@ from tribal.config import SimConfig
 from tribal.core.genoma import Genoma
 from tribal.core.habilidades import Habilidades
 from tribal.core.modelos import Individuo, Mundo, Necesidades, TipoTile
-from tribal.culture.arbol import ARBOL, RAMAS
+from tribal.culture.arbol import ARBOL
 from tribal.culture.combinaciones import COMBINACIONES
 from tribal.culture.grafo import Grafo
 from tribal.culture.propuestas import Propuesta, PropuestaInvalida, validar
@@ -43,11 +43,11 @@ from tribal.llm.cliente import ClienteLLM
 from tribal.llm.cola import ColaLLM
 from tribal.sim import Simulacion, run
 
-#: La propuesta del invento: dos padres activos de ramas adyacentes (`lasca` y
-#: `conservar_brasas`) y un id que no está ni en el árbol ni en el catálogo.
+#: La propuesta del invento: dos padres activos (`lasca` y `conservar_brasas`)
+#: y un id que no está ni en el árbol ni en el catálogo. No trae rama: el modelo
+#: ya no elige categoría.
 PROPUESTA_NUEVA: dict[str, Any] = {
     "id": "llm_canto",
-    "rama": "fuego",
     "requisitos": ["lasca", "conservar_brasas"],
     "titulo": "Canto al fuego",
     "contenido": "La lasca golpea la brasa y el grupo canta lo que ve arder.",
@@ -148,7 +148,6 @@ def _propuesta_del_prompt(prompt: str) -> dict[str, Any]:
         plantilla = COMBINACIONES[catalogo[0]]
         return {
             "id": plantilla.id,
-            "rama": plantilla.rama,
             "requisitos": list(plantilla.requisitos),
             "titulo": plantilla.titulo,
             "contenido": plantilla.contenido,
@@ -159,27 +158,19 @@ def _propuesta_del_prompt(prompt: str) -> dict[str, Any]:
         for nodo in estado.get("nodos_activos", [])
         if isinstance(nodo, Mapping) and isinstance(nodo.get("id"), str)
     ]
-    por_rama: dict[str, list[str]] = {}
-    for nodo in activos:
-        rama = nodo.get("rama")
-        if isinstance(rama, str):
-            por_rama.setdefault(rama, []).append(cast(str, nodo["id"]))
-    for rama in RAMAS:
-        ids = sorted(por_rama.get(rama, []))
-        if len(ids) >= 2:
-            primero, segundo = ids[0], ids[1]
-            return {
-                "id": f"llm_{rama}_{estado['tick']}",
-                "rama": rama,
-                "requisitos": [primero, segundo],
-                "titulo": f"Cruce de {primero} y {segundo}"[:80],
-                "contenido": f"{primero} y {segundo} juntos hacen algo nuevo."[:240],
-            }
-    # Sin dos nodos de la misma rama no hay cruce plausible: el motor lo rechaza.
+    ids = sorted(cast(str, nodo["id"]) for nodo in activos)
+    if len(ids) >= 2:
+        primero, segundo = ids[0], ids[1]
+        return {
+            "id": f"llm_{primero}_{segundo}",
+            "requisitos": [primero, segundo],
+            "titulo": f"Cruce de {primero} y {segundo}"[:80],
+            "contenido": f"{primero} y {segundo} juntos hacen algo nuevo."[:240],
+        }
+    # Sin dos nodos activos no hay cruce: el motor lo rechaza.
     plantilla = next(iter(COMBINACIONES.values()))
     return {
         "id": "llm_sin_padres",
-        "rama": plantilla.rama,
         "requisitos": list(plantilla.requisitos),
         "titulo": "Sin padres",
         "contenido": "La tribu todavía no tiene con qué cruzarlo.",
@@ -250,7 +241,6 @@ def test_un_cruce_nuevo_entra_aunque_el_catalogo_tenga_candidatos() -> None:
     nodo = validar(
         Propuesta(
             id="llm_canto",
-            rama="fuego",
             requisitos=("lasca", "conservar_brasas"),
             titulo="Canto al fuego",
             contenido="La lasca golpea la brasa y el grupo canta lo que ve arder.",
@@ -280,7 +270,6 @@ def test_el_catalogo_es_un_caso_mas_de_la_validacion_de_padres() -> None:
         validar(
             Propuesta(
                 id="raedera",
-                rama="litica",
                 requisitos=("lasca", "no_existe"),
                 titulo="Raedera",
                 contenido="La lasca raspada con el filo del bifaz limpia la piel.",
@@ -295,7 +284,6 @@ def test_el_catalogo_es_un_caso_mas_de_la_validacion_de_padres() -> None:
     nodo = validar(
         Propuesta(
             id="raedera",
-            rama="litica",
             requisitos=("lasca", "bifaz"),
             titulo="Raedera",
             contenido="La lasca raspada con el filo del bifaz limpia la piel.",

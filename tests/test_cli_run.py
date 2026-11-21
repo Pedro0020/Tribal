@@ -64,12 +64,14 @@ CLAVES = {
     "migraciones",
     "nodos",
     "aristas",
-    "pct_fuera_arbol",
+    "pct_fuera_seed",
+    "nodos_semilla",
     "nodos_por_origen",
     "nivel_max",
     "memoria",
     "saliencia",
     "diario",
+    "era",
     "config",
 }
 

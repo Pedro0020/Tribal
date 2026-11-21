@@ -13,9 +13,11 @@ El backend guionizado hace tres cosas a la vez:
 - propone combinaciones del catálogo (`combinaciones.py`) cuando sus dos
   requisitos ya están activos;
 - propone cruces nuevos que el motor debe aceptar como `origen="combinacion"`
-  (nivel 1 de §8b) si la pareja es de la misma rama o de ramas adyacentes;
-- intercala propuestas imposibles (prerrequisitos inexistentes o ramas lejanas)
-  para demostrar que el motor **rechaza**, no que todo lo que llega entra.
+  (nivel 1 de §8b) si los dos padres están activos: la puerta es local, ya no
+  hay adyacencia de ramas que comprobar (RAMAS-EMERGENTES, F2);
+- intercala propuestas imposibles (prerrequisitos inexistentes o un id ya
+  descubierto) para demostrar que el motor **rechaza**, no que todo lo que llega
+  entra.
 
 La narración se mide contra el **área bajo la curva de saliencia** (cuánto
 protagonismo acumuló cada individuo en toda la partida), no contra un top
@@ -35,7 +37,7 @@ from dataclasses import dataclass, replace
 from typing import Any
 
 from tribal.config import SimConfig
-from tribal.culture.arbol import ARBOL, RAMAS
+from tribal.culture.arbol import ARBOL, ORIGENES_EMERGENTES
 from tribal.culture.combinaciones import COMBINACIONES
 from tribal.llm.cliente import ClienteLLM, Transporte, backend_stub
 from tribal.llm.cola import ColaLLM
@@ -54,10 +56,11 @@ CONCENTRACION_MINIMA = 0.5
 SEMILLAS_PUERTA_F2: tuple[int, ...] = tuple(range(1, 6))
 TICKS_PUERTA_F2 = 3000
 #: Orígenes que cuentan como «fuera del árbol». `llm` es nivel 1 de §8b y entra
-#: tanto en el KPI de `objetivo.md` §3.2 como en el informe de la puerta F2.
-ORIGENES_FUERA: tuple[str, ...] = ("combinacion", "interaccion", "llm")
+#: tanto en el KPI de `objetivo.md` §3.2 como en el informe de la puerta F2: la
+#: lista vive en `arbol.ORIGENES_EMERGENTES` y aquí solo se publica con su nombre.
+ORIGENES_FUERA: tuple[str, ...] = ORIGENES_EMERGENTES
 #: Un backend guionizado intercala un rechazo cada seis propuestas: uno por
-#: prerrequisito inexistente y otro por ramas no adyacentes.
+#: prerrequisito inexistente y otro por id ya descubierto.
 CADENCIA_RECHAZO = 6
 
 
@@ -72,8 +75,10 @@ class FilaF2:
     nodos_totales: int
     por_origen: dict[str, int]
     fuera_arbol: tuple[dict[str, Any], ...]
-    pct_fuera_arbol: float
-    pct_fuera_arbol_llm: float
+    pct_fuera_seed: float
+    pct_emergentes: float
+    #: Última era que el modelo puso a la partida (F3); vacía sin LLM.
+    era: str
     lineas_narradas: int
     narraciones_por_individuo: dict[int, int]
     top3: tuple[tuple[int, float], ...]
@@ -114,8 +119,9 @@ class FilaF2:
             "nodos_totales": self.nodos_totales,
             "por_origen": self.por_origen,
             "fuera_arbol": list(self.fuera_arbol),
-            "pct_fuera_arbol": self.pct_fuera_arbol,
-            "pct_fuera_arbol_llm": self.pct_fuera_arbol_llm,
+            "pct_fuera_seed": self.pct_fuera_seed,
+            "pct_emergentes": self.pct_emergentes,
+            "era": self.era,
             "lineas_narradas": self.lineas_narradas,
             "narraciones_por_individuo": {
                 str(individuo): lineas
@@ -170,7 +176,7 @@ class BarridoF2:
     def texto(self) -> str:
         """La tabla en texto plano, más los nodos fuera del árbol y el veredicto."""
         lineas = [
-            "seed | activos | arbol comb inter llm | nuevos | fuera | %fuera | lineas | "
+            "seed | activos | arbol comb inter llm | nuevos | fuera | %seed | lineas | "
             "top3 (peso narrativo) | conc | propuestas sol/ok/rech | ok"
         ]
         for fila in self.filas:
@@ -182,7 +188,7 @@ class BarridoF2:
                 f"{fila.seed:4d} | {fila.nodos_totales:7d} | "
                 f"{por['arbol']:4d} {por['combinacion']:4d} {por['interaccion']:5d} "
                 f"{por['llm']:3d} | {fila.nodos_fuera:6d} | {fuera:5d} | "
-                f"{fila.pct_fuera_arbol:5.1f}% | "
+                f"{fila.pct_fuera_seed:5.1f}% | "
                 f"{fila.lineas_narradas:6d} | "
                 f"{top3:<30} | {fila.concentracion:5.1f} | "
                 f"{propuestas['solicitadas']:3d}/{propuestas['aceptadas']:2d}/"
@@ -200,6 +206,8 @@ class BarridoF2:
                     f"{nodo['origen']:<12} autor {nodo['autor']:<3} tick {nodo['tick']}"
                 )
         veredicto = self.veredicto()
+        lineas.extend(["", "ERA (resumen del modelo, no una etapa impuesta)"])
+        lineas.extend(f"  seed {fila.seed}: {fila.era or '(sin era)'}" for fila in self.filas)
         lineas.extend(
             [
                 "",
@@ -280,12 +288,13 @@ def _crear_cola(llm: str, sincrono: bool) -> ColaLLM | None:
 def _fila(simulacion: Simulacion, *, seed: int, ticks: int, crisis: bool, llm: str) -> FilaF2:
     resumen = simulacion.resumen()
     nodos = resumen["nodos"]
-    activos = sum(1 for nodo in nodos if nodo["estado"] == "activo")
+    # La cuenta por origen sale de `Grafo.cuenta_kpi`: es la misma que publica
+    # `report kpi`, así que las dos tablas no pueden divergir.
+    _, _, activos = simulacion.grafo.cuenta_kpi()
     por_origen = dict(resumen["nodos_por_origen"])
     fuera = tuple(
         nodo for nodo in nodos if nodo["estado"] == "activo" and nodo["origen"] in ORIGENES_FUERA
     )
-    fuera_llm = sum(por_origen.get(origen, 0) for origen in ("combinacion", "interaccion", "llm"))
     lineas = [
         entrada
         for entrada in simulacion.diario.entradas
@@ -313,8 +322,9 @@ def _fila(simulacion: Simulacion, *, seed: int, ticks: int, crisis: bool, llm: s
         nodos_totales=activos,
         por_origen=por_origen,
         fuera_arbol=fuera,
-        pct_fuera_arbol=resumen["pct_fuera_arbol"],
-        pct_fuera_arbol_llm=round(100.0 * fuera_llm / activos, 1) if activos else 0.0,
+        pct_fuera_seed=resumen["pct_fuera_seed"],
+        pct_emergentes=simulacion.grafo.pct_emergentes(),
+        era=str(resumen["era"]["texto"]),
         lineas_narradas=total,
         narraciones_por_individuo=dict(por_individuo),
         top3=top3,
@@ -329,7 +339,8 @@ def backend_guionizado() -> Transporte:
     No hay estado global ni red: cada petición se responde por su contenido. El
     contador de propuestas solo sirve para intercalar los rechazos de forma
     reproducible. Las propuestas del catálogo se leen de `combinaciones.py`; las
-    nuevas combinan dos nodos activos de ramas iguales o adyacentes.
+    nuevas combinan dos nodos activos cualesquiera (la puerta es local) y la era
+    se resume a partir de los clústeres que trae el propio contexto.
     """
     estado = {"propuestas": 0}
 
@@ -343,6 +354,8 @@ def backend_guionizado() -> Transporte:
             return 200, b'{"models": []}'
         propiedades = _propiedades(cuerpo)
         prompt = _prompt(cuerpo)
+        if "era" in propiedades:
+            return _sobre({"era": _era_frase(_estado(prompt))})
         if "texto" in propiedades:
             return _sobre({"texto": _frase(prompt)})
         if "requisitos" in propiedades:
@@ -371,13 +384,12 @@ def _propuesta(estado: Mapping[str, Any], n: int) -> dict[str, Any]:
         if isinstance(nodo, Mapping) and isinstance(nodo.get("id"), str)
     ]
     ids = {nodo["id"] for nodo in activos}
-    ramas = {nodo["id"]: nodo.get("rama") for nodo in activos if isinstance(nodo.get("rama"), str)}
     existentes = {nodo for nodo in estado.get("nodos", []) if isinstance(nodo, str)}
 
     if n % CADENCIA_RECHAZO == 0:
         return _imposible(n, motivo="prerrequisito")
     if n % CADENCIA_RECHAZO == 3:
-        return _lejana(n, activos, ramas)
+        return _duplicada(n, sorted(ids))
 
     for combinacion in COMBINACIONES.values():
         if combinacion.id in existentes:
@@ -385,7 +397,6 @@ def _propuesta(estado: Mapping[str, Any], n: int) -> dict[str, Any]:
         if all(requisito in ids for requisito in combinacion.requisitos):
             return {
                 "id": combinacion.id,
-                "rama": combinacion.rama,
                 "requisitos": list(combinacion.requisitos),
                 "titulo": combinacion.titulo,
                 "contenido": combinacion.contenido,
@@ -394,12 +405,13 @@ def _propuesta(estado: Mapping[str, Any], n: int) -> dict[str, Any]:
     # Los cruces nuevos se apoyan en el árbol y el catálogo, no en nodos
     # emergentes: encadenar `llm_*`/`comb_*` convertía cada propuesta en un
     # requisito de la siguiente y el KPI crecía con el grafo, no con la cultura.
+    # La pareja ya no tiene que ser de ramas adyacentes: la puerta es local.
     base = {nodo_id for nodo_id in ids if nodo_id in ARBOL or nodo_id in COMBINACIONES}
     pares = [
         (primero, segundo)
         for primero in sorted(base)
         for segundo in sorted(base)
-        if primero < segundo and _adyacentes(ramas.get(primero), ramas.get(segundo))
+        if primero < segundo
     ]
     for primero, segundo in pares:
         nodo_id = _id_nuevo(primero, segundo)
@@ -407,7 +419,6 @@ def _propuesta(estado: Mapping[str, Any], n: int) -> dict[str, Any]:
             continue
         return {
             "id": nodo_id,
-            "rama": ramas[primero],
             "requisitos": [primero, segundo],
             "titulo": f"Cruce de {primero} y {segundo}"[:80],
             "contenido": f"Combinar {primero} con {segundo} abre una técnica nueva."[:240],
@@ -419,41 +430,22 @@ def _imposible(n: int, *, motivo: str) -> dict[str, Any]:
     """Propuesta que el motor debe rechazar: el nodo no existe."""
     return {
         "id": f"propuesta_imposible_{n}",
-        "rama": "litica",
         "requisitos": [f"nodo_inexistente_{n}", f"nodo_inexistente_{n + 1}"],
         "titulo": f"Propuesta imposible {n}",
         "contenido": f"El guion sabe que esta propuesta no tiene {motivo}.",
     }
 
 
-def _lejana(
-    n: int, activos: Sequence[Mapping[str, Any]], ramas: Mapping[str, Any]
-) -> dict[str, Any]:
-    """Propuesta con dos ramas no adyacentes; si no hay pareja, una imposible."""
-    por_rama: dict[str, list[str]] = {}
-    for nodo in activos:
-        rama = ramas.get(nodo["id"])
-        if isinstance(rama, str):
-            por_rama.setdefault(rama, []).append(nodo["id"])
-    for primera in ("litica", "fuego", "lenguaje"):
-        for segunda in ("simbolico", "roles"):
-            if por_rama.get(primera) and por_rama.get(segunda):
-                return {
-                    "id": f"propuesta_lejana_{n}",
-                    "rama": primera,
-                    "requisitos": [sorted(por_rama[primera])[0], sorted(por_rama[segunda])[0]],
-                    "titulo": f"Cruce lejano {n}",
-                    "contenido": "Dos ramas que no son vecinas: la propuesta debe caer.",
-                }
-    return _imposible(n, motivo="rama")
-
-
-def _adyacentes(primera: object, segunda: object) -> bool:
-    if not isinstance(primera, str) or not isinstance(segunda, str):
-        return False
-    if primera not in RAMAS or segunda not in RAMAS:
-        return False
-    return abs(RAMAS.index(primera) - RAMAS.index(segunda)) <= 1
+def _duplicada(n: int, ids: Sequence[str]) -> dict[str, Any]:
+    """Propuesta con un id que ya existe; si no hay nodos, una imposible."""
+    if len(ids) < 2:
+        return _imposible(n, motivo="duplicado")
+    return {
+        "id": ids[0],
+        "requisitos": [ids[0], ids[-1]],
+        "titulo": f"Duplicado {n}",
+        "contenido": "Ese nodo ya lo tiene la tribu: la propuesta debe caer.",
+    }
 
 
 def _id_nuevo(primero: str, segundo: str) -> str:
@@ -476,6 +468,17 @@ def _frase(prompt: str) -> str:
         "hito",
     )
     return f"la tribu recordó {hito}"
+
+
+def _era_frase(estado: Mapping[str, Any]) -> str:
+    """La era del guion: sale de los clústeres y del tick, sin azar.
+
+    El backend no puede resumir de verdad, pero sí decir en qué rama dominante
+    está la tribu y cuándo: es el resumen de lo que ya pasó, no una etapa.
+    """
+    clusters = estado.get("clusters")
+    dominante = clusters[0]["rama"] if isinstance(clusters, list) and clusters else "nada"
+    return f"la tribu vivía de {dominante} hacia el tick {estado.get('tick', 0)}"
 
 
 def _sobre(contenido: Mapping[str, Any]) -> tuple[int, bytes]:

@@ -27,11 +27,11 @@ mejoran lo mismo.
 Desde F3-006 hay dos clases de nodo con efecto, además del catálogo curado:
 
 - **combinación dinámica** (`origen="combinacion"`): nace de dos nodos activos
-  de la misma rama o de ramas adyacentes. Su efecto es un −1 % o −2 % de sed
-  cuya magnitud sale de los dos ids. No toca bayas ni caza: veinte cruces
-  multiplicando comida desestabilizaban la ecología de 8000 ticks. Las
-  variantes de una misma rama no se apilan: `_agrupar` deja la mejor, no
-  `1.01^20`.
+  de cualquier rama (la adyacencia por categoría desapareció con
+  RAMAS-EMERGENTES). Su efecto es un −1 % o −2 % de sed cuya magnitud sale de
+  los dos ids. No toca bayas ni caza: veinte cruces multiplicando comida
+  desestabilizaban la ecología de 8000 ticks. Las variantes de una misma rama no
+  se apilan: `_agrupar` deja la mejor, no `1.01^20`.
 - **tradición** (`origen="interaccion"`): su efecto es **cultural**, no un
   multiplicador de recursos: cuando la rama descubre un nodo, la costumbre
   suma peso narrativo (`saliencia.SUBIDA["tradicion_practica"]`). Diez
@@ -47,8 +47,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
-from tribal.core.habilidades import CATALOGO, Rama
+from tribal.core.habilidades import CATALOGO
 from tribal.core.modelos import Mundo, TipoRecurso
+from tribal.culture import ramas
 from tribal.culture.arbol import Nodo
 from tribal.culture.combinaciones import COMBINACIONES
 from tribal.culture.grafo import Grafo
@@ -59,8 +60,11 @@ ESCALA_DENSIDAD = 0.1
 #: esta fracción extra. El agua no entra: un lago no cambia de estación.
 BONUS_INVIERNO = 0.25
 RECURSOS_ESTACIONALES = (TipoRecurso.BAYAS, TipoRecurso.CAZA)
-#: Habilidad de una combinación dinámica, según la rama propuesta.
-HABILIDAD_POR_RAMA: dict[Rama, str] = {
+#: Habilidad de una combinación dinámica, por **familia** del catálogo. La rama
+#: del nodo puede ser una etiqueta derivada; `ramas.familia` la resuelve por
+#: vecino conocido o por prototipo antes de llegar aquí, así que nunca hay
+#: `KeyError` por un clúster nuevo.
+HABILIDAD_POR_FAMILIA: dict[str, str] = {
     "litica": "fabricar",
     "fuego": "fuego",
     "lenguaje": "ensenar",
@@ -174,8 +178,9 @@ def perfil_de(nodo: Nodo, grafo: Grafo) -> Perfil | None:
 
     El catálogo curado manda. Una tradición toma el efecto pequeño de su rama.
     Una combinación dinámica deriva recurso y efecto de las ramas de sus dos
-    requisitos, y la habilidad de la rama que propuso el modelo. Los nodos del
-    árbol y los que no tienen efecto devuelven None.
+    requisitos, y la habilidad de su familia del catálogo (`ramas.familia`: la
+    etiqueta derivada no basta para elegir habilidad, y no puede lanzar). Los
+    nodos del árbol y los que no tienen efecto devuelven None.
     """
     if nodo.id in EFECTOS:
         return Perfil(
@@ -205,7 +210,7 @@ def _perfil_combinacion(nodo: Nodo, grafo: Grafo) -> Perfil | None:
     return Perfil(
         Beneficios(tasa_sed=tasa),
         TipoRecurso.AGUA,
-        HABILIDAD_POR_RAMA[nodo.rama],
+        HABILIDAD_POR_FAMILIA[ramas.familia(grafo, nodo)],
     )
 
 

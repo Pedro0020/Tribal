@@ -69,10 +69,15 @@ def test_la_partida_completa_se_reproduce_entre_procesos(seed: int, tmp_path: Pa
     kpi = json.loads(kpi_primera)
     assert set(kpi["hitos"]) == {"fuego", "herramienta_compuesta", "proto_lenguaje", "mito"}
     assert kpi["activos"] > 0
-    # Ancla del KPI: forzar origen="arbol" al guardar baja el pct a 0 y este
-    # assert cae (mutación verificada); sin él, una base corrupta pasaría.
-    assert kpi["pct_fuera_arbol"] > 0.0
+    # Ancla del KPI: el run aprende mucho más que los seis nodos del seed, así
+    # que un 0.0 solo puede venir de un cálculo roto; con `pct_fuera_seed`
+    # devolviendo 0.0 este assert cae (mutación verificada).
+    assert kpi["pct_fuera_seed"] > 0.0
+    assert kpi["pct_emergentes"] > 0.0
     assert kpi["umbral"] == 50.0
+    # Criterio doble de §3.2: hitos y los dos umbrales, no solo el del seed.
     assert kpi["veredicto"] == (
-        all(kpi["hitos"].values()) and kpi["pct_fuera_arbol"] >= kpi["umbral"]
+        all(kpi["hitos"].values())
+        and kpi["pct_fuera_seed"] >= kpi["umbral"]
+        and kpi["pct_emergentes"] >= kpi["umbral"]
     )

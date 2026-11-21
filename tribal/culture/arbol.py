@@ -14,6 +14,11 @@ sin lo que aporta la otra rama el paso no sería cultura sino un guion —
 no se reescribe después, porque es el dato con el que se mide la emergencia.
 `ARBOL` guarda la plantilla de cada nodo (`origen` `arbol`, `autor` y `tick` a
 0); quien lo crea de verdad es `tribal.culture.grafo.Grafo.descubrir`.
+
+La `rama` de la plantilla es la etiqueta que el catálogo tenía cuando se
+escribió: desde RAMAS-EMERGENTES el catálogo es el **clúster inicial** de
+`tribal.culture.ramas`, no la lista cerrada de categorías. Un nodo que nace
+fuera del catálogo recibe su etiqueta de `ramas.etiquetar` y ya no cambia.
 """
 
 from __future__ import annotations
@@ -21,15 +26,13 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Literal
 
-from tribal.core.habilidades import Rama
-
-#: Ramas del árbol, en el orden en que se leen los informes.
-RAMAS: tuple[Rama, ...] = ("litica", "fuego", "lenguaje", "roles", "simbolico")
 #: Orígenes de un nodo. Concepto §8b define tres niveles —0 `arbol`, 1
 #: `combinacion`, 2 `interaccion`—; `llm` no es un nivel, es el origen de una
-#: propuesta del modelo, y el KPI de `objetivo.md` §3.2 no lo cuenta como fuera
-#: del árbol. `nodos_por_origen` los recorre todos.
+#: propuesta del modelo. `nodos_por_origen` los recorre todos.
 ORIGENES: tuple[str, ...] = ("arbol", "combinacion", "interaccion", "llm")
+#: Orígenes que cuentan como emergencia en el KPI de `objetivo.md` §3.2: todo
+#: lo que no nació del catálogo, la fórmula que antes medía «fuera del árbol».
+ORIGENES_EMERGENTES: tuple[str, ...] = ("combinacion", "interaccion", "llm")
 #: Nivel de emergencia de concepto §8b que representa cada origen. `llm` no
 #: es un nivel propio, pero una propuesta del modelo es al menos tan ajena al
 #: árbol como una interacción; se informa como 2.
@@ -45,7 +48,9 @@ class Nodo:
     """Un paso del grafo de cultura. Congelado: el origen no se reescribe."""
 
     id: str
-    rama: Rama
+    #: Etiqueta de nacimiento. Una de las ramas del catálogo o una derivada por
+    #: `ramas.etiquetar`; no se reescribe (el nodo es `frozen`).
+    rama: str
     nivel: int
     titulo: str
     contenido: str
