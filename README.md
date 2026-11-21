@@ -1,8 +1,10 @@
 # 🏹 Tribal
 
 ![Python](https://img.shields.io/badge/Python-3.12+-blue?logo=python&logoColor=white)
-![Version](https://img.shields.io/badge/Version-0.1.47-green)
+![Version](https://img.shields.io/badge/Version-0.1.48-green)
 ![Author](https://img.shields.io/badge/Author-Pedro0020-blueviolet)
+
+**Versión:** 0.1.48
 
 > Una banda de homínidos despierta en un mundo hostil sin nada y, generación tras generación, **la civilización aparece sola**.
 

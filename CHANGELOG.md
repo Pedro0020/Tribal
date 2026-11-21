@@ -12,6 +12,7 @@ añade aquí una entrada por cada feature cerrada del arnés.
 
 ### Añadido
 
+- informes por content-file y linea de version (HARNESS-UTF8)
 - reconciliar temperatura y presupuesto de tokens (LLM-CONFIG)
 - ramas y eras emergentes con KPI contra el seed (RAMAS-EMERGENTES)
 

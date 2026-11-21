@@ -15,6 +15,7 @@ from pathlib import Path
 import pytest
 
 from agents.agents.harness_agent import HarnessAgent
+from agents.prompts_sync import render_claude_agent
 
 BACKLOG = {
     "version": 1,
@@ -294,6 +295,27 @@ def test_record_con_fichero_inexistente_falla(harness):
     result = harness.record(agent="explorer", id="A-001", content_file="no_existe.md")
     assert not result.success
     assert any("no_existe.md" in n for n in result.needs)
+
+
+def test_los_prompts_de_subagente_registran_por_content_file():
+    """`--content` trunca al pasar por PowerShell; el informe va en un fichero UTF-8."""
+    raiz = Path(__file__).resolve().parents[2]
+    for agente in ("explorer", "implementer", "reviewer", "lider"):
+        for carpeta in (".opencode/agents", ".claude/agents"):
+            prompt = (raiz / carpeta / f"{agente}.md").read_text(encoding="utf-8")
+            assert "--content-file" in prompt, f"{carpeta}/{agente}.md no usa --content-file"
+            assert "$env:TEMP" in prompt, f"{carpeta}/{agente}.md no dice dónde va el fichero"
+            assert '--content "$(' not in prompt, f"{carpeta}/{agente}.md sigue con el heredoc"
+
+
+def test_los_espejos_de_claude_estan_sincronizados():
+    """`.claude/agents/` se genera desde `.opencode/agents/`; comprobado, no supuesto."""
+    raiz = Path(__file__).resolve().parents[2]
+    for agente in ("explorer", "implementer", "lider", "reviewer"):
+        fuente = (raiz / ".opencode" / "agents" / f"{agente}.md").read_text(encoding="utf-8")
+        esperado = render_claude_agent(agente, fuente)
+        espejo = (raiz / ".claude" / "agents" / f"{agente}.md").read_text(encoding="utf-8")
+        assert espejo == esperado, f".claude/agents/{agente}.md quedó desincronizado: prompts_sync --write"
 
 
 # -- añadir -------------------------------------------------------------------

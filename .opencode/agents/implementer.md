@@ -66,23 +66,36 @@ Antes de escribir a mano algo que ya está resuelto:
 
 No escribas el fichero a mano — el dueño de `harness/progress/` es el agente `harness`:
 
-```bash
-uv run python -m agents --json run harness record \
-  --agent implementer --id <FEATURE-ID> --verdict ok \
-  --content "$(cat <<'EOF'
-## Qué cambié
-(rutas + una línea por fichero)
+1. Escribe el informe en un fichero **UTF-8** fuera del repo (`$env:TEMP` en
+   PowerShell, `$TEMP` en bash), con estas secciones:
 
-## Criterios de aceptación
-(uno por uno, con el comando que lo demuestra)
+   ```markdown
+   ## Qué cambié
+   (rutas + una línea por fichero)
 
-## Evidencia
-(salida literal de make test e ./init.sh)
+   ## Criterios de aceptación
+   (uno por uno, con el comando que lo demuestra)
 
-## Qué falta
-EOF
-)"
-```
+   ## Evidencia
+   (salida literal de make test e ./init.sh)
+
+   ## Qué falta
+   ```
+
+2. Regístralo con `--content-file`, **nunca** con `--content`: las comillas y
+   el no-ASCII se truncan al pasar por PowerShell y el informe llega cortado a
+   media frase.
+
+   ```bash
+   uv run python -m agents --json run harness record \
+     --agent implementer --id <FEATURE-ID> --verdict ok \
+     --content-file "$env:TEMP/implementer-<FEATURE-ID>.md"
+   ```
+
+3. Comprueba que `harness/progress/implementer-<FEATURE-ID>.md` contiene el
+   informe **entero**: la última sección («Qué falta») está, no termina a media
+   frase y el tamaño es el del fichero. Si no, se truncó: reescribe el fichero
+   y repite.
 
 ## Prohibido
 

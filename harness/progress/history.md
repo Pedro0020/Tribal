@@ -2074,3 +2074,36 @@ $ veredicto reviewer: aprobado
 ```
 
 </details>
+
+## HARNESS-UTF8 — Informes de subagente por --content-file y linea de version en README
+
+- **Cerrada:** 2026-11-21
+- **Verificación:** ./init.sh en verde · 568 passed in 355.23s (0:05:55)
+- **Cambios:** .opencode/agents/{explorer,implementer,lider,reviewer}.md, .claude/agents/*.md (espejos regenerados con prompts_sync), README.md (linea **Version:**), agents/tests/test_harness_agent.py y test_git_commit_feature.py
+- **Decisiones:** Los informes de los cuatro agentes que escriben van a un fichero UTF-8 en TEMP y se registran con --content-file: --content trunca al pasar por PowerShell (un informe de 9244 bytes llego a 3215 a media frase) y el reviewer lo uso como bloqueante. La sincronia entre originales y espejos se prueba, no se confia: prompts_sync marca el espejo al editar el original. La linea **Version:** del README la mantiene bump_version, asi que commit_feature deja de avisar; la prueba valida es un bump real, porque --dry-run no llama a bump_version.
+- **Pendiente:** _(nada)_
+
+<details><summary>Evidencia</summary>
+
+```
+$ uv run python -m agents --json run harness gate
+success: true | ready: true | errors: 0 | warnings: 0 | ENTORNO LISTO
+pytest: 568 passed in 359.88s (0:05:59)
+
+$ uv run pytest -q             -> 1153 passed, 15 skipped
+$ uv run pytest -q agents/tests -> 584 passed, 15 skipped
+$ uv run ruff check tribal/ tests/ agents/ -> All checks passed!
+$ uv run ruff format --check tribal/ tests/ -> 103 files already formatted
+$ uv run mypy tribal/ tests/   -> Success: no issues found in 103 source files
+
+$ veredicto reviewer: aprobado
+- criterio 1: los 4 prompts (originales + espejos) dicen --content-file y nunca --content;
+  prompts_sync exit 0; editar el original marca el espejo como desincronizado; las 3 guardias
+  del test caen por separado al mutarlas
+- criterio 2: README:7 '**Version:** 0.1.47' == badge Version-0.1.47-green == pyproject; con un
+  bump real sobre una copia a 0.1.99 los tres cambian y no queda resto; sin warning de la linea
+  (ojo: --dry-run no llama a bump_version, la prueba valida es el bump real)
+- AGENTS.md/CLAUDE.md intactos; 129 encabezados del README identicos a HEAD, +1 linea de contenido
+```
+
+</details>

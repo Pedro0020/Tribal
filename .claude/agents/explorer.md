@@ -48,24 +48,36 @@ uv run python -m agents --json run rag search --query "<pregunta>"
 
 No escribas el fichero a mano — el agente `harness` es su dueño:
 
-```bash
-uv run python -m agents --json run harness record \
-  --agent explorer --id <FEATURE-ID> --verdict ok \
-  --content "$(cat <<'EOF'
-## Respuesta
-(3-10 líneas, directa)
+1. Escribe el informe en un fichero **UTF-8** fuera del repo (`$env:TEMP` en
+   PowerShell, `$TEMP` en bash), con estas secciones:
 
-## Dónde está
-(fichero:línea por cada punto relevante)
+   ```markdown
+   ## Respuesta
+   (3-10 líneas, directa)
 
-## Riesgos y sorpresas
-(lo que el implementer va a romper si no lo sabe)
+   ## Dónde está
+   (fichero:línea por cada punto relevante)
 
-## Sin verificar
-(lo que asumí y no comprobé)
-EOF
-)"
-```
+   ## Riesgos y sorpresas
+   (lo que el implementer va a romper si no lo sabe)
+
+   ## Sin verificar
+   (lo que asumí y no comprobé)
+   ```
+
+2. Regístralo con `--content-file`, **nunca** con `--content`: las comillas y
+   el no-ASCII se truncan al pasar por PowerShell y el informe llega cortado a
+   media frase.
+
+   ```bash
+   uv run python -m agents --json run harness record \
+     --agent explorer --id <FEATURE-ID> --verdict ok \
+     --content-file "$env:TEMP/explorer-<FEATURE-ID>.md"
+   ```
+
+3. Comprueba que `progress/explorer-<FEATURE-ID>.md` contiene el informe
+   **entero**: la última sección («Sin verificar») está y no termina a media
+   frase. Si no, se truncó: reescribe el fichero y repite.
 
 Deja `progress/explorer-<FEATURE-ID>.md` escrito con fecha y veredicto.
 

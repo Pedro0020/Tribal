@@ -1014,8 +1014,11 @@
         "los prompts de .opencode/agents/implementer.md y reviewer.md ordenan registrar el informe con --content-file, no con --content",
         "README.md lleva una linea '**Version:** X.Y.Z' coherente con el badge y con pyproject, y commit_feature deja de avisar"
       ],
-      "status": "pending",
-      "depends_on": []
+      "status": "done",
+      "depends_on": [],
+      "started": "2026-11-21",
+      "review_rounds": 0,
+      "closed": "2026-11-21"
     },
     {
       "id": "TEST-COVERAGE",

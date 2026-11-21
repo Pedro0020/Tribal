@@ -105,8 +105,10 @@ Si una feature toca dos áreas independientes (p.ej. datos y API), lanza dos
 - **No heredes contexto.** Al lanzar un subagente dale solo: el ID de la
   feature, sus criterios y las rutas que necesita. Nada más. Un subagente con
   el contexto lleno rinde peor que uno que arranca limpio.
-- **Ordena por escrito.** Todo subagente termina guardando su informe:
-  `run harness record --agent <explorer|implementer|reviewer> --id <ID> --content "<informe>"`.
+- **Ordena por escrito.** Todo subagente termina guardando su informe con
+  `run harness record --agent <explorer|implementer|reviewer> --id <ID> --content-file <ruta UTF-8>`.
+  El fichero va fuera del repo (`$env:TEMP`); `--content` trunca los informes
+  largos al pasar por PowerShell y llegan cortados a media frase.
 - **No repitas lo que ya está en un fichero.** Pasa la **ruta** del informe al
   siguiente subagente, no su contenido.
 

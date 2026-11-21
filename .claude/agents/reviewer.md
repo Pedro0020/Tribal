@@ -53,21 +53,33 @@ uv run python -m agents --json run doctor checkup             # diagnóstico int
 
 El dueño de `harness/progress/` es el agente `harness`, así que registra así tu informe:
 
-```bash
-uv run python -m agents --json run harness record \
-  --agent reviewer --id <FEATURE-ID> --verdict "aprobado|rechazado" \
-  --content "$(cat <<'EOF'
-## Criterios
-(uno por uno: cumplido / no cumplido + evidencia)
+1. Escribe el veredicto en un fichero **UTF-8** fuera del repo (`$env:TEMP` en
+   PowerShell, `$TEMP` en bash), con estas secciones:
 
-## Bloqueantes
-(lo que impide aprobar — vacío si aprobado)
+   ```markdown
+   ## Criterios
+   (uno por uno: cumplido / no cumplido + evidencia)
 
-## No bloqueante
-(observaciones que no justifican rechazo)
-EOF
-)"
-```
+   ## Bloqueantes
+   (lo que impide aprobar — vacío si aprobado)
+
+   ## No bloqueante
+   (observaciones que no justifican rechazo)
+   ```
+
+2. Regístralo con `--content-file`, **nunca** con `--content`: las comillas y
+   el no-ASCII se truncan al pasar por PowerShell y el informe llega cortado a
+   media frase.
+
+   ```bash
+   uv run python -m agents --json run harness record \
+     --agent reviewer --id <FEATURE-ID> --verdict "aprobado|rechazado" \
+     --content-file "$env:TEMP/reviewer-<FEATURE-ID>.md"
+   ```
+
+3. Comprueba que `harness/progress/reviewer-<FEATURE-ID>.md` contiene el
+   informe **entero**: la última sección («No bloqueante») está y no termina a
+   media frase. Si no, se truncó: reescribe el fichero y repite.
 
 Un rechazo debe ser **accionable**: qué está mal, dónde, y qué haría que lo
 aprobaras. «No me convence» no es un rechazo válido.

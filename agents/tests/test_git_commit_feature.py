@@ -1,8 +1,13 @@
 from __future__ import annotations
 
 import subprocess
+import tomllib
+from pathlib import Path
 
+from agents.agents.documentation_agent import DocumentationAgent
 from agents.agents.git_agent import GitAgent
+
+RAIZ = Path(__file__).resolve().parents[2]
 
 
 def _write_versioned_files(root):
@@ -87,3 +92,23 @@ def test_commit_feature_exige_id_y_titulo(context):
     assert not result.success
     assert any("id" in n.lower() for n in result.needs)
     assert any("título" in n.lower() for n in result.needs)
+
+
+def test_el_readme_del_repo_lleva_la_linea_de_version_coherente(context):
+    """bump_version exige badge y `**Versión:** X`; sin la línea, cada cierre avisa."""
+    version = tomllib.loads((RAIZ / "pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
+    readme = (RAIZ / "README.md").read_text(encoding="utf-8")
+    assert f"Version-{version}-green" in readme
+    assert f"**Versión:** {version}" in readme
+
+    # El formato real debe ser el que espera bump_version: cero avisos.
+    (context.root / "README.md").write_text(readme, encoding="utf-8")
+    (context.root / "pyproject.toml").write_text(
+        f'[project]\nname = "x"\nversion = "{version}"\n', encoding="utf-8"
+    )
+    resultado = DocumentationAgent(context=context).bump_version(new_version="9.9.9")
+
+    assert resultado.success, resultado.message
+    assert not resultado.warnings, resultado.warnings
+    nuevo = (context.root / "README.md").read_text(encoding="utf-8")
+    assert "Version-9.9.9-green" in nuevo and "**Versión:** 9.9.9" in nuevo
