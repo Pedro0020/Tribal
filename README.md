@@ -1,10 +1,10 @@
 # 🏹 Tribal
 
 ![Python](https://img.shields.io/badge/Python-3.12+-blue?logo=python&logoColor=white)
-![Version](https://img.shields.io/badge/Version-0.1.52-green)
+![Version](https://img.shields.io/badge/Version-0.1.53-green)
 ![Author](https://img.shields.io/badge/Author-Pedro0020-blueviolet)
 
-**Versión:** 0.1.52
+**Versión:** 0.1.53
 
 > Una banda de homínidos despierta en un mundo hostil sin nada y, generación tras generación, **la civilización aparece sola**.
 
@@ -93,7 +93,9 @@ uv run python -m tribal run --headless --llm stub --llm-sincrono \
 `--fresh`; `--resume` la continúa desde el tick guardado. `--llm stub
 --llm-sincrono` es el modo reproducible: backend falso, sin red, decisión
 resuelta en el tick. El resumen incluye población, genoma, habilidades, nodos
-por origen, diario, memoria y los contadores del LLM. Las secciones §4-§6 leen
+por origen, diario, memoria, la red de interacción (`red`: densidad de
+contactos por pareja posible y heterogeneidad de los parches) y los contadores
+del LLM. Las secciones §4-§6 leen
 esa misma base; §7 la sustituye por la corrida real con `--fresh`.
 
 Para volver a mirar esa partida sin simular:

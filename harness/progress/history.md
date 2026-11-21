@@ -2246,3 +2246,38 @@ $ veredicto reviewer (ronda 2): aprobado
 ```
 
 </details>
+
+## PAPER-004 — Garg et al. (2021) - red de interaccion, movilidad y heterogeneidad
+
+- **Cerrada:** 2026-11-21
+- **Verificación:** ./init.sh en verde · 593 passed in 412.49s (0:06:52)
+- **Cambios:** tribal/sim.py (red de interaccion por tick y heterogeneidad), tests/test_red_garg.py (nuevo), tests/test_cli_run.py (clave red), vault/01_PROYECTO/veredicto-garg-2021.md (nuevo), docs/papers/manifest.json, README
+- **Decisiones:** La red se mide por tick: parejas a distancia social frente a pares posibles, con densidad media, densidad global y aristas por individuo; sin dos vivos la densidad es None, no 0.0. La migracion sube aristas y cobertura global pero no la densidad media por tick, y la heterogeneidad (CV de abundancia) cambia con la reubicacion: mas poblacion no implica mas red. La copia es el preprint (DOI 10.1101/2021.04.29.442031) y el DOI publicado no aparece en ella: se marca doi false en vez de citarlo. Las escalas 50/100/200 unidades familiares no se trasladan a 12 individuos y el motivo queda escrito.
+- **Pendiente:** _(nada)_
+
+<details><summary>Evidencia</summary>
+
+```
+$ uv run python -m agents --json run harness gate
+success: true | ready: true | errors: 0 | warnings: 0 | ENTORNO LISTO
+pytest: 593 passed in 413.78s (0:06:53)
+
+$ uv run pytest -q --no-header -> 1186 passed, 15 skipped in 482.41s
+$ uv run ruff check tribal/ tests/ -> All checks passed!
+$ uv run ruff format --check tribal/ tests/ -> 107 files already formatted
+$ uv run mypy tribal/ tests/ -> Success: no issues found
+
+$ veredicto reviewer: aprobado
+- tabla reproducida exacta: calma 19/0/81/0.1839/0.4737/0.1969 ; espacial con movilidad
+  20/3/61/0.1006/0.2641/0.1375 ; sin movilidad 19/0/48/0.0990/0.2286/0.1629 ;
+  temporal parches fijos 17/0/43/0.0826/0.3162/0.5182
+- mutaciones que caen una a una: densidad fija, None->0.0, densidad_global = densidad por tick,
+  arista siempre, migracion que ignora el flag, heterogeneidad a 0
+- metadatos: /Title y /CreationDate (5 oct 2021) confirman preprint; DOI 10.1101/2021.04.29.442031
+  presente y 10.1098/211324 con 0 apariciones en PDF y markdown -> doi false es correcto
+- escalas del paper verificadas linea a linea (50/100/200 unidades familiares) y motivo de no
+  traslado escrito en manifiesto y vault
+- CLAVES de test_cli_run actualizado con red sin aflojar el set exacto
+```
+
+</details>

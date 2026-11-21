@@ -12,6 +12,7 @@ añade aquí una entrada por cada feature cerrada del arnés.
 
 ### Añadido
 
+- red de interaccion frente a movilidad y heterogeneidad (PAPER-004)
 - crisis espacial y temporal separables (PAPER-003)
 - fidelidad de transmision y genealogia de combinaciones (PAPER-001)
 - procedencia no es emergencia (KPI-EMERGENCIA)

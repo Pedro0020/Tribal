@@ -92,7 +92,28 @@
     "path": "docs\\papers\\pdf\\garg-2021.pdf",
     "url_used": "https://www.biorxiv.org/content/biorxiv/early/2021/10/06/2021.04.29.442031.full.pdf",
     "motivo": "16232105 bytes (openalex/directo)",
-    "doi_link": "https://doi.org/10.1098/rsos.211324"
+    "doi_link": "https://doi.org/10.1098/rsos.211324",
+    "metadata_verificados": {
+      "titulo": true,
+      "autores": true,
+      "anio": true,
+      "doi": false,
+      "fuente": "docs/papers/md/garg-2021.md L20-21 (titulo: 'HUNTER-GATHERER FORAGING NETWORKS PROMOTE / INFORMATION TRANSMISSION'), L23-27 (autores: Ketika Garg, Cecilia Padilla-Iglesias, Nicolas Restrepo Ochoa y V. Bleu Knight) y L9 (version posteada el 6 de octubre de 2021). La copia es el preprint de bioRxiv: su DOI es 10.1101/2021.04.29.442031 (L5), no el 10.1098/rsos.211324 de la version publicada, que no aparece en la copia; por eso doi=false.",
+      "doi_copia": "10.1101/2021.04.29.442031"
+    },
+    "escalas_modelo_referencia": {
+      "poblaciones": "50, 100 y 200 unidades familiares (L437-438); 100 unidades equivalen a unos 500 individuos (L440), 200 a poblaciones etnicas o metapoblaciones (L442) y 50 a 200-250 individuos (L479)",
+      "unidad": "familia nuclear monogama como agente indivisible (L413-415); 4-5 individuos por unidad (L1292-1293)",
+      "entorno": "50.000 parcelas en un espacio bidimensional continuo (L308)",
+      "simulaciones": "50 repeticiones por combinacion de parametros (L482), con resultados de los primeros 100 ticks (L486)",
+      "no_se_copian": "Tribal simula 12 individuos en una rejilla de 60x34 tiles. No se copian las poblaciones ni las densidades del paper: la unidad familiar y las 50.000 parcelas no tienen equivalente, y el resultado de que la movilidad intermedia maximiza la eficiencia no se traslada como umbral."
+    },
+    "veredicto_red": {
+      "veredicto": "encaja_parcial",
+      "motivo": "El paper muestra que la red de interaccion —quien coincide con quien al moverse— media la difusion de informacion mejor que el censo, y que movilidad y heterogeneidad cambian esa red. Eso justifica publicar una densidad de contactos con denominador (aristas sobre parejas posibles) y la heterogeneidad de recursos, en vez de quedarse en la poblacion. Solo se adopta la medida: el modelo de referencia (central-place foraging) y sus escalas no se copian.",
+      "como_encaja": "resumen()[\"red\"] publica nodos, poblacion_media, aristas, pares_posibles, aristas_por_individuo, densidad_global, contactos, densidad por tick (None si nunca hubo dos vivos) y heterogeneidad (coeficiente de variacion de la abundancia de los parches). La red se mide sobre las posiciones al final de cada tick, no se inventa. Tests: tests/test_red_garg.py.",
+      "no_sostiene": "No se copian las 50/100/200 unidades familiares (200-250, 500 y ~1000 individuos), las 50.000 parcelas ni los radios del modelo. Tribal mide 12 individuos: la densidad se publica como traza del motor, no como validacion del experimento. El test compara regimenes con la semilla 42 (1200 ticks): la migracion sube las aristas de 48 a 61 y la densidad global de 0.2286 a 0.2641; los parches fijos y mermados quedan mas heterogeneos (0.5182) que los reubicados (0.1375). No se impone que la densidad suba con la movilidad."
+    }
   },
   {
     "id": "winterhalder-1986",

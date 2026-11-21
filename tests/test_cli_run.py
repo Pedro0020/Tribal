@@ -65,6 +65,7 @@ CLAVES = {
     "migraciones",
     "crisis",
     "social",
+    "red",
     "nodos",
     "aristas",
     "pct_fuera_seed",

@@ -230,6 +230,17 @@ class Simulacion:
         #: Ticks de cada régimen de crisis; con `crisis=False` los dos quedan a 0.
         self._ticks_crisis_temporal = 0
         self._ticks_crisis_espacial = 0
+        #: Red de interacción (Garg et al., 2021): parejas distintas que
+        #: coincidieron a distancia social, contactos por tick y la densidad
+        #: media del tick. Se mide sobre las posiciones al final del tick, no
+        #: sobre la población: así la densidad no la fija el tamaño del grupo.
+        self._pares_contacto: set[tuple[int, int]] = set()
+        self._contactos = 0
+        self._densidad_suma = 0.0
+        self._ticks_densidad = 0
+        self._poblacion_suma = 0
+        self._ticks_red = 0
+        self._hetero_suma = 0.0
         #: Historia de la tribu (concepto §10): hitos y diálogos, con su frase si
         #: el LLM la puso. La entrada se registra siempre; narrar es opcional.
         self.diario = Diario()
@@ -524,6 +535,7 @@ class Simulacion:
             )
         tradiciones.sostener(self.grafo, self.mundo.tick)
         self._reproducir()
+        self._medir_red()
         self.agrupamiento_max = max(self.agrupamiento_max, self._junto_al_agua())
         self._pedir_era_si_toca()
 
@@ -634,6 +646,15 @@ class Simulacion:
             "ticks_tras_migracion": self._ticks_tras_migracion,
             "ticks_crisis_temporal": self._ticks_crisis_temporal,
             "ticks_crisis_espacial": self._ticks_crisis_espacial,
+            # Claves nuevas desde PAPER-004: la red de contactos viaja con la
+            # partida para que reanudar no reinicie la densidad ni las aristas.
+            "red_pares": [list(par) for par in sorted(self._pares_contacto)],
+            "red_contactos": self._contactos,
+            "red_densidad_suma": self._densidad_suma,
+            "red_ticks_densidad": self._ticks_densidad,
+            "red_poblacion_suma": self._poblacion_suma,
+            "red_ticks": self._ticks_red,
+            "red_hetero_suma": self._hetero_suma,
         }
 
     def _aplicar_contadores(self, datos: dict[str, Any]) -> None:
@@ -733,6 +754,17 @@ class Simulacion:
         self._ticks_tras_migracion = int(datos.get("ticks_tras_migracion", 0))
         self._ticks_crisis_temporal = int(datos.get("ticks_crisis_temporal", 0))
         self._ticks_crisis_espacial = int(datos.get("ticks_crisis_espacial", 0))
+        # Claves nuevas desde PAPER-004: una partida guardada antes no trae la
+        # red y arranca sin aristas ni densidades, como una partida nueva.
+        self._pares_contacto = {
+            (int(par[0]), int(par[1])) for par in datos.get("red_pares", []) if len(par) == 2
+        }
+        self._contactos = int(datos.get("red_contactos", 0))
+        self._densidad_suma = float(datos.get("red_densidad_suma", 0.0))
+        self._ticks_densidad = int(datos.get("red_ticks_densidad", 0))
+        self._poblacion_suma = int(datos.get("red_poblacion_suma", 0))
+        self._ticks_red = int(datos.get("red_ticks", 0))
+        self._hetero_suma = float(datos.get("red_hetero_suma", 0.0))
         # Los totales por individuo se guardan con la partida: si la clave falta
         # (partida anterior), se reconstruyen desde los propios individuos para
         # que el primer tick no vuelva a contar lo que ya estaba contado.
@@ -1510,6 +1542,35 @@ class Simulacion:
             1 for individuo in self.mundo.individuos if _cerca_de_agua(individuo, self._agua_tiles)
         )
 
+    def _medir_red(self) -> None:
+        """Contactos del tick y heterogeneidad de los recursos (Garg et al., 2021).
+
+        La red no se inventa: se miran las posiciones ya resueltas al final del
+        tick. Una arista es una pareja que coincidió al menos una vez a
+        `DISTANCIA_SOCIAL`; la densidad del tick es las aristas de ese tick
+        sobre las parejas posibles, así que el tamaño del grupo no la fabrica.
+        La heterogeneidad es el coeficiente de variación de la abundancia de
+        los parches: 0 significa todos iguales.
+        """
+        vivos = self.mundo.individuos
+        n = len(vivos)
+        self._ticks_red += 1
+        self._poblacion_suma += n
+        if n >= 2:
+            pares = 0
+            for i, uno in enumerate(vivos):
+                for otro in vivos[i + 1 :]:
+                    if (
+                        recursos.distancia(uno.x, uno.y, otro.x, otro.y)
+                        <= acciones.DISTANCIA_SOCIAL
+                    ):
+                        pares += 1
+                        self._pares_contacto.add((min(uno.id, otro.id), max(uno.id, otro.id)))
+            self._contactos += pares
+            self._densidad_suma += pares / (n * (n - 1) / 2)
+            self._ticks_densidad += 1
+        self._hetero_suma += _heterogeneidad_parches(self.mundo)
+
     def _en_crisis(self) -> bool:
         """True mientras dure la sequía: sin límite (`sequia_ticks=0`) o hasta su tick."""
         if not self.config.crisis:
@@ -1993,6 +2054,42 @@ class Simulacion:
             #: migraciones. Sin `estacion` no hay ciclo; los parches están siempre.
             "parches": self._parches(),
             "migraciones": self.migraciones,
+            #: Red de interacción (Garg et al., 2021): densidad de contactos
+            #: por tick (aristas / parejas posibles), no solo cuántos
+            #: individuos hay. `densidad` es None si nunca hubo dos vivos: sin
+            #: denominador no se publica 0.0. `heterogeneidad` mide el CV de
+            #: abundancia de los parches, que mueve la red además de la
+            #: movilidad (`migraciones`).
+            "red": {
+                "nodos": len(self._registrados),
+                "poblacion_media": (
+                    round(self._poblacion_suma / self._ticks_red, 2) if self._ticks_red else None
+                ),
+                "aristas": len(self._pares_contacto),
+                "pares_posibles": _pares_posibles(len(self._registrados)),
+                "aristas_por_individuo": (
+                    round(len(self._pares_contacto) / len(self._registrados), 4)
+                    if self._registrados
+                    else None
+                ),
+                "densidad_global": (
+                    round(
+                        len(self._pares_contacto) / _pares_posibles(len(self._registrados)),
+                        4,
+                    )
+                    if _pares_posibles(len(self._registrados))
+                    else None
+                ),
+                "contactos": self._contactos,
+                "densidad": (
+                    round(self._densidad_suma / self._ticks_densidad, 4)
+                    if self._ticks_densidad
+                    else None
+                ),
+                "heterogeneidad": (
+                    round(self._hetero_suma / self._ticks_red, 4) if self._ticks_red else None
+                ),
+            },
             #: Crisis separadas (Deffner et al., 2020): cada eje con sus ticks y
             #: las migraciones, que son la medida de la espacial. La temporal no
             #: mueve nada: recorta capacidad y regeneración en el sitio.
@@ -2223,6 +2320,23 @@ def _tramo(individuo: Individuo) -> str:
 def _pct(parte: int, total: int) -> float:
     """Porcentaje redondeado a una décima; 0.0 si no hubo acciones (MEDIR-LLM)."""
     return round(100.0 * parte / total, 1) if total else 0.0
+
+
+def _pares_posibles(nodos: int) -> int:
+    """Parejas no ordenadas de una red de `nodos` individuos."""
+    return nodos * (nodos - 1) // 2
+
+
+def _heterogeneidad_parches(mundo: Mundo) -> float:
+    """Coeficiente de variación de la abundancia de los parches (0 = homogéneo)."""
+    abundancias = [recursos.abundancia(mundo, parche) for parche in mundo.parches]
+    if len(abundancias) < 2:
+        return 0.0
+    media = sum(abundancias) / len(abundancias)
+    if media <= 0.0:
+        return 0.0
+    varianza = sum((valor - media) ** 2 for valor in abundancias) / len(abundancias)
+    return math.sqrt(varianza) / media
 
 
 def _hay_dilema(
