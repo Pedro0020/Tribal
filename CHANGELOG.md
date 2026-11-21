@@ -12,6 +12,7 @@ añade aquí una entrada por cada feature cerrada del arnés.
 
 ### Añadido
 
+- procedencia no es emergencia (KPI-EMERGENCIA)
 - timeout de cobertura configurable (TEST-COVERAGE)
 - informes por content-file y linea de version (HARNESS-UTF8)
 - reconciliar temperatura y presupuesto de tokens (LLM-CONFIG)

@@ -4,11 +4,12 @@ El criterio de hecho de `objetivo.md` §3, medido sobre una partida guardada.
 Una partida está hecha cuando su grafo de cultura contiene al menos un nodo
 activo de cada uno de los **cuatro hitos** (§3.1) y, además, se cumplen los dos
 umbrales del **50 %** de §3.2: nodos activos fuera del **seed inicial** y nodos
-**emergentes** por origen (`combinacion`+`interaccion`+`llm`). El criterio es
-doble a propósito: el seed mide lo que la tribu ganó jugando y la emergencia por
-origen evita que un catálogo recorrido entero baste. Este módulo no simula ni
-escribe: abre la base con `Repositorio`, reconstruye el grafo y publica el
-veredicto.
+con `origen` no-`arbol` (`combinacion`+`interaccion`+`llm`). Las dos cifras son
+**procedencia**, no emergencia: miden de dónde viene el nodo. La emergencia
+cultural exige además novedad estructural, retención y efecto conductual
+(`vault/01_PROYECTO/kpi-emergencia.md`), que este módulo no calcula. Este módulo
+no simula ni escribe: abre la base con `Repositorio`, reconstruye el grafo y
+publica el veredicto.
 
 El seed es lo que la tribu ya sabía al empezar —los nodos sin prerrequisitos,
 `ramas.nodos_semilla`— y viaja **persistido en la partida** (`mundo.nodos_semilla`),
@@ -61,8 +62,8 @@ from typing import Any
 
 from tribal.store.repositorio import Repositorio
 
-#: Umbral de `objetivo.md` §3.2: mínimo de los dos porcentajes (fuera del seed
-#: y emergentes por origen) sobre todos los nodos activos.
+#: Umbral de `objetivo.md` §3.2: mínimo de los dos porcentajes de procedencia
+#: (fuera del seed y por origen) sobre todos los nodos activos.
 UMBRAL_PCT = 50.0
 
 
@@ -90,7 +91,7 @@ class Hitos:
 
 @dataclass(frozen=True, slots=True)
 class KPI:
-    """Los hitos, los dos porcentajes de §3.2, la era y el veredicto global."""
+    """Los hitos, los dos porcentajes de procedencia de §3.2, la era y el veredicto."""
 
     hitos: Hitos
     pct_fuera_seed: float

@@ -148,17 +148,17 @@ Para dar sensación de avance **sin** que el LLM invente fuego el día 1. Ramas 
 
 ---
 
-## 8b. Qué cuenta como "emergencia" (y cómo medirla)
+## 8b. Qué cuenta como procedencia (y qué hace falta para emergencia)
 
 El árbol de §8 es un **andamiaje**, no el contenido. Si al final la cultura es solo lo que el árbol ya preveía, no hubo emergencia: se repitió el guion del diseñador. Para distinguirlo, cada nodo del grafo de cultura registra su **origen**:
 
-| Nivel | Origen | Ejemplo | ¿Emergencia? |
+| Nivel | Origen | Ejemplo | ¿Procedencia? |
 |---|---|---|---|
-| **0 · Guionado** | El paso ya estaba en el árbol y el motor lo fuerza | "fricción → fuego" aparece porque estaba previsto | ❌ No |
-| **1 · Combinación** | El LLM une 2+ nodos existentes en un paso **no previsto**, validado por plausibilidad | "conservar brasas" + "refugio" → "fuego dentro de la cueva para calentar" | ⚠️ Débil |
-| **2 · Interacción** | Un nodo nace de la dinámica social (imitación, tabú, repetición) y **persiste** porque el grupo lo copia | un tabú, un ritual, una técnica que nadie "inventó" sino que surgió de compartir | ✅ Real |
+| **0 · Guionado** | El paso ya estaba en el árbol y el motor lo fuerza | "fricción → fuego" aparece porque estaba previsto | ❌ Nula |
+| **1 · Combinación** | El LLM une 2+ nodos existentes en un paso **no previsto**, validado por plausibilidad | "conservar brasas" + "refugio" → "fuego dentro de la cueva para calentar" | ⚠️ Parcial |
+| **2 · Interacción** | Un nodo nace de la dinámica social (imitación, tabú, repetición) y **persiste** porque el grupo lo copia | un tabú, un ritual, una técnica que nadie "inventó" sino que surgió de compartir | ✅ Plena |
 
-**Métrica (KPI):** cada nodo guarda `origen` (`arbol` | `combinacion` | `interaccion` | `llm`). Al final de Fase 2–3 se mira el **% de nodos que no estaban en el árbol inicial** (niveles 1 y 2). Si tras N generaciones sigue en ~0%, el sistema no está emergiendo: está reproduciendo el árbol.
+**Métrica (KPI):** cada nodo guarda `origen` (`arbol` | `combinacion` | `interaccion` | `llm`). Al final de Fase 2–3 se miran el **% de nodos activos que no estaban en el seed inicial** y el **% con `origen` no-`arbol`** (niveles 1 y 2). Las dos cifras miden **procedencia**, no emergencia: que suban dice que la tribu dejó de repetir el árbol, no que lo nuevo sea estructuralmente novedoso, se retenga o cambie la conducta. Para afirmar emergencia están las tres dimensiones de `vault/01_PROYECTO/kpi-emergencia.md` (novedad estructural, retención y efecto conductual).
 
 > **Criterio de éxito del proyecto:** la tribu debe **abandonar el andamiaje**. El árbol existe solo para arrancar; el éxito se mide por lo rápido que la tribu lo deja atrás y genera nodos propios que sobreviven.
 
@@ -333,7 +333,7 @@ Cada fase termina en una **puerta go/no-go**: un criterio observable que decide 
 - **Fase 2** — **Capa LLM**: decisión por saliencia + diálogo + narración de hitos.
   - **Puerta F2→F3:** el LLM propone nodos **fuera del árbol** (nivel 1 de §8b) que pasan la validación a un ritmo no trivial, y la saliencia concentra la narración en pocos individuos (§10b).
 - **Fase 3** — Memoria colectiva + transmisión intergeneracional + roles/estructura social emergente.
-  - **Fin de película (criterio de éxito):** la tribu pasa de **cero** a **fuego + una herramienta compuesta + un proto-lenguaje + un mito**, donde **al menos la mitad de esos nodos no estaban en el árbol inicial** (§8b). Demostrable, no una sensación.
+  - **Fin de película (criterio de éxito):** la tribu pasa de **cero** a **fuego + una herramienta compuesta + un proto-lenguaje + un mito**, donde **al menos la mitad de los nodos activos no estaban en el seed inicial** —procedencia, no prueba de emergencia (§8b, `kpi-emergencia.md`)—. El denominador son **todos los nodos activos**, no solo esos cuatro hitos: medir solo sobre ellos daría un porcentaje que no dice nada del resto de la cultura. Demostrable, no una sensación.
 
 ---
 
@@ -343,7 +343,7 @@ Cada fase termina en una **puerta go/no-go**: un criterio observable que decide 
 - Motor principal → Cultura + sociedad.
 - Papel del LLM → Híbrido por saliencia (§10b).
 - Horizonte → Abierto con fin de película (§15).
-- Criterio de éxito → fuego + herramienta compuesta + proto-lenguaje + mito, con ≥50% de nodos fuera del árbol (§8b).
+- Criterio de éxito → fuego + herramienta compuesta + proto-lenguaje + mito, con ≥50 % de procedencia (nodos fuera del seed inicial, §8b).
 - Tiempo → Continuo (60 fps) + decisiones LLM asíncronas.
 - Individuos → Divergentes y conformistas (§9b).
 - Vista → Mapa top-down.

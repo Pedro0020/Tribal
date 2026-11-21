@@ -11,7 +11,8 @@ sin lo que aporta la otra rama el paso no sería cultura sino un guion —
   una caza coordinada que necesita a alguien que decida en voz alta.
 
 `Nodo` es `frozen` a propósito: `origen` se escribe al nacer (concepto §8b) y
-no se reescribe después, porque es el dato con el que se mide la emergencia.
+no se reescribe después, porque es el dato de **procedencia**; la emergencia se
+mide aparte (`vault/01_PROYECTO/kpi-emergencia.md`).
 `ARBOL` guarda la plantilla de cada nodo (`origen` `arbol`, `autor` y `tick` a
 0); quien lo crea de verdad es `tribal.culture.grafo.Grafo.descubrir`.
 
@@ -30,10 +31,11 @@ from typing import Literal
 #: `combinacion`, 2 `interaccion`—; `llm` no es un nivel, es el origen de una
 #: propuesta del modelo. `nodos_por_origen` los recorre todos.
 ORIGENES: tuple[str, ...] = ("arbol", "combinacion", "interaccion", "llm")
-#: Orígenes que cuentan como emergencia en el KPI de `objetivo.md` §3.2: todo
-#: lo que no nació del catálogo, la fórmula que antes medía «fuera del árbol».
+#: Orígenes que cuentan como **procedencia no-`arbol`** en el KPI de
+#: `objetivo.md` §3.2: todo lo que no nació del catálogo, la fórmula que antes
+#: medía «fuera del árbol». No son una medida de emergencia por sí solos.
 ORIGENES_EMERGENTES: tuple[str, ...] = ("combinacion", "interaccion", "llm")
-#: Nivel de emergencia de concepto §8b que representa cada origen. `llm` no
+#: Nivel de **procedencia** de concepto §8b que representa cada origen. `llm` no
 #: es un nivel propio, pero una propuesta del modelo es al menos tan ajena al
 #: árbol como una interacción; se informa como 2.
 NIVEL_ORIGEN: dict[str, int] = {"arbol": 0, "combinacion": 1, "interaccion": 2, "llm": 2}

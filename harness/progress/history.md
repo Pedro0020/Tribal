@@ -2141,3 +2141,40 @@ $ veredicto reviewer: aprobado
 ```
 
 </details>
+
+## KPI-EMERGENCIA — Metrica de emergencia: el 50% es procedencia, no emergencia
+
+- **Cerrada:** 2026-11-21
+- **Verificación:** ./init.sh en verde · 568 passed in 349.71s (0:05:49)
+- **Cambios:** vault/01_PROYECTO/kpi-emergencia.md (nuevo), objetivo.md 3/3.2, arquitectura.md 1/8/9.5, concepto.md 8b/15/16, tribal/culture/kpi.py y grafo.py y arbol.py (docstrings: procedencia), tribal/cli.py (ayudas), tests/test_kpi.py, README, docs/papers/manifest.json y README (versionados con git add -f)
+- **Decisiones:** Se separa procedencia (de donde viene el nodo: pct_fuera_seed contra el seed persistido, y pct_emergentes por origen) de emergencia (novedad estructural + retencion + efecto conductual). El 50 % queda documentado como puerta de procedencia del proyecto, no como medida de emergencia, y sin umbrales universales: ninguno de los papers da uno para este modelo. Solo la procedencia esta medida; las otras tres dimensiones quedan propuestas con su fuente y sin numeros inventados. Metadatos no verificables en la copia se marcan; el fichero que el manifiesto daba como Dolson 2019 era otro paper y se descarta con motivo.
+- **Pendiente:** _(nada)_
+
+<details><summary>Evidencia</summary>
+
+```
+$ uv run python -m agents --json run harness gate
+success: true | ready: true | errors: 0 | warnings: 0 | ENTORNO LISTO
+pytest: 568 passed in 347.29s (0:05:47)
+
+$ uv run pytest -q -> 1161 passed, 15 skipped in 443.40s
+$ uv run ruff check tribal/ tests/ agents/ -> All checks passed!
+$ uv run ruff format --check tribal/ tests/ -> 103 files already formatted
+$ uv run mypy tribal/ tests/ -> Success: no issues found in 103 source files
+
+$ report kpi sobre tribu.db -> 77.8 fuera del seed (21/27), 14.8 de procedencia por origen (4/27),
+  4/4 hitos, veredicto false: identico a README 7 y arquitectura 9.5
+$ git diff -- tribal/ tests/ -> solo docstrings, comentarios, help strings y el nombre de un test;
+  SQL, UMBRAL_PCT, ORIGENES_EMERGENTES, pct_emergentes y veredicto intactos
+
+$ veredicto reviewer (ronda 3): aprobado
+- barrido de 219 ocurrencias en 27 ficheros con inventario; muestreo del reviewer: 12 API,
+  10 historicas, 12 de emergencia real, todas bien clasificadas
+- no queda ninguna frase vigente que llame emergencia al porcentaje o al origen
+- metadatos: Pugh verificado; Lehman, Przulj y Bedau marcados como no verificados en la copia;
+  ningun DOI ni anio inventado
+- Dolson 2019 no era ese paper (copia = Multi-Granularity Representations of Dialog,
+  arXiv:1908.09890): movido a descartados con motivo en el manifiesto (25 entradas, 0 duplicados)
+```
+
+</details>

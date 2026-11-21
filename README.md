@@ -1,10 +1,10 @@
 # 🏹 Tribal
 
 ![Python](https://img.shields.io/badge/Python-3.12+-blue?logo=python&logoColor=white)
-![Version](https://img.shields.io/badge/Version-0.1.49-green)
+![Version](https://img.shields.io/badge/Version-0.1.50-green)
 ![Author](https://img.shields.io/badge/Author-Pedro0020-blueviolet)
 
-**Versión:** 0.1.49
+**Versión:** 0.1.50
 
 > Una banda de homínidos despierta en un mundo hostil sin nada y, generación tras generación, **la civilización aparece sola**.
 
@@ -142,7 +142,7 @@ Cómo se lee: los cuatro hitos de §3.1 tienen que estar activos (`herramienta_c
 exige un nódulo lítico con ≥ 2 aristas entrantes, por eso aquí sale `no`), y el
 KPI de §3.2 es doble: el porcentaje de nodos activos que **no estaban en el seed
 inicial** —el arranque mínimo, persistido en la partida como
-`mundo.nodos_semilla`— y el de nodos **emergentes** por origen. `veredicto` es
+`mundo.nodos_semilla`— y el de **procedencia** por origen. `veredicto` es
 `4/4 hitos && pct_fuera_seed >= 50 && pct_emergentes >= 50`. La `era` es el
 resumen que el modelo pone a lo que ya pasó (vacía sin LLM): no es una etapa que
 el motor imponga. El comando sale con **0** aunque el veredicto sea `False`: es
@@ -182,7 +182,7 @@ uv run python -m tribal culture ask --db tribu.db --query "que nodos se apagaron
 La respuesta sale de `nodos` + `aristas`, sin inventar citas; una pregunta sin
 respuesta no es un error (exit 0).
 
-### 7. La brecha del modelo real (77.8 % fuera del seed, 14.8 % emergentes, `False`)
+### 7. La brecha del modelo real (77.8 % fuera del seed, 14.8 % de procedencia por origen, `False`)
 
 La partida de cierre es la que deja el comando de esta sección, y **pisa**
 `tribu.db` con `--fresh`: a partir de aquí la base es la corrida real y no la de
@@ -203,8 +203,8 @@ uv run python -m tribal report kpi --db tribu.db
 ```
 
 Los cuatro hitos están y **el seed se supera** (21 de 27 nodos activos no
-estaban en el arranque mínimo), pero el criterio es doble (§11): con 4/27
-emergentes el veredicto es **`False` por la emergencia**. Los 27 activos se
+estaban en el arranque mínimo), pero el criterio es doble (§11): con 4/27 de
+procedencia por origen el veredicto es **`False`**. Los 27 activos se
 reparten en `{arbol: 23, combinacion: 4, interaccion: 0, llm: 0}` y esas cuatro
 combinaciones son las del catálogo: el modelo real no aportó ningún nodo nuevo,
 así que la tribu recorrió el catálogo y se quedó ahí. La brecha es del modelo,
@@ -539,7 +539,7 @@ El motor valida antes de escribir (`tribal/culture/relato.py`): solo los nodos
 simbólicos, solo mientras el nodo siga activo y con la descripción del árbol
 —un mito ya contado no se reescribe—, y el texto se recorta a
 `MAX_TEXTO = 240`. `origen`, `autor` y `tick` no cambian: el relato no toca el
-KPI de emergencia. Sin hueco en la cola, sin LLM o con el servicio caído el
+KPI de procedencia. Sin hueco en la cola, sin LLM o con el servicio caído el
 nodo se queda con su descripción y no se pierde nada del motor. El contenido
 viaja con la partida porque vive en el `Nodo`: SQLite (`nodos.contenido`), el
 volcado markdown y la memoria lo conservan; el informe JSON sigue publicando
@@ -749,13 +749,13 @@ en los primeros ticks; los roles esperan a que alguien esté herido (o haya un
 aprendiz al que enseñar). El KPI de `objetivo.md` §3.2 mide dos cosas:
 `pct_fuera_seed`, cuánto de ese grafo no estaba en el arranque mínimo —sube con
 las combinaciones (nivel 1), las tradiciones (nivel 2) **y** los escalones del
-catálogo que la tribu ganó jugando— y `pct_emergentes`, el recuento por `origen`
-que ya se publica en `nodos_por_origen` y en la puerta F2.
+catálogo que la tribu ganó jugando— y `pct_emergentes`, el recuento de
+procedencia por `origen` que ya se publica en `nodos_por_origen` y en la puerta F2.
 
 Cada nodo nace con su **origen** —`arbol | combinacion | interaccion | llm`,
-los niveles de emergencia de concepto §8b— escrito en el momento de crearlo y
-sin setter para cambiarlo después: es el dato con el que se mide si la cultura
-se sale del guion. `tribal/culture/grafo.py` es el guardián: un nodo cuyos
+los niveles de **procedencia** de concepto §8b— escrito en el momento de crearlo
+y sin setter para cambiarlo después: es el dato de procedencia con el que se
+mide si la cultura se sale del guion. `tribal/culture/grafo.py` es el guardián: un nodo cuyos
 prerrequisitos no estén activos **no se descubre** (`PrerequisitoFaltante`), y
 redescubrirlo es idempotente. En esta fase el motor recorre el árbol entero
 —las prácticas de arriba alimentan las cinco ramas— y las tradiciones pueden
@@ -791,7 +791,7 @@ uv run python -m tribal report culture --seed 7 --ticks 900 --crisis
 
 El JSON incluye `fuera_arbol`: la lista de nodos que no son escalones del árbol
 con su `origen` (`combinacion`, `interaccion` o `llm`), su `autor` y su `tick`
-—la señal de emergencia—, y `pct_fuera_seed`, uno de los dos umbrales de §3.2,
+—la señal de procedencia—, y `pct_fuera_seed`, uno de los dos umbrales de §3.2,
 con su `nodos_semilla`. Cada nodo lleva además `estado` (`activo`/`apagado`) y, si se
 apagó, `tick_apagado` y `motivo_apagado`; el informe cuenta `activos`,
 `apagados` y `nodos_por_estado`.
@@ -1130,7 +1130,7 @@ partida está hecha cuando su grafo guardado tiene **un nodo activo de cada uno
 de los cuatro hitos** de §3.1 —fuego, herramienta compuesta (nódulo lítico con
 ≥ 2 aristas entrantes), proto-lenguaje (lenguaje con nivel > 0) y mito— y se
 cumplen los **dos umbrales del 50 %** de §3.2: nodos activos fuera del seed
-inicial **y** nodos emergentes por origen (`combinacion`+`interaccion`+`llm`).
+inicial **y** nodos de procedencia por origen (`combinacion`+`interaccion`+`llm`).
 `tribal/culture/kpi.py` lee esa partida con `Repositorio` y `report kpi` publica
 el veredicto:
 
@@ -1152,8 +1152,9 @@ que distingue una combinación de una tradición.
 **El criterio es doble.** El umbral del 50 % se aplica a **dos** porcentajes, y
 el veredicto es `4/4 hitos && pct_fuera_seed >= 50 && pct_emergentes >= 50`:
 `pct_fuera_seed` mide lo que la tribu ganó jugando y `pct_emergentes` es el
-recuento por `origen` (`combinacion`+`interaccion`+`llm`). El denominador de los
-dos son **todos** los nodos activos, incluidos los del seed. Los tres motivos,
+recuento de procedencia por `origen` (`combinacion`+`interaccion`+`llm`). El
+denominador de los dos son **todos** los nodos activos, incluidos los del seed.
+Los tres motivos,
 por escrito:
 
 - `pct_fuera_seed` es **trivialmente alto** y no basta solo: el grafo nace casi
@@ -1202,7 +1203,7 @@ uv run python -m tribal report kpi --db tribu.db
 `pct_fuera_seed` supera el umbral, pero `pct_emergentes` no: los 27 activos son
 `{arbol: 23, combinacion: 4, interaccion: 0, llm: 0}` y las cuatro combinaciones
 están en el catálogo. El modelo real no produjo ningún nodo que se quedara, así
-que el veredicto es **`False` por la emergencia**. Esa base es de antes del
+que el veredicto es **`False` por la procedencia por origen**. Esa base es de antes del
 canal de era (de ahí `sin era`) y no se ha vuelto a correr aquí: el KPI se ha
 medido sobre el artefacto guardado, que es lo que el criterio pide. El
 diagnóstico completo está en `vault/01_PROYECTO/arquitectura.md` §9.5.
@@ -1234,7 +1235,7 @@ sin imitación. El canal del modelo tiene un turno de invención por reloj cada
 
 El diagnóstico completo está en `vault/01_PROYECTO/arquitectura.md` §9.5. El
 `tribu.db` de la raíz (artefacto local, `.gitignore` ignora `*.db`) es la corrida
-real y mide 77.8 % de seed y 14.8 % de emergentes, con veredicto `False`; el
+real y mide 77.8 % de seed y 14.8 % de procedencia por origen, con veredicto `False`; el
 test de mecanismo usa su propia base temporal.
 
 ## Configuración y semilla
@@ -1575,7 +1576,7 @@ multiplicando comida a la vez desestabilizaban la ecología de 8000 ticks y
 hacían que la crisis terminara en extinciones. Una costumbre cambia quién
 protagoniza la práctica, no cuánto come la tribu.
 
-`nivel_max` y `nodos_por_origen` resumen hasta dónde llegó la emergencia
+`nivel_max` y `nodos_por_origen` resumen hasta dónde llegó la procedencia
 (`arbol` = 0, `combinacion` = 1, `interaccion` = 2).
 
 ```bash
@@ -1766,7 +1767,7 @@ imitaciones y longevidad.
 `report gate-f2` corre una partida por semilla con un **backend guionizado**
 determinista y publica nodos totales y por origen, nodos fuera del árbol con su
 autor y su tick, el porcentaje fuera del seed (`pct_fuera_seed`) y el de
-emergencia por origen (`pct_emergentes`), las narraciones por individuo, la
+procedencia por origen (`pct_emergentes`), las narraciones por individuo, la
 concentración top-3 y el veredicto. Los valores por defecto son los de la
 puerta: semillas 1-5 × 3000 ticks, en crisis, con la capa `script` y resolución
 síncrona.
@@ -1819,8 +1820,9 @@ Todo en **activos**: `activos` es el denominador; `nuevos` es `comb` + `llm`
 (el K de la puerta) y `fuera` es el recuento por origen (`comb` + `inter` +
 `llm`). `%seed` es uno de los dos umbrales de `objetivo.md` §3.2 (activos que no
 estaban en el arranque mínimo); el otro, `pct_emergentes`, es justo el recuento
-por origen y va en el JSON de la puerta. `%seed` es mucho más alto porque los
-escalones del catálogo ganados jugando también cuentan. La tabla completa, con la lista de cada nodo fuera
+de procedencia por origen y va en el JSON de la puerta. `%seed` es mucho más
+alto porque los escalones del catálogo ganados jugando también cuentan. La tabla
+completa, con la lista de cada nodo fuera
 del árbol y su autor/tick, sale en la misma orden, y una sección **ERA** publica
 la frase que el modelo puso a lo que ya pasó (no una etapa impuesta). Las cinco
 semillas pasan la puerta F2, con 19 propuestas aceptadas y 11 rechazadas por

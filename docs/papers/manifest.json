@@ -1,0 +1,345 @@
+[
+  {
+    "id": "lewis-laland-2012",
+    "title": "Lewis & Laland (2012)",
+    "doi": "10.1098/rstb.2012.0119",
+    "arxiv": null,
+    "status": "descargado",
+    "path": "docs\\papers\\pdf\\lewis-laland-2012.pdf",
+    "url_used": null,
+    "motivo": "acceso abierto (PMC + editor), pero NCBI sirve reCAPTCHA y el editor no entrega PDF por red automatizada; descargar manualmente desde navegador",
+    "url_navegador": "https://pmc.ncbi.nlm.nih.gov/articles/PMC3385684/",
+    "doi_link": "https://doi.org/10.1098/rstb.2012.0119"
+  },
+  {
+    "id": "grimm-2005",
+    "title": "Grimm et al. (2005) pattern-oriented",
+    "doi": "10.1126/science.1116681",
+    "arxiv": null,
+    "status": "no_disponible",
+    "path": null,
+    "url_used": null,
+    "motivo": "Science (paywall); sin copy legal accesible",
+    "doi_link": "https://doi.org/10.1126/science.1116681"
+  },
+  {
+    "id": "henrich-boyd-1998",
+    "title": "Henrich & Boyd (1998)",
+    "doi": "10.1016/S1090-5138(98)00018-X",
+    "arxiv": null,
+    "status": "no_disponible",
+    "path": null,
+    "url_used": null,
+    "motivo": "Evolution and Human Behavior (paywall)",
+    "doi_link": "https://doi.org/10.1016/S1090-5138(98)00018-X"
+  },
+  {
+    "id": "deffner-2020",
+    "title": "Deffner et al. (2020)",
+    "doi": "10.1098/rsos.200734",
+    "arxiv": null,
+    "status": "descargado",
+    "path": "docs\\papers\\pdf\\deffner-2020.pdf",
+    "url_used": null,
+    "motivo": "acceso abierto (PMC + editor), pero NCBI sirve reCAPTCHA y el editor no entrega PDF por red automatizada; descargar manualmente desde navegador",
+    "url_navegador": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7813247/",
+    "doi_link": "https://doi.org/10.1098/rsos.200734"
+  },
+  {
+    "id": "morgan-2022",
+    "title": "Morgan et al. (2022)",
+    "doi": "10.1098/rspb.2022.1614",
+    "arxiv": null,
+    "status": "descargado",
+    "path": "docs\\papers\\pdf\\morgan-2022.pdf",
+    "url_used": null,
+    "motivo": "acceso abierto (PMC + editor), pero NCBI sirve reCAPTCHA y el editor no entrega PDF por red automatizada; descargar manualmente desde navegador",
+    "url_navegador": "https://pmc.ncbi.nlm.nih.gov/articles/PMC9627710/",
+    "doi_link": "https://doi.org/10.1098/rspb.2022.1614"
+  },
+  {
+    "id": "garg-2021",
+    "title": "Garg et al. (2021)",
+    "doi": "10.1098/rsos.211324",
+    "arxiv": null,
+    "status": "descargado",
+    "path": "docs\\papers\\pdf\\garg-2021.pdf",
+    "url_used": "https://www.biorxiv.org/content/biorxiv/early/2021/10/06/2021.04.29.442031.full.pdf",
+    "motivo": "16232105 bytes (openalex/directo)",
+    "doi_link": "https://doi.org/10.1098/rsos.211324"
+  },
+  {
+    "id": "winterhalder-1986",
+    "title": "Winterhalder (1986)",
+    "doi": "10.1016/0278-4165(86)90017-6",
+    "arxiv": null,
+    "status": "descargado",
+    "path": "docs\\papers\\pdf\\winterhalder-1986.pdf",
+    "url_used": "https://escholarship.org/content/qt2v9812dh/qt2v9812dh.pdf?t=pjmcqz",
+    "motivo": "1482866 bytes (unpaywall)",
+    "doi_link": "https://doi.org/10.1016/0278-4165(86)90017-6"
+  },
+  {
+    "id": "page-french-2020",
+    "title": "Page & French (2020)",
+    "doi": "10.1002/evan.21869",
+    "arxiv": null,
+    "status": "descargado",
+    "path": "docs\\papers\\pdf\\page-french-2020.pdf",
+    "url_used": null,
+    "motivo": "Evolutionary Anthropology / Wiley (paywall)",
+    "doi_link": "https://doi.org/10.1002/evan.21869"
+  },
+  {
+    "id": "bedau-1997",
+    "title": "Bedau (1997)",
+    "doi": "10.1111/0029-4624.31.s11.17",
+    "arxiv": null,
+    "status": "no_disponible",
+    "path": null,
+    "url_used": null,
+    "motivo": "Nous / Wiley (paywall)",
+    "doi_link": "https://doi.org/10.1111/0029-4624.31.s11.17",
+    "metadata_verificados": {
+      "titulo": false,
+      "autores": false,
+      "anio": false,
+      "doi": false,
+      "fuente": "sin PDF ni Markdown en el repositorio; nada que verificar en la copia"
+    },
+    "veredicto_kpi_emergencia": {
+      "veredicto": "encaja_como_marco",
+      "motivo": "Da la definicion de emergencia debil; es un marco explicativo, no un KPI ni un umbral. No citar como metrica validada."
+    }
+  },
+  {
+    "id": "lehman-stanley-2011",
+    "title": "Lehman & Stanley (2011)",
+    "doi": "10.1162/EVCO_a_00025",
+    "arxiv": null,
+    "status": "descargado",
+    "path": "docs\\papers\\pdf\\lehman-stanley-2011.pdf",
+    "url_used": null,
+    "motivo": "Evolutionary Computation / MIT Press (paywall); copy de autor no verificada",
+    "doi_link": "https://doi.org/10.1162/EVCO_a_00025",
+    "metadata_verificados": {
+      "titulo": true,
+      "autores": true,
+      "anio": true,
+      "doi": false,
+      "fuente": "docs/papers/md/lehman-stanley-2011.md L12-22 y L36-38: titulo, Joel Lehman y Kenneth O. Stanley, 2011; el DOI no aparece en la copia",
+      "nota": "El DOI y el anio de revista constan en el documento de investigacion, no en la copia descargada"
+    },
+    "veredicto_kpi_emergencia": {
+      "veredicto": "encaja_parcial",
+      "motivo": "Aporta novelty search y archivo de estados para medir novedad estructural; es busqueda evolutiva, no una metrica validada sobre grafos culturales."
+    }
+  },
+  {
+    "id": "pugh-2016",
+    "title": "Pugh, Soros & Stanley (2016)",
+    "doi": "10.3389/frobt.2016.00040",
+    "arxiv": null,
+    "status": "descargado",
+    "path": "docs\\papers\\pdf\\pugh-2016.pdf",
+    "url_used": "https://www.frontiersin.org/articles/10.3389/frobt.2016.00040/pdf",
+    "motivo": "1425379 bytes",
+    "doi_link": "https://doi.org/10.3389/frobt.2016.00040",
+    "metadata_verificados": {
+      "titulo": true,
+      "autores": true,
+      "anio": true,
+      "doi": true,
+      "fuente": "docs/papers/md/pugh-2016.md L2-8: titulo, Justin K. Pugh, Lisa B. Soros y Kenneth O. Stanley, publicado 12-07-2016, DOI 10.3389/frobt.2016.00040"
+    },
+    "veredicto_kpi_emergencia": {
+      "veredicto": "encaja",
+      "motivo": "Justifica separar novedad estructural de calidad/efecto conductual: son dimensiones distintas y no se deben fundir en una nota unica."
+    }
+  },
+  {
+    "id": "dolson-2019",
+    "title": "Dolson et al. (2019) MODES",
+    "doi": "10.1162/artl_a_00280",
+    "arxiv": null,
+    "status": "descartado",
+    "path": "docs\\papers\\descartados\\dolson-2019.pdf",
+    "url_used": "https://arxiv.org/pdf/1908.09890",
+    "motivo": "El fichero descargado no es MODES: el Markdown de la copia es 'Multi-Granularity Representations of Dialog' (Shikib Mehri y Maxine Eskenazi, arXiv:1908.09890), no 'The MODES Toolbox'. Movido a descartados/ el 2026-11-21; no se puede evaluar el paper con esta copia.",
+    "doi_link": "https://doi.org/10.1162/artl_a_00280",
+    "metadata_verificados": {
+      "titulo": false,
+      "autores": false,
+      "anio": false,
+      "doi": false,
+      "fuente": "docs/papers/descartados/dolson-2019.md L1-4: el contenido es otro trabajo; no coincide con el titulo, autores ni DOI de MODES"
+    },
+    "veredicto_kpi_emergencia": {
+      "veredicto": "no_encaja",
+      "motivo": "Fichero equivocado: no es el paper de MODES, asi que no se puede usar como fuente de novedad/complejidad. Se descarta por la copia, no por el contenido del paper."
+    }
+  },
+  {
+    "id": "przulj-2007",
+    "title": "Przulj (2007) graphlets",
+    "doi": "10.1093/bioinformatics/btl301",
+    "arxiv": null,
+    "status": "descargado",
+    "path": "docs\\papers\\pdf\\przulj-2007.pdf",
+    "url_used": "https://arxiv.org/pdf/0901.4589",
+    "motivo": "145513 bytes (unpaywall)",
+    "doi_link": "https://doi.org/10.1093/bioinformatics/btl301",
+    "metadata_verificados": {
+      "titulo": true,
+      "autores": true,
+      "anio": false,
+      "doi": false,
+      "fuente": "docs/papers/md/przulj-2007.md L6-11: titulo y autora (Natasa Przulj); es un preprint y no trae anio ni DOI",
+      "nota": "El DOI y el anio constan en el documento de investigacion; la copia no los permite verificar"
+    },
+    "veredicto_kpi_emergencia": {
+      "veredicto": "encaja",
+      "motivo": "Es la fuente concreta de la novedad estructural (graphlet degree distribution). Su adaptacion a grafos culturales es una propuesta nuestra, no algo validado por el paper."
+    }
+  },
+  {
+    "id": "grimm-2006",
+    "title": "Grimm et al. (2006) ODD",
+    "doi": "10.1016/j.ecolmodel.2006.04.023",
+    "arxiv": null,
+    "status": "no_disponible",
+    "path": null,
+    "url_used": null,
+    "motivo": "Ecological Modelling (paywall); protocolo ODD replicado en Grimm 2020 (ya descargado)",
+    "doi_link": "https://doi.org/10.1016/j.ecolmodel.2006.04.023",
+    "metadata_verificados": {
+      "titulo": false,
+      "autores": false,
+      "anio": false,
+      "doi": false,
+      "fuente": "sin PDF ni Markdown en el repositorio; el protocolo se cita por Grimm et al. (2020), DOI 10.18564/jasss.4259 verificado en su copia"
+    },
+    "veredicto_kpi_emergencia": {
+      "veredicto": "encaja_como_documentacion",
+      "motivo": "ODD obliga a describir el modelo antes de medirlo; no aporta ninguna metrica de emergencia. Se cita la actualizacion de 2020, no esta copia inexistente."
+    }
+  },
+  {
+    "id": "grimm-2020",
+    "title": "Grimm et al. (2020) ODD update",
+    "doi": "10.18564/jasss.4259",
+    "arxiv": null,
+    "status": "descargado",
+    "path": "docs\\papers\\pdf\\grimm-2020.pdf",
+    "url_used": "http://jasss.soc.surrey.ac.uk/23/2/7/7.pdf",
+    "motivo": "797733 bytes (unpaywall)",
+    "doi_link": "https://doi.org/10.18564/jasss.4259"
+  },
+  {
+    "id": "ten-broeke-2016",
+    "title": "ten Broeke et al. (2016) sensitivity",
+    "doi": "10.18564/jasss.2857",
+    "arxiv": null,
+    "status": "descargado",
+    "path": "docs\\papers\\pdf\\ten-broeke-2016.pdf",
+    "url_used": "https://www.jasss.org/admin/get_pdf.php?source=https://jasss.org/19/1/5.html",
+    "motivo": "527932 bytes",
+    "doi_link": "https://doi.org/10.18564/jasss.2857"
+  },
+  {
+    "id": "kennedy-2019",
+    "title": "Kennedy (2019)",
+    "doi": "10.1016/j.ecolmodel.2018.12.022",
+    "arxiv": null,
+    "status": "no_disponible",
+    "path": null,
+    "url_used": null,
+    "motivo": "Ecological Modelling (paywall)",
+    "doi_link": "https://doi.org/10.1016/j.ecolmodel.2018.12.022"
+  },
+  {
+    "id": "de-visscher-2024",
+    "title": "De Visscher et al. (2024) ABC",
+    "doi": "10.1016/j.envsoft.2023.105905",
+    "arxiv": null,
+    "status": "descargado",
+    "path": "docs\\papers\\pdf\\de-visscher-2024.pdf",
+    "url_used": "https://biblio.ugent.be/publication/01HKMGBXPGYQP39C9JWRZ3K7WX/file/01HKQ1CW4QHYWKJJ6FPWW57ZNH.pdf",
+    "motivo": "2490033 bytes (openalex/directo)",
+    "doi_link": "https://doi.org/10.1016/j.envsoft.2023.105905"
+  },
+  {
+    "id": "larooij-tornberg-2025",
+    "title": "Larooij & Tornberg (2025)",
+    "doi": "10.1007/s10462-025-11412-6",
+    "arxiv": null,
+    "status": "descargado",
+    "path": "docs\\papers\\pdf\\larooij-tornberg-2025.pdf",
+    "url_used": "https://link.springer.com/content/pdf/10.1007/s10462-025-11412-6.pdf",
+    "motivo": "5062601 bytes (unpaywall)",
+    "doi_link": "https://doi.org/10.1007/s10462-025-11412-6"
+  },
+  {
+    "id": "gao-2025",
+    "title": "Gao et al. (2025) PNAS",
+    "doi": "10.1073/pnas.2501660122",
+    "arxiv": null,
+    "status": "descargado",
+    "path": "docs\\papers\\pdf\\gao-2025.pdf",
+    "url_used": "http://arxiv.org/pdf/2410.19599",
+    "motivo": "1175308 bytes (openalex/directo)",
+    "doi_link": "https://doi.org/10.1073/pnas.2501660122"
+  },
+  {
+    "id": "wu-2025",
+    "title": "Wu et al. (2025) LongMemEval",
+    "doi": null,
+    "arxiv": "2410.10813",
+    "status": "descargado",
+    "path": "docs\\papers\\pdf\\wu-2025.pdf",
+    "url_used": "https://arxiv.org/pdf/2410.10813",
+    "motivo": "749169 bytes"
+  },
+  {
+    "id": "willard-louf-2023",
+    "title": "Willard & Louf (2023)",
+    "doi": null,
+    "arxiv": "2307.09702",
+    "status": "descargado",
+    "path": "docs\\papers\\pdf\\willard-louf-2023.pdf",
+    "url_used": "https://arxiv.org/pdf/2307.09702",
+    "motivo": "375946 bytes"
+  },
+  {
+    "id": "geng-2025",
+    "title": "Geng et al. (2025) JSONSchemaBench",
+    "doi": null,
+    "arxiv": "2501.10868",
+    "status": "descargado",
+    "path": "docs\\papers\\pdf\\geng-2025.pdf",
+    "url_used": "https://arxiv.org/pdf/2501.10868",
+    "motivo": "3800079 bytes"
+  },
+  {
+    "id": "patil-2025",
+    "title": "Patil et al. (2025) BFCL",
+    "doi": null,
+    "arxiv": null,
+    "status": "descargado",
+    "path": "docs\\papers\\pdf\\patil-2025.pdf",
+    "url_used": "https://raw.githubusercontent.com/mlresearch/v267/main/assets/patil25a/patil25a.pdf",
+    "motivo": "1200643 bytes",
+    "doi_link": null
+  },
+  {
+    "id": "baltes-2026",
+    "title": "Baltes et al. (2026)",
+    "doi": "10.1007/s10664-026-10922-3",
+    "arxiv": null,
+    "status": "descargado",
+    "path": "docs\\papers\\pdf\\baltes-2026.pdf",
+    "url_used": "https://link.springer.com/content/pdf/10.1007/s10664-026-10922-3.pdf",
+    "motivo": "6446992 bytes (unpaywall)",
+    "doi_link": "https://doi.org/10.1007/s10664-026-10922-3"
+  }
+]

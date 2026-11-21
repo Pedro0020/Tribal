@@ -55,9 +55,10 @@ CONCENTRACION_MINIMA = 0.5
 #: Barrido que publica la puerta: las cinco primeras semillas, 3000 ticks.
 SEMILLAS_PUERTA_F2: tuple[int, ...] = tuple(range(1, 6))
 TICKS_PUERTA_F2 = 3000
-#: Orígenes que cuentan como «fuera del árbol». `llm` es nivel 1 de §8b y entra
-#: tanto en el KPI de `objetivo.md` §3.2 como en el informe de la puerta F2: la
-#: lista vive en `arbol.ORIGENES_EMERGENTES` y aquí solo se publica con su nombre.
+#: Orígenes que cuentan como **procedencia no-`arbol`**. `llm` es nivel 1 de §8b
+#: y entra tanto en el KPI de `objetivo.md` §3.2 como en el informe de la puerta
+#: F2: la lista vive en `arbol.ORIGENES_EMERGENTES` y aquí solo se publica con su
+#: nombre.
 ORIGENES_FUERA: tuple[str, ...] = ORIGENES_EMERGENTES
 #: Un backend guionizado intercala un rechazo cada seis propuestas: uno por
 #: prerrequisito inexistente y otro por id ya descubierto.
@@ -403,7 +404,7 @@ def _propuesta(estado: Mapping[str, Any], n: int) -> dict[str, Any]:
             }
 
     # Los cruces nuevos se apoyan en el árbol y el catálogo, no en nodos
-    # emergentes: encadenar `llm_*`/`comb_*` convertía cada propuesta en un
+    # nuevos: encadenar `llm_*`/`comb_*` convertía cada propuesta en un
     # requisito de la siguiente y el KPI crecía con el grafo, no con la cultura.
     # La pareja ya no tiene que ser de ramas adyacentes: la puerta es local.
     base = {nodo_id for nodo_id in ids if nodo_id in ARBOL or nodo_id in COMBINACIONES}

@@ -47,9 +47,11 @@ puntuación, ni objetivo que cumplir más allá de sobrevivir y transmitir.
 ## 3. Criterio de hecho
 
 El proyecto está hecho cuando **una partida guardada demuestra cuatro hitos y
-un KPI doble** (nodos fuera del seed y nodos emergentes). No es una sensación ni
-un vídeo bonito: es una consulta sobre la base de datos de esa partida
-(concepto §15, puerta de Fase 3).
+un criterio doble de procedencia** (nodos fuera del seed y nodos con `origen`
+no-`arbol`). No es una sensación ni un vídeo bonito: es una consulta sobre la
+base de datos de esa partida (concepto §15, puerta de Fase 3). La emergencia
+cultural no se demuestra con esas dos cifras: exige además novedad estructural,
+retención y efecto conductual (§3.2, `kpi-emergencia.md`).
 
 ### 3.1 Los cuatro hitos
 
@@ -63,19 +65,33 @@ de cada uno de estos cuatro tipos**:
 | **Proto-lenguaje** | Un paso de lenguaje **posterior** a gestos/grunidos | `nodos` rama `lenguaje`, nivel > 0 |
 | **Mito** | Un relato compartido, no una observación suelta | `nodos` rama `simbolico`, tipo `mito` |
 
-### 3.2 El KPI doble: nodos fuera del seed y nodos emergentes
+### 3.2 El criterio doble: porcentaje de procedencia, no de emergencia
 
 Cada nodo guarda su `origen` (`arbol` | `combinacion` | `interaccion` | `llm`),
-según los niveles de emergencia de concepto §8b:
+según los niveles de **procedencia** de concepto §8b:
 
-- **Nivel 0 — `arbol`:** el paso estaba previsto y el motor lo fuerza. No es
-  emergencia.
+- **Nivel 0 — `arbol`:** el paso estaba previsto y el motor lo fuerza.
+  Procedencia nula: no es cultura ganada.
 - **Nivel 1 — `combinacion` / `llm`:** el LLM une dos o más nodos existentes
   en un paso no previsto, válido por plausibilidad. `llm` es el mismo nivel 1
   cuando el nodo lo propone el modelo y `combinacion` cuando lo inscribe la
-  regla de plausibilidad del motor. Emergencia débil.
+  regla de plausibilidad del motor. Procedencia parcial; para afirmar
+  emergencia hacen falta las tres dimensiones de más abajo.
 - **Nivel 2 — `interaccion`:** el nodo nace de la dinámica social y **persiste**
-  porque el grupo lo copia. Emergencia real.
+  porque el grupo lo copia. Procedencia plena; tampoco basta por sí sola para
+  afirmar emergencia sin novedad estructural, retención y efecto conductual.
+
+**Las dos cifras miden procedencia, no emergencia.** `pct_fuera_seed` dice
+cuánto de lo activo no estaba al empezar; `pct_emergentes`, cuánto nació fuera
+del catálogo según `origen`. Ninguna demuestra emergencia cultural: un nodo
+puede ser nuevo y estar aislado, no transmitirse y no cambiar la conducta de
+nadie. Afirmar emergencia exige además tres dimensiones: **novedad
+estructural** frente al seed (graphlets normalizados y comparación con grafos
+nulos), **retención** (portadores, transmisiones, vida activa) y **efecto
+conductual** (consecuencias observables, no necesariamente ventajosas). Hoy
+solo está medida la **procedencia** (las dos cifras de arriba); las tres
+dimensiones de emergencia todavía no se calculan. El detalle, las fuentes y lo
+que falta están en `kpi-emergencia.md`.
 
 **El KPI no se mide contra un árbol fijo, sino contra el seed inicial**
 (`RAMAS-EMERGENTES`, auditoría F4). El seed es el arranque mínimo —los nodos sin
@@ -92,7 +108,7 @@ hacía que el árbol fijo fuese el punto de llegada y no solo el de partida.
 nació cada uno.
 
 **Umbral doble.** El criterio no se conforma con superar el seed: exige también
-que la emergencia por origen no se quede atrás. Veredicto =
+que la procedencia por origen no se quede atrás. Veredicto =
 **4/4 hitos** **y** `pct_fuera_seed >= 50.0` **y** `pct_emergentes >= 50.0`,
 con el mismo umbral del **50 %** para las dos. `pct_fuera_seed` es lo que la
 tribu no tenía al empezar; `pct_emergentes` es el recuento por origen de siempre
@@ -102,10 +118,16 @@ exige que la mitad de la cultura activa haya nacido fuera del catálogo. El
 denominador de los dos es **todos** los nodos activos, incluidos los del seed:
 si se excluyeran, el porcentaje sería 100 % por construcción y no mediría nada.
 
-**Cómo se comprueba** — una consulta, no una opinión. Se ejecuta **tal cual**
-sobre la base de la partida: si es anterior a este cambio, abrirla ya la ha
-migrado (lo hace la app en `report kpi`, no hay que tocar la base a mano) y la
-columna `mundo.nodos_semilla` trae el arranque mínimo del catálogo.
+El **50 %** es la puerta de **procedencia** de este proyecto, no un umbral
+universal ni una prueba de emergencia. Ningún paper de `kpi-emergencia.md` da un
+umbral de emergencia para este modelo, y no se impone uno: cualquier umbral
+futuro se fija antes de ejecutar y se acompaña de sensibilidad.
+
+**Cómo se comprueba** — una consulta, no una opinión. La consulta mide
+**procedencia**; `pct_fuera_seed` no es sinónimo de «emergencia». Se ejecuta
+**tal cual** sobre la base de la partida: si es anterior a este cambio, abrirla
+ya la ha migrado (lo hace la app en `report kpi`, no hay que tocar la base a
+mano) y la columna `mundo.nodos_semilla` trae el arranque mínimo del catálogo.
 
 ```sql
 SELECT

@@ -393,7 +393,7 @@ def build_parser() -> argparse.ArgumentParser:
             "sin simular ni escribir: los cuatro hitos de §3.1 (fuego, herramienta "
             "compuesta, proto-lenguaje y mito), el porcentaje de nodos activos que no "
             "estaban en el seed inicial que guarda la partida (§3.2, `pct_fuera_seed`), "
-            "el porcentaje de nodos emergentes por origen (`pct_emergentes`) "
+            "el porcentaje de nodos de procedencia por origen (`pct_emergentes`) "
             "y la última era narrativa, con el veredicto global. "
             "Sale con 2 si el fichero no es una partida SQLite válida."
         ),
@@ -439,7 +439,7 @@ def build_parser() -> argparse.ArgumentParser:
         description=(
             "Corre una partida por semilla con un backend guionizado determinista y "
             "publica nodos totales y por origen, nodos fuera del árbol con autor y "
-            "tick, el porcentaje fuera del seed y el de emergencia por origen, la era "
+            "tick, el porcentaje fuera del seed y el de procedencia por origen, la era "
             "que puso el modelo, narraciones por individuo, concentración "
             "top-3 y el veredicto. Los valores por defecto son los de la puerta: "
             f"{SEMILLAS_PUERTA_F2[0]}-{SEMILLAS_PUERTA_F2[-1]} x {TICKS_PUERTA_F2} en crisis."
@@ -851,7 +851,7 @@ def _report(args: argparse.Namespace) -> int:
         "apagados": conteo["apagados"],
         "nodos_por_estado": {"activo": conteo["activos"], "apagado": conteo["apagados"]},
         #: Nodos que no son escalones del árbol, con su origen y su autor. La
-        #: lista es de emergencia por `origen`; el KPI `pct_fuera_seed` mide otra
+        #: lista es de procedencia por `origen`; el KPI `pct_fuera_seed` mide otra
         #: cosa (lo que no estaba en el arranque), incluidos los escalones.
         "fuera_arbol": [
             nodo
@@ -1112,7 +1112,7 @@ def _report_kpi(args: argparse.Namespace) -> int:
     """`report kpi`: el criterio de hecho de `objetivo.md` §3 sobre la partida.
 
     No simula: abre el grafo guardado con `Repositorio` y publica los cuatro
-    hitos, los dos porcentajes de §3.2 (fuera del seed y emergentes por origen)
+    hitos, los dos porcentajes de §3.2 (fuera del seed y procedencia por origen)
     con su numerador/denominador y el veredicto. Un fichero que no es una
     partida válida sale con 2.
     """

@@ -1,5 +1,5 @@
 """
-El grafo de cultura: nodos descubiertos, aristas y el KPI de emergencia.
+El grafo de cultura: nodos descubiertos, aristas y el KPI de procedencia.
 
 `Grafo` es el guardián del árbol (concepto §8): un nodo solo nace si todos sus
 requisitos están activos, y nace ya con su `origen` (concepto §8b), que es un
@@ -164,8 +164,9 @@ class Grafo:
         """Sustituye el `contenido` del nodo por el relato del modelo (E3).
 
         Solo el texto: `origen`, `autor` y `tick` siguen siendo de nacimiento,
-        que es lo que mide la emergencia (concepto §8b). Quién puede escribir
-        qué lo decide `tribal.culture.relato`; aquí solo se cambia la frase.
+        que es el dato de **procedencia**; la emergencia se mide aparte
+        (`vault/01_PROYECTO/kpi-emergencia.md`). Quién puede escribir qué lo
+        decide `tribal.culture.relato`; aquí solo se cambia la frase.
         """
         nodo = self.nodos.get(nodo_id)
         if nodo is None:
@@ -207,13 +208,13 @@ class Grafo:
         return {"activos": activos, "apagados": len(self.nodos) - activos}
 
     def cuenta_kpi(self) -> tuple[int, int, int]:
-        """`(fuera del seed, emergentes por origen, activos)`: la cuenta del KPI.
+        """`(fuera del seed, procedencia por origen, activos)`: la cuenta del KPI.
 
         El seed es el arranque mínimo persistido con la partida
         (`ramas.nodos_semilla`), no un árbol fijo: lo que la tribu descubrió
         jugando —incluidos los escalones del catálogo— cuenta como ganado.
-        `emergentes` es la fórmula anterior por origen, que `objetivo.md` §3.2
-        exige además del seed.
+        `emergentes` es la procedencia por origen con la fórmula anterior, que
+        `objetivo.md` §3.2 exige además del seed.
         """
         activos = [nodo for nodo in self.nodos.values() if nodo.estado == "activo"]
         fuera = sum(1 for nodo in activos if nodo.id not in self.semilla)
@@ -238,7 +239,7 @@ class Grafo:
         return round(100.0 * emergentes / activos, 1) if activos else 0.0
 
     def nodos_por_origen(self) -> dict[str, int]:
-        """Cuántos nodos activos hay de cada nivel de emergencia (los cuatro, con ceros)."""
+        """Cuántos nodos activos hay de cada nivel de procedencia (los cuatro, con ceros)."""
         activos = [nodo for nodo in self.nodos.values() if nodo.estado == "activo"]
         return {origen: sum(1 for nodo in activos if nodo.origen == origen) for origen in ORIGENES}
 

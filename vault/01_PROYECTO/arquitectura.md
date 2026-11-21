@@ -10,9 +10,12 @@
 ## 1. Qué tiene que sostener esta arquitectura
 
 El producto se juzga con una consulta a la base de datos de una partida
-(`objetivo.md` §3.2): el **porcentaje de nodos de cultura cuyo `origen` no es
-`arbol`** debe llegar al 50 %. Todo lo que sigue existe para que ese número
-pueda subir sin que la ventana se congele: un motor rápido y determinista que
+(`objetivo.md` §3.2): el **porcentaje de procedencia** —nodos activos que no
+estaban en el seed inicial— debe llegar al 50 %. Ese número mide de dónde viene
+el nodo, no que haya emergido cultura: la emergencia exige además novedad
+estructural, retención y efecto conductual (§8). Todo lo que sigue existe para
+que la procedencia pueda subir sin que la ventana se congele: un motor rápido y
+determinista que
 sostiene 60 fps, unos individuos que actúan solos, un LLM que decide **poco y
 en segundo plano**, y una memoria colectiva que sobrevive a quien la creó.
 
@@ -168,7 +171,7 @@ de narración y responde por hash del prompt, así que `--llm stub
 
 `grafo.py` mantiene `nodos` + `aristas` en RAM; el espejo en SQLite lo escribe
 `store` (§2.5), que es el único que importa `sqlite3`.
-`origen.py` asigna el nivel de emergencia de concepto §8b
+`origen.py` asigna el nivel de **procedencia** de concepto §8b
 (`arbol | combinacion | interaccion | llm`) en el momento de crear el nodo —es
 un dato de nacimiento, no una etiqueta posterior—. `transmision.py` implementa
 las dos rutas por las que un nodo se propaga: **enseñar** (anciano → joven,
@@ -569,18 +572,36 @@ Fase 0–1.
 ## 8. Cómo esta arquitectura hace medible el KPI
 
 `objetivo.md` §3.2 pide, al cerrar una partida, que **≥50 % de los nodos
-activos** tengan `origen` distinto de `arbol`. La arquitectura lo hace
-comprobable en tres puntos concretos:
+activos** sean **procedencia**: que no estaban en el seed inicial. La
+arquitectura lo hace comprobable en tres puntos concretos:
 
 1. **`origen` se escribe al nacer el nodo** (`tribal/culture/origen.py`), no se
    deduce después. Un nodo creado por el motor desde el árbol nunca puede
-   reetiquetarse como emergente.
+   reetiquetarse como procedencia no-`arbol` ni como emergente.
 2. **Todo nodo va a `nodos` en SQLite**, con `estado` (`activo`/`apagado`). La
-   consulta del KPI —`SUM(origen IN ('combinacion','interaccion')) / COUNT(*)`
-   sobre `estado='activo'`— no depende de nada que viva solo en RAM.
+   consulta del KPI —la de `objetivo.md` §3.2, contra `mundo.nodos_semilla` y
+   por `origen`— no depende de nada que viva solo en RAM.
 3. **La partida es reproducible** (semilla + `config`), así que un porcentaje
    inesperado se puede volver a inspeccionar en vez de solo anotarse. El KPI se
    convierte en test del repositorio al cerrar Fase 3 (`objetivo.md` §3.2).
+
+### 8.1 Procedencia no es emergencia
+
+`pct_fuera_seed` y `pct_emergentes` son medidas de **procedencia**: responden
+de dónde viene el nodo, no si su estructura es nueva, si se retiene o si cambia
+la conducta. La emergencia cultural se juzga con tres dimensiones
+independientes (`vault/01_PROYECTO/kpi-emergencia.md`):
+
+| Dimensión | Qué haría falta | Estado |
+|---|---|---|
+| Novedad estructural | graphlets normalizados y comparación con el seed y con grafos nulos | **no implementado**: el seed persistido son ids, no un grafo |
+| Retención | portadores en el pico, transmisiones, vida activa y usos por nodo | **datos parciales** (`imitadores`, `imitaciones_tick`, `imitado`), sin indicador |
+| Efecto conductual | resultado observable de quien porta el nodo frente a quien no | **efecto de diseño** (`beneficios.perfil_de`), sin medida |
+
+Ninguna de las tres se sustituye por el 50 %, y el 50 % no se convierte en
+prueba de emergencia. Los umbrales que se añadan se fijan antes de la corrida y
+se acompañan de sensibilidad; los papers no dan un umbral universal para este
+modelo.
 
 Lo que la arquitectura **no** puede hacer por sí sola: decidir si el número es
 bueno. Eso son las puertas de concepto §15 y el líder de la fase.
@@ -669,8 +690,9 @@ los primeros ticks; roles cuando aparece una cría o un herido. Con eso,
 `tribal/culture/combinaciones.py` dejan de ser inalcanzables cuando un divergente
 experimenta en crisis.
 
-La puerta completa se mide en §9.3 (F1-006); el `pct_fuera_arbol` de
-`objetivo.md` §3.2 (por encima del 50 %) sigue siendo de Fase 3.
+La puerta completa se mide en §9.3 (F1-006); el `pct_fuera_arbol` (nombre
+antiguo del KPI de procedencia, hoy `pct_fuera_seed`) de `objetivo.md` §3.2
+(por encima del 50 %) sigue siendo de Fase 3.
 
 ### 9.2 La divergencia como conducta (DIVERGENCIA-002)
 
@@ -844,8 +866,9 @@ narradas` y exige ≥ 50 %.
 está en el README. `SUCCESS True` en 5/5: 19 nodos `llm` por semilla (cruces
 nuevos del canal), 2-5 `combinacion` del catálogo activos y 0-5 tradiciones
 activas; 19 propuestas aceptadas y 11 rechazadas con motivo; concentración
-top-3 entre 0.7 y 1.0. El KPI `pct_fuera_arbol` (combinación + interacción +
-`llm`, `objetivo.md` §3.2) queda en 50.0-55.8 % y pasa en las cinco. `llm` ya
+top-3 entre 0.7 y 1.0. El KPI `pct_fuera_arbol` (nombre antiguo; hoy
+`pct_fuera_seed`: combinación + interacción + `llm`, `objetivo.md` §3.2) queda
+en 50.0-55.8 % y pasa en las cinco. `llm` ya
 no es un origen residual: es nivel 1 y cuenta. El límite conocido es el tamaño
 de la muestra: la concentración se mide sobre 12-17 líneas narradas por partida;
 el test fija las semillas 1 y 3 y la tabla publica las cinco.
@@ -866,7 +889,11 @@ uv run python -m tribal report kpi --db tribu.db [--json]
 `tipo` distinto de la rama, así que el mito es el nodo `mito` del árbol
 (`simbolico`), el que exige `proto_palabras` + `ritual`.
 
-**KPI (§3.2).** Es el SQL literal de `objetivo.md`, sin reinterpretarlo:
+**Procedencia (§3.2).** El SQL vigente es el de `objetivo.md` §3.2: mide contra
+`mundo.nodos_semilla` y publica `pct_fuera_seed` y `pct_emergentes`. Las dos
+cifras son **procedencia**, no emergencia (`kpi-emergencia.md`). El SQL que
+publicó F3-006 medía contra el árbol fijo y quedó sustituido por
+`RAMAS-EMERGENTES`; se conserva como historia de la serie:
 
 ```sql
 SELECT ROUND(100.0 * SUM(CASE WHEN origen IN ('combinacion','interaccion','llm')
@@ -884,8 +911,9 @@ literal, comprueba que `evaluar` cuenta `llm`, que excluirlo daría otro número
 que ninguna tradición copia un nodo `llm` y que hay como mucho una tradición
 activa por rama.
 
-**Veredicto.** `4 hitos && pct >= 50.0`. El comando sale con 0 aunque sea
-`False`: es un informe, no una puerta; la puerta de Fase 3 es su test.
+**Veredicto.** `4 hitos && pct_fuera_seed >= 50.0 && pct_emergentes >= 50.0`.
+El comando sale con 0 aunque sea `False`: es un informe, no una puerta; la
+puerta de Fase 3 es su test.
 
 **Evidencia real (no la del script).** Semilla 1, 3000 ticks, `--crisis`,
 `--llm http` contra `tribal-llm` en 127.0.0.1:11434. `llm selfcheck --json`
@@ -949,7 +977,7 @@ La narración de F2 se estabilizó midiendo el **área acumulada** de saliencia
 ## 10. Referencias
 
 - `vault/01_PROYECTO/objetivo.md` — problema, criterio de hecho, KPI (§3.2).
-- `vault/01_PROYECTO/concepto.md` — §4 bucle, §8b emergencia, §10/10b LLM,
+- `vault/01_PROYECTO/concepto.md` — §4 bucle, §8b procedencia y emergencia, §10/10b LLM,
   §11 arquitectura, §14 riesgos, §16 decisiones abiertas.
 - `vault/01_PROYECTO/stack-tecnologico.md` — §2 hardware, §3 datos, §5 esquema,
   §8 herramientas y concurrencia del LLM.

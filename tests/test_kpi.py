@@ -39,7 +39,7 @@ SEMILLA = 1
 TICKS = 3000
 
 #: El SQL literal de `objetivo.md` §3.2 tras RAMAS-EMERGENTES: el seed que la
-#: partida trae en `mundo.nodos_semilla` y la emergencia por origen, los dos
+#: partida trae en `mundo.nodos_semilla` y la procedencia por origen, los dos
 #: umbrales del criterio. Se ejecuta tal cual, sin tocar la base a mano.
 SQL_OBJETIVO = """
 SELECT
@@ -105,7 +105,7 @@ def test_la_consulta_literal_de_objetivo_coincide_con_evaluar(partida: Path) -> 
     ), "el e2e debe tener nodos llm para que el cambio esté anclado"
 
 
-def test_la_emergencia_por_origen_y_el_seed_son_medidas_distintas(partida: Path) -> None:
+def test_la_procedencia_por_origen_y_el_seed_son_medidas_distintas(partida: Path) -> None:
     """El ancla de F4: la medida por origen es el segundo umbral, no el primero."""
     kpi = evaluar(partida)
     del_arbol = _consulta(
