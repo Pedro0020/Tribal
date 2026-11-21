@@ -78,6 +78,10 @@ ollama create tribal-llm -f tribal.Modelfile
 ```
 
 - Identificador del modelo en el código: **`tribal-llm`**.
+- **Temperatura:** el alias trae `temperature 0.7` y el cliente manda `temperature 0.3`
+  en `options` de cada petición. Medido: `options.temperature` **sobreescribe** el
+  default del alias —a `temperature 0` la frase sale idéntica con semillas 1/2/3 y
+  a 0.7 varía—, así que 0.7 es solo el punto de partida de quien no lo pida.
 - Medido en la RTX 2060 (6 GB): **66 tok/s** de generación, GPU al **95 %**, **3,6 GB** de VRAM con contexto 8192 (quedan ~2,3 GB libres).
 - `keep_alive` por defecto 5 min: entre peticiones la GPU está al 0 % pero la VRAM sigue ocupada. Si molesta, `"keep_alive": "60s"` en la petición.
 - API local: `http://127.0.0.1:11434` (`/api/chat`, `/v1/chat/completions`).
@@ -239,20 +243,20 @@ Con Ollama (§2), el LLM vive en un **proceso aparte**: la simulación nunca lo 
 
 ### Presupuesto de GPU en runtime (no saturar la gráfica)
 
-Objetivo: la GPU trabaja en **ráfagas cortas**, con un ciclo de trabajo (duty cycle) ≤ 30 % y temperatura holgada. Medido en esta RTX 2060: una decisión de 62 tokens ocupa la GPU **1,5 s**; con 32 tokens, ~0,7 s.
+Objetivo: la GPU trabaja en **ráfagas cortas**, con un ciclo de trabajo (duty cycle) ≤ 30 % y temperatura holgada. Medido en esta RTX 2060 con `tribal-llm`: una decisión ocupa la GPU **~0,6 s** en caliente (1,1 s con el modelo recién cargado) y gasta **hasta 51 tokens** —máximo observado en una muestra pequeña: 35–38 con el estado reducido del eval y 41–51 con `persona` y `memoria` completas, así que 64 deja ≥ 13 de margen—; el relato llega a **112 tokens** (~1,9 s; 69–77 en otra tanda).
 
 | Regla | Valor | Por qué |
 |---|---|---|
-| `num_predict` por decisión | **≤ 32 tokens** | Una acción + razón cabe de sobra; 62 → 32 reduce la carga a la mitad |
+| `num_predict` por decisión | **64 tokens** (128 en relato, era y propuesta) | Máximo medido: 51 tokens en una decisión (muestra pequeña) y 112 en un relato; con 32 el JSON se corta a media cadena (`done_reason: length`) y el cliente devuelve `error` |
 | Inferencias simultáneas | **1** (semáforo) | Ollama ya serializa; el cliente no debe encolar 6 a la vez |
 | Enfriamiento por agente | **≥ 8 s** entre consultas del mismo individuo | El resto del tiempo va por instinto (§10b) |
-| Tope global | **≤ 15 decisiones/minuto** (token bucket) | 15 × 0,7 s ≈ 10,5 s/min → **~18 % de ciclo de trabajo** |
+| Tope global | **≤ 15 decisiones/minuto** (token bucket) | 15 × 0,6 s ≈ 9 s/min → **~15 % de ciclo de trabajo** |
 | `keep_alive` | **15 min** en sesión; `ollama stop tribal-llm` al cerrar | Sin recargas de 2–4 s; VRAM libre al terminar |
 | Freno térmico | si `temp ≥ 78 °C` o `util ≥ 95 %` durante >60 s → parar de encolar | Protección de salud, no de rendimiento |
 
 `nvidia-smi --query-gpu=utilization.gpu,temperature.gpu,power.draw --format=csv,noheader` es la fuente para el freno.
 
-> Resultado esperado: ráfagas de ~0,7 s separadas por varios segundos, ~20 % de uso medio, 50–55 °C. La simulación sigue a 60 fps porque el render es CPU/Pygame, no el LLM.
+> Resultado esperado: ráfagas de ~0,6 s separadas por varios segundos, ~15 % de uso medio, 50–55 °C. La simulación sigue a 60 fps porque el render es CPU/Pygame, no el LLM.
 
 ### Observación
 | Herramienta | Veredicto |
@@ -315,4 +319,4 @@ Objetivo: la GPU trabaja en **ráfagas cortas**, con un ciclo de trabajo (duty c
 - **Enrutado de modelos (local + nube gratuita)**: usar un modelo de nube gratis (Groq / Google Gemini / OpenRouter) para las decisiones importantes (narrar hitos, inventar, nombrar), con **fallback al modelo local**. Diferido; por ahora, todo local.
 - **Intervención del usuario**: por ahora solo observar; poder intervenir (alimentar, proteger, sembrar) queda para otra ocasión.
 - **Docker**: empaquetar/distribuir el proyecto cuando haga falta (no antes).
-- **Límite de potencia de la GPU** (`nvidia-smi -pl 130`, requiere admin): baja de 160 W a 130 W con ~5–8 % menos de velocidad y más margen térmico. Sugerido, no aplicado. El presupuesto de §8 ya mantiene el ciclo de trabajo en ~18 %, así que no es necesario por ahora.
+- **Límite de potencia de la GPU** (`nvidia-smi -pl 130`, requiere admin): baja de 160 W a 130 W con ~5–8 % menos de velocidad y más margen térmico. Sugerido, no aplicado. El presupuesto de §8 ya mantiene el ciclo de trabajo en ~15 %, así que no es necesario por ahora.

@@ -11,6 +11,7 @@ import pytest
 
 from tribal.cli import main
 from tribal.llm.cliente import (
+    MAX_TOKENS,
     ClienteLLM,
     Servicio,
     backend_falso,
@@ -183,6 +184,37 @@ def test_backend_falso_es_determinista_y_secuencial() -> None:
     cliente = ClienteLLM(transporte=transporte)
     assert cliente.decidir({}, CANDIDATAS).estado == "ok"
     assert cliente.decidir({}, CANDIDATAS).estado == "degradado"
+
+
+def test_num_predict_cabe_en_lo_medido_contra_el_modelo() -> None:
+    """Presupuesto de stack §8, medido: 32 trunca el JSON, 64 no.
+
+    Contra `tribal-llm`, una decisión llega a 51 tokens y el relato a 112 (máximos
+    observados en una muestra pequeña, con `persona` y `memoria` completas); con
+    32 el modelo corta a media cadena (`done_reason: length`) y el cliente devuelve
+    `error`. Fija la reconciliación: decisión/narración/diálogo a 64 y
+    relato/era/propuesta al doble. Es un pin de constantes: la prueba del
+    truncamiento es la medición de stack §8, no este test.
+    """
+    cuerpos: list[dict[str, Any]] = []
+
+    def transporte(
+        metodo: str, url: str, cuerpo: dict[str, Any] | None, timeout: float
+    ) -> tuple[int, bytes]:
+        cuerpos.append(dict(cuerpo or {}))
+        return 200, json.dumps(_ollama(_valida())).encode()
+
+    cliente = ClienteLLM(transporte=transporte)
+    cliente.decidir({"sed": 80}, CANDIDATAS)
+    cliente.narrar("primer_fuego", {"tick": 1})
+    cliente.conversar(1, 2, 2, "", {"tick": 1})
+    cliente.relatar({"tick": 1})
+    cliente.resumir_era({"tick": 1})
+    cliente.proponer({"tick": 1})
+
+    presupuestos = [cuerpo["options"]["num_predict"] for cuerpo in cuerpos]
+    assert MAX_TOKENS == 64
+    assert presupuestos == [64, 64, 64, 128, 128, 128]
 
 
 def test_selfcheck_json_sin_servicio_sale_cero(

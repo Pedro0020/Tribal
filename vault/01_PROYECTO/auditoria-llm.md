@@ -96,12 +96,20 @@ individuos × 3000 ticks ≈ 36.000 acciones por partida).
   en RTX 2060 6 GB (stack §2).
 - **Embeddings:** `qwen3-embedding:0.6b`, pedido en CPU.
 - **Observaciones de auditoría:**
-  - `temperature 0.7` en el Modelfile convive con `TEMPERATURA = 0.3` que el
-    cliente manda por petición (`cliente.py`, `decision.py`). Hay que confirmar
-    que `options.temperature` de Ollama **sobreescribe** el default del alias; si
-    no, se estaría decidiendo a 0.7 y no a 0.3.
-  - `MAX_TOKENS = 64` (decisión/narración) y `128` (propuesta) en `cliente.py`
-    contradicen el presupuesto de `stack §8` (`num_predict ≤ 32`).
+  - ~~`temperature 0.7` en el Modelfile convive con `TEMPERATURA = 0.3`~~ —
+    **resuelto (LLM-CONFIG)**: medido con `options.seed` fijo y el mismo prompt,
+    a `temperature 0` las repeticiones salen idénticas con semillas 1/2/3 y a
+    0.7 varían en cada semilla. `options.temperature` de la petición
+    **sobreescribe** el default del alias, así que el 0.7 del Modelfile se queda
+    como punto de partida de quien no lo pida (stack §2).
+  - ~~`MAX_TOKENS = 64` y `128` contradicen el presupuesto ≤ 32 de stack §8~~ —
+    **resuelto (LLM-CONFIG)**: medido contra `tribal-llm`, una decisión llega a
+    51 tokens (máximo observado en una muestra pequeña: 35–38 con el estado
+    reducido del eval y 41–51 con `persona` y `memoria` completas) y el relato a
+    112; con `num_predict: 32` el modelo corta el JSON a media cadena
+    (`done_reason: length`) y el cliente devuelve `error`. Se sube el presupuesto
+    de stack §8 a **64** (128 en relato, era y propuesta), que deja ≥ 13 de
+    margen, y el código se queda como estaba.
   - El modelo es **único** para los tres roles (decidir, narrar, inventar). No
     hay separación de modelos ni de parámetros por rol.
   - El modelo base es de la generación **Qwen2.5** (una generación por detrás
@@ -323,9 +331,10 @@ alcance.
 ### B. Razonamiento
 
 - **B1 — Razonamiento escalonado por profundidad.** Tres niveles de inferencia:
-  (0) instinto, (1) elección corta (temp 0.3, ~32 tokens), (2) razonamiento rico
-  (temp 0.6–0.8, más tokens, `razon` en cadena) para dilemas sociales, invención
-  e interpretación. La profundidad la decide la era + saliencia + gravedad.
+  (0) instinto, (1) elección corta (temp 0.3, el presupuesto actual de 64 tokens),
+  (2) razonamiento rico (temp 0.6–0.8, más tokens, `razon` en cadena) para
+  dilemas sociales, invención e interpretación. La profundidad la decide la era +
+  saliencia + gravedad.
   *Criterio:* un test distingue los tres niveles por temperatura/tokens y por el
   modelo llamado.
 - **B2 — `razon` persistente.** El `razon` de cada decisión se guarda como
@@ -504,10 +513,10 @@ solo si se quiere el PC aparte.
   numerador) es el arreglo inmediato de la métrica y va primero; F4 (redefinir a
   "% fuera del seed") es el cambio profundo que llega después, cuando las ramas
   emerjan (§2.18, §4).
-- **Temperatura y tokens** — ahora `LLM-CONFIG` en el backlog: confirmar que
-  `options.temperature` sobreescribe el default 0.7 del Modelfile (si no,
-  quitarlo) y reconciliar `MAX_TOKENS` 64/128 con el presupuesto ≤32 de stack §8.
-  (§2.1)
+- ~~**Temperatura y tokens**~~ — **cerrado por `LLM-CONFIG`**: medido que
+  `options.temperature` sobreescribe el 0.7 del Modelfile (se queda como
+  fallback) y reconciliado `num_predict` con la cifra real — 64 por decisión,
+  128 en relato/propuesta, porque 32 trunca el JSON (stack §8). (§2.1)
 - **Diferido (no se decide hasta que lo anterior esté medido):** salto a
   `qwen3:8b`/`qwen3.5:9b` u otro modelo, con offload o roles separados (§9, §H2);
   y nube sustituta o híbrida (§10). Ambas exigen medir primero, no al revés.

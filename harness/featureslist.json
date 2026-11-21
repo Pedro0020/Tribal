@@ -963,13 +963,14 @@
         "copiar al exitoso por prestigio, no al mayoritario: los linajes de copiados prestigiosos correlacionan con supervivencia",
         "los ancianos concentran conocimiento y su muerte sin ensenar apaga nodos"
       ],
-      "status": "blocked",
+      "status": "discarded",
       "depends_on": [
         "MEM-LOOP"
       ],
       "started": "2026-11-20",
       "review_rounds": 1,
-      "blocked_reason": "Criterio 1 no sostenido: con la imitacion enganchada al momento de la practica hay 40 copias (14 en F2 + 26 sin LLM), pero imitaciones_con_eleccion = 0/70 (68 casos con un solo practicante visible, 2 donde el mas saliente era el practicante): la regla de prestigio nunca cambia el modelo, y el diferencial prestigioso-comun es identico al control (media +0,138 en ambos). Ademas mueve la invariante de crisis de test_divergencia (extinciones crisis/calma 0/1 -> 2/1). Criterio 2 a medias: la perdida por muerte del ultimo portador queda probada en las dos direcciones (11 perdidos, 10/11 con portador >=1500 ticks), pero los ancianos no concentran saber (habilidades_media no los favorece; sostienen mas nodos en 3 de 4 semillas con ambas bandas, excepcion la 2). El trabajo esta en la rama local social-wip (6a23e94) y en harness/progress/explorer-SOCIAL.md, implementer-SOCIAL.md y reviewer-SOCIAL.md; main queda limpia y con la puerta en verde. Decision pendiente del usuario: reformular SOCIAL (mas practicantes visibles o modelo social propio) o dejarla fuera."
+      "discarded_reason": "Reformulada en SOCIAL-2: derivar el prestigio de la saliencia no discrimina (imitaciones_con_eleccion 0/70: casi nunca hay dos practicantes visibles) y el enganche movia la invariante de crisis de test_divergencia (extinciones 0/1 -> 2/1). El hallazgo y el trabajo parcial quedan en history.md, harness/progress/*-SOCIAL.md y la rama local social-wip (6a23e94). La perdida de conocimiento al morir el ultimo portador ya esta demostrada ahi y se recoge en SOCIAL-2.",
+      "discarded_on": "2026-11-21"
     },
     {
       "id": "RAMAS-EMERGENTES",
@@ -999,8 +1000,11 @@
         "si no, quitar el temperature del Modelfile",
         "MAX_TOKENS de cliente.py se reconcilia con el presupuesto de stack seccion 8 o se actualiza stack con la cifra real"
       ],
-      "status": "pending",
-      "depends_on": []
+      "status": "done",
+      "depends_on": [],
+      "started": "2026-11-21",
+      "review_rounds": 0,
+      "closed": "2026-11-21"
     },
     {
       "id": "HARNESS-UTF8",
@@ -1540,6 +1544,19 @@
         "HARNESS-UTF8",
         "TEST-COVERAGE"
       ]
+    },
+    {
+      "id": "SOCIAL-2",
+      "title": "Modelo social propio: necesidad social y prestigio explicito",
+      "description": "Reformulacion de SOCIAL a partir del hallazgo: derivar el prestigio de la saliencia no discrimina. Rama social-wip (6a23e94) tiene el trabajo parcial",
+      "acceptance_criteria": [
+        "existe una necesidad social que se sacia con congenere proximo y su carencia cambia la conducta",
+        "el prestigio es un estado propio (no la saliencia) que sube al ayudar o ensenar y decae, y con dos practicantes visibles de distinto prestigio la imitacion elige al de mas prestigio",
+        "en una partida con densidad suficiente imitaciones_con_eleccion > 0 (hoy 0/70 porque casi nunca hay dos practicantes visibles)",
+        "la muerte del ultimo portador apaga el nodo (ya demostrado en social-wip) sin mover las invariantes de crisis de test_divergencia"
+      ],
+      "status": "pending",
+      "depends_on": []
     }
   ]
 }

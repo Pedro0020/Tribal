@@ -1,7 +1,7 @@
 # 🏹 Tribal
 
 ![Python](https://img.shields.io/badge/Python-3.12+-blue?logo=python&logoColor=white)
-![Version](https://img.shields.io/badge/Version-0.1.46-green)
+![Version](https://img.shields.io/badge/Version-0.1.47-green)
 ![Author](https://img.shields.io/badge/Author-Pedro0020-blueviolet)
 
 > Una banda de homínidos despierta en un mundo hostil sin nada y, generación tras generación, **la civilización aparece sola**.
@@ -567,8 +567,16 @@ uv run python -m tribal llm selfcheck --json
 
 `tribal.Modelfile` hereda de `qwen2.5:3b-instruct-q8_0` y fija `num_ctx 8192`,
 `temperature 0.7`, `top_p 0.9` y `repeat_penalty 1.1` (stack §2). Las
-peticiones de decisión llevan además `temperature 0.3` en `options`; el
-Modelfile solo fija el contexto y el punto de partida del alias.
+peticiones de decisión llevan además `temperature 0.3` en `options`, que
+**sobreescribe** el default del alias (medido: a `temperature 0` la misma
+petición sale idéntica con semillas distintas); el 0.7 solo aplica a quien no
+manda `options`.
+
+Cada petición fija además `num_predict` (stack §8): **64** tokens en decisión,
+narración y diálogo, **128** en relato, era y propuesta. Una decisión llega a 51
+tokens y un relato a 112 (máximos observados en una muestra pequeña), así que 64
+deja ≥ 13 de margen; con 32 el modelo corta el JSON a media cadena
+(`done_reason: length`) y la respuesta se pierde.
 
 `selfcheck` publica `disponible`, `endpoint`, `modelo`, **`modelo_presente`**
 (`true` si `tribal-llm` aparece en `/api/tags`, `false` si el servicio responde

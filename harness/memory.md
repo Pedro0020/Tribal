@@ -29,7 +29,8 @@ cada sesión — cualquier anotación aquí persiste entre sesiones.
   cliente de la simulación es HTTP (`httpx`/`requests`) contra `/api/chat`.
 - Salida estructurada: campo `format` con JSON schema (no GBNF).
 - Comprobar disponibilidad: `curl.exe http://127.0.0.1:11434/api/tags`.
-- **Presupuesto de GPU (obligatorio en F2):** `num_predict` ≤ 32, una
+- **Presupuesto de GPU (obligatorio en F2):** `num_predict` 64 por decisión
+  (128 en relato, era y propuesta; con 32 el JSON se trunca), una
   inferencia en vuelo, ≥ 8 s entre consultas del mismo agente, ≤ 15
   decisiones/minuto, y `keep_alive: "15m"`. Objetivo: ≤ 30 % de ciclo de
   trabajo y < 78 °C. Está detallado en stack-tecnologico.md §8.

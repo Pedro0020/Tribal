@@ -45,6 +45,10 @@ MODELO_POR_DEFECTO = "tribal-llm"
 TIMEOUT_POR_DEFECTO = 3.0
 TEMPERATURA = 0.3
 #: Tokens por decisión, sobre JSON incluido. Una elección + razón + diálogo.
+#: Medido contra `tribal-llm` (stack §8): una decisión llega a 51 tokens y el
+#: relato a 112 (máximos de una muestra pequeña, con `persona` y `memoria`
+#: completas), así que 64 deja ≥ 13 de margen. Con 32 el JSON se corta a media
+#: cadena (`done_reason: length`) y el cliente devuelve `error`.
 MAX_TOKENS = 64
 
 #: Frases del stub, elegidas por hash del prompt: mismas peticiones, mismas frases.

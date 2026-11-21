@@ -2042,3 +2042,35 @@ $ veredicto reviewer (ronda 2): aprobado  [ronda 1 habia rechazado por B1/B2]
 ```
 
 </details>
+- **Descartada:** SOCIAL — Prestigio, necesidad social y edad · 2026-11-21 · motivo: Reformulada en SOCIAL-2: derivar el prestigio de la saliencia no discrimina (imitaciones_con_eleccion 0/70: casi nunca hay dos practicantes visibles) y el enganche movia la invariante de crisis de test_divergencia (extinciones 0/1 -> 2/1). El hallazgo y el trabajo parcial quedan en history.md, harness/progress/*-SOCIAL.md y la rama local social-wip (6a23e94). La perdida de conocimiento al morir el ultimo portador ya esta demostrada ahi y se recoge en SOCIAL-2.
+
+## LLM-CONFIG — Reconciliar la configuracion del LLM
+
+- **Cerrada:** 2026-11-21
+- **Verificación:** ./init.sh en verde · 568 passed in 359.55s (0:05:59)
+- **Cambios:** tribal/llm/cliente.py (comentario con la cifra medida), tribal.Modelfile (comentario), tests/test_llm_cliente.py (pin del presupuesto por rol), vault/01_PROYECTO/stack-tecnologico.md 2/8/12, vault/01_PROYECTO/auditoria-llm.md 2.1/7 y B1, README, harness/memory.md
+- **Decisiones:** El override de temperature funciona: options.temperature manda sobre el 0.7 del alias, asi que el Modelfile no se toca. Los MAX_TOKENS 64/128 eran los correctos y el error estaba en el stack: con num_predict 32 el JSON se corta (done_reason length) en decision, narracion, relato y propuesta. El borrador de 32 tokens de la auditoria B1 se corrige. Se publica el maximo observado (51 decision, 112 relato) y no una horquilla: quedan 13 tokens de margen, 20 % del presupuesto, y lo que hay que vigilar es eval_count.
+- **Pendiente:** _(nada)_
+
+<details><summary>Evidencia</summary>
+
+```
+$ uv run python -m agents --json run harness gate
+success: true | ready: true | errors: 0 | warnings: 0 | ENTORNO LISTO
+pytest: 568 passed in 354.38s (0:05:54)
+
+$ uv run ruff check tribal/ tests/  -> All checks passed!
+$ uv run ruff format --check tribal/llm/cliente.py tests/test_llm_cliente.py -> 2 files already formatted
+$ uv run mypy tribal/ tests/        -> Success: no issues found in 103 source files
+
+$ veredicto reviewer: aprobado
+- criterio 1: options.temperature=0 x5 -> un solo sha256; seeds 1..4 con temp 0 -> un solo sha256;
+  SIN options.temperature (manda el alias 0.7) -> 5 sha256 distintos; temp 0.7 y 0.3 x5 -> 5 distintos
+- criterio 2: N/A correcto, el Modelfile solo cambia comentarios (FROM/PARAMETER intactos)
+- criterio 3: num_predict 32 -> done_reason length y JSON roto en decision, narracion, relato y
+  propuesta; 64/128 -> stop y JSON valido; los seis roles con ClienteLLM real devuelven estado ok
+- test de presupuesto cae con las dos mutaciones (bajar MAX_TOKENS a 32 y quitar el *2)
+- maximo observado publicado: 51 tokens por decision (22 tiradas), 112 por relato; margen 13 (20 %)
+```
+
+</details>
