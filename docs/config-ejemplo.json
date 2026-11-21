@@ -11,6 +11,8 @@
   "depredador_activo": true,
   "crisis": false,
   "sequia_ticks": 0,
+  "crisis_temporal": true,
+  "crisis_espacial": true,
   "migracion": true,
   "ticks_por_estacion": 0,
   "umbral_agotamiento": 0.25,

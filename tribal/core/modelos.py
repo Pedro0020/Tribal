@@ -95,6 +95,17 @@ class Individuo:
     #: aunque el consumo lo deje temporalmente vacío.
     ultimo_parche: int | None = None
     ultimo_parche_migracion: int = -1
+    #: Ticks con el parche recordado a la vista o usado: su experiencia local
+    #: del sitio. Un demostrador con más ticks es el que mejor conoce dónde
+    #: está la comida cuando los recursos se han movido (Deffner et al., 2020).
+    experiencia_local: int = 0
+    #: Copias de memoria ajena y cuántas de ellas apuntaban a un parche vigente
+    #: con comida. La fiabilidad de la información social es ese cociente, medido
+    #: en el motor, no un parámetro fijado de antemano.
+    copias_sociales: int = 0
+    copias_utiles: int = 0
+    #: Suma de la experiencia local de los demostradores copiados.
+    experiencia_demostradores: int = 0
     #: Intención forzada por el LLM: `(acción, tick en que caduca)`. Se consume
     #: al usarse; si el tick ya pasó, el instinto manda (ventana de §3).
     intencion_llm: tuple[str, int] | None = None

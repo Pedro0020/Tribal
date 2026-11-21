@@ -78,7 +78,11 @@ CREATE TABLE IF NOT EXISTS individuos (
     ultimo_recurso TEXT NOT NULL DEFAULT '',
     ultimo_parche INTEGER,
     ultimo_parche_migracion INTEGER NOT NULL DEFAULT -1,
-    intencion_llm TEXT NOT NULL DEFAULT ''
+    intencion_llm TEXT NOT NULL DEFAULT '',
+    experiencia_local INTEGER NOT NULL DEFAULT 0,
+    copias_sociales INTEGER NOT NULL DEFAULT 0,
+    copias_utiles INTEGER NOT NULL DEFAULT 0,
+    experiencia_demostradores INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE TABLE IF NOT EXISTS relaciones (

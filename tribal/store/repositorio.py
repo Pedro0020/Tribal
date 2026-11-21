@@ -205,8 +205,10 @@ class Repositorio:
                 "INSERT INTO individuos (id, nombre, edad, sexo, energia, salud, sed, genoma, "
                 "habilidades, personalidad, divergencia, saliencia, estado, x, y, madurez, "
                 "cooldown_reproduccion, huyendo, movido, paseo, ultimo_recurso, ultimo_parche, "
-                "ultimo_parche_migracion, intencion_llm) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                "ultimo_parche_migracion, intencion_llm, experiencia_local, copias_sociales, "
+                "copias_utiles, experiencia_demostradores) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, "
+                "?, ?, ?, ?, ?)",
                 [_fila_individuo(individuo) for individuo in mundo.individuos],
             )
             conexion.executemany(
@@ -520,6 +522,10 @@ def _fila_individuo(individuo: Individuo) -> tuple[Any, ...]:
         individuo.ultimo_parche,
         individuo.ultimo_parche_migracion,
         _json(individuo.intencion_llm),
+        individuo.experiencia_local,
+        individuo.copias_sociales,
+        individuo.copias_utiles,
+        individuo.experiencia_demostradores,
     )
 
 
@@ -610,7 +616,8 @@ def _leer_individuos(conexion: sqlite3.Connection) -> list[Individuo]:
     for fila in conexion.execute(
         "SELECT id, sexo, genoma, habilidades, saliencia, x, y, madurez, "
         "cooldown_reproduccion, huyendo, movido, paseo, ultimo_recurso, ultimo_parche, "
-        "ultimo_parche_migracion, intencion_llm, energia, salud, sed, estado, edad "
+        "ultimo_parche_migracion, intencion_llm, energia, salud, sed, estado, edad, "
+        "experiencia_local, copias_sociales, copias_utiles, experiencia_demostradores "
         "FROM individuos ORDER BY id"
     ):
         individuos.append(
@@ -638,6 +645,10 @@ def _leer_individuos(conexion: sqlite3.Connection) -> list[Individuo]:
                 ultimo_parche_migracion=int(fila["ultimo_parche_migracion"]),
                 intencion_llm=_intencion(fila["intencion_llm"]),
                 saliencia=float(fila["saliencia"]),
+                experiencia_local=int(fila["experiencia_local"]),
+                copias_sociales=int(fila["copias_sociales"]),
+                copias_utiles=int(fila["copias_utiles"]),
+                experiencia_demostradores=int(fila["experiencia_demostradores"]),
             )
         )
     return individuos
@@ -806,6 +817,10 @@ _COLUMNAS_SAVE: dict[str, tuple[tuple[str, str], ...]] = {
         ("ultimo_parche", "INTEGER"),
         ("ultimo_parche_migracion", "INTEGER NOT NULL DEFAULT -1"),
         ("intencion_llm", "TEXT NOT NULL DEFAULT ''"),
+        ("experiencia_local", "INTEGER NOT NULL DEFAULT 0"),
+        ("copias_sociales", "INTEGER NOT NULL DEFAULT 0"),
+        ("copias_utiles", "INTEGER NOT NULL DEFAULT 0"),
+        ("experiencia_demostradores", "INTEGER NOT NULL DEFAULT 0"),
     ),
     "recursos": (
         ("capacidad", "INTEGER NOT NULL DEFAULT 0"),

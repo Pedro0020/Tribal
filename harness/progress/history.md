@@ -2213,3 +2213,36 @@ $ veredicto reviewer: aprobado
 ```
 
 </details>
+
+## PAPER-003 — Deffner et al. (2020) - crisis espacial vs temporal
+
+- **Cerrada:** 2026-11-21
+- **Verificación:** ./init.sh en verde · 588 passed in 372.98s (0:06:12)
+- **Cambios:** tribal/config.py (crisis_temporal/crisis_espacial), tribal/sim.py (dos crisis, experiencia local, resumen social y crisis), tribal/culture/social.py (nuevo: RegistroSocial), tribal/core/recursos.py (migrar), tests/test_crisis_espacial_temporal.py (nuevo, 10 tests), vault/01_PROYECTO/veredicto-deffner-2020.md (nuevo), docs/papers/manifest.json, docs/config-ejemplo.json, README
+- **Decisiones:** Crisis temporal (los recursos del sitio cambian) y espacial (los recursos migran) son mecanismos distintos y separables por config; con crisis=true siguen activos los dos, asi que el comportamiento por defecto no cambia. La experiencia local cuenta ticks con el parche a la vista o usado y no se hereda al copiar. La fiabilidad es copias utiles / copias sociales y vale None cuando no hay copias: un 0 sin denominador no es un dato. Lo medido no favorece al divergente de forma universal y se publica tal cual.
+- **Pendiente:** _(nada)_
+
+<details><summary>Evidencia</summary>
+
+```
+$ uv run python -m agents --json run harness gate
+success: true | ready: true | errors: 0 | warnings: 0 | ENTORNO LISTO
+pytest: 588 passed in 373.90s (0:06:13)
+
+$ uv run pytest -q -> 1181 passed, 15 skipped in 455.66s
+$ uv run ruff check tribal/ tests/ agents/ -> All checks passed!
+$ uv run ruff format --check tribal/ tests/ -> 106 files already formatted
+$ uv run mypy tribal/ tests/ -> Success: no issues found in 106 source files
+
+$ veredicto reviewer (ronda 2): aprobado
+- dos crisis separadas de verdad: mutar step() para no migrar cae test_la_crisis_espacial y test_tras_migrar;
+  mutar la penalizacion temporal cae el suyo
+- tabla reproducida: calma 0 migraciones / 0 copias / fiabilidad None ; temporal 0/0/None ;
+  espacial 3/4/0.750 (div 5/20) ; ambas 6/135/0.104 (div 5/18)
+- sin denominador se publica None y el test cae si alguien vuelve a poner 0.0 (tres mutaciones)
+- metadatos en lineas exactas: titulo L32-34, autores L36, DOI L9, anio/revista L5-8; el test
+  indexa esas lineas y cae si se desplaza la copia
+- test_divergencia y test_divergencia_calma intactos; config por defecto sin cambios
+```
+
+</details>

@@ -31,7 +31,7 @@ from tribal.core.modelos import (
 )
 from tribal.culture import beneficios as modulo_beneficios
 from tribal.culture import era as modulo_era
-from tribal.culture import lenguaje, ramas, tradiciones, transmision
+from tribal.culture import lenguaje, ramas, social, tradiciones, transmision
 from tribal.culture import propuestas as modulo_propuestas
 from tribal.culture import relato as modulo_relato
 from tribal.culture.arbol import Nodo
@@ -141,6 +141,11 @@ ERA_CADA_TICKS = 500
 DIALOGO_CADA_TICKS = 30
 #: Un muerto con esta edad o más es un anciano: su muerte entra en el diario.
 UMBRAL_ANCIANO = 1500
+#: Ticks tras una migración en los que una copia social cuenta como posterior a
+#: ella (Deffner et al., 2020). Se publica como tasa para no confundir volumen
+#: con probabilidad: una partida más larga tiene más copias, no más copias por
+#: tick.
+VENTANA_TRAS_MIGRACION = social.VENTANA_TRAS_MIGRACION
 #: Recuerdos que viajan en cada contexto y tope de texto por recuerdo (O4).
 MAX_RECUERDOS_CONTEXTO = 3
 #: Nodo del árbol que dispara cada hito de "primera vez" (concepto §10). Se ata
@@ -212,6 +217,19 @@ class Simulacion:
         #: cada intento de enseñar o imitar deja su resultado. Viaja con la
         #: partida guardada para que reanudar no reinicie la cuenta.
         self.transmision = transmision.Registro()
+        #: Información social (Deffner et al., 2020): copias de memoria ajena, su
+        #: fiabilidad —cuántas apuntaban a un parche vigente con comida— y la
+        #: experiencia local de los demostradores. También viaja con la partida.
+        self.social = social.RegistroSocial()
+        #: Último total absorbido por individuo: `instinto` acumula en el
+        #: individuo y el tick suma aquí solo lo nuevo.
+        self._social_visto: dict[int, tuple[int, int, int]] = {}
+        #: Tick de la última migración y ticks contados como «tras migración».
+        self._ultima_migracion_tick = -1
+        self._ticks_tras_migracion = 0
+        #: Ticks de cada régimen de crisis; con `crisis=False` los dos quedan a 0.
+        self._ticks_crisis_temporal = 0
+        self._ticks_crisis_espacial = 0
         #: Historia de la tribu (concepto §10): hitos y diálogos, con su frase si
         #: el LLM la puso. La entrada se registra siempre; narrar es opcional.
         self.diario = Diario()
@@ -327,27 +345,43 @@ class Simulacion:
         for individuo in self.mundo.individuos:
             saliencia.decaer(individuo)
         en_crisis = self._en_crisis()
+        #: Dos crisis separadas (Deffner et al., 2020): la temporal cambia el
+        #: sitio (capacidad y regeneración) y la espacial mueve los recursos.
+        #: `crisis=False` apaga las dos; cada una se puede medir por separado.
+        en_crisis_temporal = self._en_crisis_temporal()
+        en_crisis_espacial = self._en_crisis_espacial()
+        if en_crisis_temporal:
+            self._ticks_crisis_temporal += 1
+        if en_crisis_espacial:
+            self._ticks_crisis_espacial += 1
         recursos.regenerar(
             self.mundo,
-            PENALIZACION_SEQUIA if en_crisis else 1.0,
+            PENALIZACION_SEQUIA if en_crisis_temporal else 1.0,
             self._factor_regeneracion(),
         )
         #: El gradiente ambiental va antes de decidir: quien mire el mundo este
         #: tick ya ve la comida donde está, no donde estaba.
-        if self.config.migracion and en_crisis:
+        if self.config.migracion and en_crisis_espacial:
             # En calma el parche agotado se regenera **en el sitio**: la memoria
             # del conformista sigue siendo válida porque el recurso vuelve donde
-            # estaba. Solo la sequía muda la comida, y entonces la copia envejece.
-            # `migracion=false` apaga la migración en los dos regímenes.
+            # estaba. Solo la crisis espacial muda la comida, y entonces la copia
+            # envejece. `migracion=false` apaga la migración en todos los casos.
             minimo, maximo = self._cooldowns_migracion()
-            self.migraciones += len(
-                recursos.migrar(
-                    self.mundo,
-                    umbral=self.config.umbral_agotamiento,
-                    cooldown_min=minimo,
-                    cooldown_max=maximo,
-                )
+            migrados = recursos.migrar(
+                self.mundo,
+                umbral=self.config.umbral_agotamiento,
+                cooldown_min=minimo,
+                cooldown_max=maximo,
             )
+            self.migraciones += len(migrados)
+            if migrados:
+                self._ultima_migracion_tick = self.mundo.tick
+        tras_migracion = (
+            self._ultima_migracion_tick > 0
+            and self.mundo.tick - self._ultima_migracion_tick <= VENTANA_TRAS_MIGRACION
+        )
+        if tras_migracion:
+            self._ticks_tras_migracion += 1
 
         #: La utilidad de cada técnica depende del mundo de este tick (escasez
         #: del recurso que explota, cuántos saben usarla y la estación), no de
@@ -370,7 +404,9 @@ class Simulacion:
             necesidades.evolucionar(
                 individuo.necesidades,
                 individuo.genoma,
-                self.config.tasa_sed * (FACTOR_SED_SEQUIA if en_crisis else 1.0) * efecto.tasa_sed,
+                self.config.tasa_sed
+                * (FACTOR_SED_SEQUIA if en_crisis_temporal else 1.0)
+                * efecto.tasa_sed,
                 self.config.tasa_energia,
                 self.config.tasa_salud,
             )
@@ -463,6 +499,7 @@ class Simulacion:
             if aplicada and self._practicar(individuo, accion.nombre, descubrir=not descubierto):
                 descubierto = True
 
+        self._absorber_social(tras_migracion)
         self._proponer_si_toca()
         tradicion = tradiciones.evaluar(self.grafo, self.mundo.tick)
         if tradicion is not None:
@@ -587,6 +624,16 @@ class Simulacion:
             "recuperaciones": self._recuperaciones,
             "peticion_id": self._peticion_id,
             "transmision": self.transmision.a_contadores(),
+            # Claves nuevas desde PAPER-003: la crisis se mide por separado y el
+            # aprendizaje social conserva copias, fiabilidad y experiencia.
+            "social": self.social.a_contadores(),
+            "social_visto": {
+                str(quien): list(valores) for quien, valores in self._social_visto.items()
+            },
+            "ultima_migracion_tick": self._ultima_migracion_tick,
+            "ticks_tras_migracion": self._ticks_tras_migracion,
+            "ticks_crisis_temporal": self._ticks_crisis_temporal,
+            "ticks_crisis_espacial": self._ticks_crisis_espacial,
         }
 
     def _aplicar_contadores(self, datos: dict[str, Any]) -> None:
@@ -679,6 +726,31 @@ class Simulacion:
         # Clave nueva desde PAPER-001: una partida anterior no trae el registro
         # de transmisión y arranca con el contador a cero, no con un error.
         self.transmision = transmision.Registro.desde_contadores(datos.get("transmision"))
+        # Claves nuevas desde PAPER-003: sin ellas la partida vieja arranca como
+        # una nueva (registro vacío, contadores a cero), no como un error.
+        self.social = social.RegistroSocial.desde_contadores(datos.get("social"))
+        self._ultima_migracion_tick = int(datos.get("ultima_migracion_tick", -1))
+        self._ticks_tras_migracion = int(datos.get("ticks_tras_migracion", 0))
+        self._ticks_crisis_temporal = int(datos.get("ticks_crisis_temporal", 0))
+        self._ticks_crisis_espacial = int(datos.get("ticks_crisis_espacial", 0))
+        # Los totales por individuo se guardan con la partida: si la clave falta
+        # (partida anterior), se reconstruyen desde los propios individuos para
+        # que el primer tick no vuelva a contar lo que ya estaba contado.
+        visto = datos.get("social_visto")
+        if isinstance(visto, dict):
+            self._social_visto = {
+                int(quien): (int(valores[0]), int(valores[1]), int(valores[2]))
+                for quien, valores in visto.items()
+            }
+        else:
+            self._social_visto = {
+                individuo.id: (
+                    individuo.copias_sociales,
+                    individuo.copias_utiles,
+                    individuo.experiencia_demostradores,
+                )
+                for individuo in self.mundo.individuos
+            }
 
     @classmethod
     def reanudar(
@@ -1444,6 +1516,40 @@ class Simulacion:
             return False
         return self.config.sequia_ticks <= 0 or self.mundo.tick <= self.config.sequia_ticks
 
+    def _en_crisis_temporal(self) -> bool:
+        """Crisis temporal: el sitio cambia de capacidad y regeneración, sin moverse."""
+        return self._en_crisis() and self.config.crisis_temporal
+
+    def _en_crisis_espacial(self) -> bool:
+        """Crisis espacial: los parches agotados se reubican y hay que migrar."""
+        return self._en_crisis() and self.config.crisis_espacial
+
+    def _absorber_social(self, tras_migracion: bool) -> None:
+        """Suma a `social` las copias que hicieron los vivos este tick.
+
+        `instinto` deja en cada individuo cuántas copias hizo, cuántas eran
+        fiables y con cuánta experiencia local contaba el demostrador; aquí se
+        pasan los deltas, no los totales, para no contar dos veces el mismo
+        evento. El régimen de la copia lo decide el tick: cuenta como posterior
+        a una migración mientras siga abierta `VENTANA_TRAS_MIGRACION`.
+        """
+        for individuo in self.mundo.individuos:
+            previo = self._social_visto.get(individuo.id, (0, 0, 0))
+            actual = (
+                individuo.copias_sociales,
+                individuo.copias_utiles,
+                individuo.experiencia_demostradores,
+            )
+            copias = actual[0] - previo[0]
+            if copias > 0:
+                self.social.anotar(
+                    copias=copias,
+                    utiles=actual[1] - previo[1],
+                    experiencia=actual[2] - previo[2],
+                    tras_migracion=tras_migracion,
+                )
+            self._social_visto[individuo.id] = actual
+
     def _cooldowns_migracion(self) -> tuple[int, int]:
         """Espera (mínima, máxima) entre migraciones de un mismo parche.
 
@@ -1474,7 +1580,7 @@ class Simulacion:
         en una decisión con consecuencia.
         """
         factor = REGENERACION_INVIERNO if self.mundo.estacion == "invierno" else 1.0
-        if self._en_crisis():
+        if self._en_crisis_temporal():
             factor *= FACTOR_REGENERACION_SEQUIA
         return factor
 
@@ -1812,6 +1918,9 @@ class Simulacion:
             if self._longevidad_conformistas
             else 0.0
         )
+        ticks_tras = self._ticks_tras_migracion
+        ticks_fuera = max(0, self.mundo.tick - ticks_tras)
+        copias_fuera = max(0, self.social.copias - self.social.tras_migracion)
         datos: dict[str, Any] = {
             "seed": self.mundo.seed,
             "ticks": self.mundo.tick,
@@ -1884,6 +1993,30 @@ class Simulacion:
             #: migraciones. Sin `estacion` no hay ciclo; los parches están siempre.
             "parches": self._parches(),
             "migraciones": self.migraciones,
+            #: Crisis separadas (Deffner et al., 2020): cada eje con sus ticks y
+            #: las migraciones, que son la medida de la espacial. La temporal no
+            #: mueve nada: recorta capacidad y regeneración en el sitio.
+            "crisis": {
+                "temporal": self._en_crisis_temporal(),
+                "espacial": self._en_crisis_espacial(),
+                "ticks_temporal": self._ticks_crisis_temporal,
+                "ticks_espacial": self._ticks_crisis_espacial,
+                "migraciones": self.migraciones,
+            },
+            #: Información social (Deffner et al., 2020): copias de memoria ajena,
+            #: cuántas eran fiables y con cuánta experiencia local contaba el
+            #: demostrador. Las tasas separan los ticks con una migración reciente
+            #: del resto, para comparar conducta y no volumen.
+            "social": {
+                **self.social.a_json(),
+                "ticks_tras_migracion": ticks_tras,
+                "tasa_fuera_migracion": (
+                    round(copias_fuera / ticks_fuera, 4) if ticks_fuera else None
+                ),
+                "tasa_tras_migracion": (
+                    round(self.social.tras_migracion / ticks_tras, 4) if ticks_tras else None
+                ),
+            },
             **self.grafo.a_json(),
             #: Era (RAMAS-EMERGENTES, F3): el resumen narrativo de lo que ya
             #: pasó y los clústeres de los que sale. Sin LLM, `texto` vacío.

@@ -12,6 +12,7 @@ añade aquí una entrada por cada feature cerrada del arnés.
 
 ### Añadido
 
+- crisis espacial y temporal separables (PAPER-003)
 - fidelidad de transmision y genealogia de combinaciones (PAPER-001)
 - procedencia no es emergencia (KPI-EMERGENCIA)
 - timeout de cobertura configurable (TEST-COVERAGE)

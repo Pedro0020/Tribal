@@ -73,6 +73,12 @@ class SimConfig:
     #: su duración; 0 significa que dura toda la partida.
     crisis: bool = False
     sequia_ticks: int = 0
+    #: La crisis tiene dos ejes independientes (Deffner, Kleinow & McElreath,
+    #: 2020): el **temporal** recorta la capacidad y la regeneración del sitio;
+    #: el **espacial** mueve los parches agotados. Con `crisis=True` los dos
+    #: están activos; los tests los encienden por separado para medirlos.
+    crisis_temporal: bool = True
+    crisis_espacial: bool = True
     #: Gradiente ambiental (eje 3): la estación cicla cada `ticks_por_estacion`
     #: ticks (0 = sin estaciones, el mundo de la Fase 0). `umbral_agotamiento`
     #: es la abundancia por debajo de la cual un parche cuenta como agotado.
@@ -197,6 +203,14 @@ def validar(config: SimConfig, origen: str = "config") -> None:
         )
     if not isinstance(config.crisis, bool):
         raise ValueError(f"{origen}: crisis debe ser true o false (recibido {config.crisis!r})")
+    if not isinstance(config.crisis_temporal, bool):
+        raise ValueError(
+            f"{origen}: crisis_temporal debe ser true o false (recibido {config.crisis_temporal!r})"
+        )
+    if not isinstance(config.crisis_espacial, bool):
+        raise ValueError(
+            f"{origen}: crisis_espacial debe ser true o false (recibido {config.crisis_espacial!r})"
+        )
     if config.ancho < MIN_LADO or config.alto < MIN_LADO:
         raise ValueError(
             f"{origen}: ancho y alto deben ser al menos {MIN_LADO} tiles "

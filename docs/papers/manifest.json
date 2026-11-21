@@ -56,7 +56,20 @@
     "url_used": null,
     "motivo": "acceso abierto (PMC + editor), pero NCBI sirve reCAPTCHA y el editor no entrega PDF por red automatizada; descargar manualmente desde navegador",
     "url_navegador": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7813247/",
-    "doi_link": "https://doi.org/10.1098/rsos.200734"
+    "doi_link": "https://doi.org/10.1098/rsos.200734",
+    "metadata_verificados": {
+      "titulo": true,
+      "autores": true,
+      "anio": true,
+      "doi": true,
+      "fuente": "docs/papers/md/deffner-2020.md L32-34 (título: 'Dynamic social learning in / temporally and spatially / variable environments'), L36 (autores: Dominik Deffner, Vivien Kleinow and Richard McElreath), L9 (DOI: https://doi.org/10.1098/rsos.200734) y L5-8 (cita con año y revista: R. Soc. Open Sci. 7: 200734, 2020)"
+    },
+    "veredicto_crisis": {
+      "veredicto": "encaja",
+      "motivo": "El paper separa el cambio temporal del entorno (lo óptimo cambia en el sitio) del espacial (lo óptimo está en otro lugar y hay que migrar) y mide cuándo se usa información social. Tras migrar sube la copia de los residentes, pero la conformidad inicial no es gratis: su valor depende de la experiencia local del demostrador y de que la información siga siendo cierta. Eso justifica separar las dos crisis en el motor y medir la fiabilidad de la copia en vez de suponerla.",
+      "como_encaja": "SimConfig separa `crisis_temporal` (capacidad y regeneración en el sitio) de `crisis_espacial` (migración de parches); `resumen()[\"crisis\"]` publica ticks y migraciones de cada eje. `Individuo.experiencia_local` cuenta ticks con el parche recordado a la vista o usado y `copias_sociales`/`copias_utiles` miden la fiabilidad de cada copia; `resumen()[\"social\"]` publica copias, fiabilidad, experiencia media del demostrador y la tasa de copia tras una migración. Sin copias no hay denominador: fiabilidad, experiencia media y tasa tras migración salen `null` (no disponible), no 0.0.",
+      "no_sostiene": "No se copian sus parámetros ni se traslada la regla 'crisis = más divergencia': la proporción de divergentes se mide y se publica. Con semilla 42 y 1200 ticks, la crisis temporal deja 0 copias sociales y la espacial 4 (fiabilidad 0.750); la proporción de divergentes no se impone (temporal 3/17, espacial 5/20). La fiabilidad medida es la del motor, no una observación de los participantes del experimento."
+    }
   },
   {
     "id": "morgan-2022",

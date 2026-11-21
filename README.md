@@ -1,10 +1,10 @@
 # 🏹 Tribal
 
 ![Python](https://img.shields.io/badge/Python-3.12+-blue?logo=python&logoColor=white)
-![Version](https://img.shields.io/badge/Version-0.1.51-green)
+![Version](https://img.shields.io/badge/Version-0.1.52-green)
 ![Author](https://img.shields.io/badge/Author-Pedro0020-blueviolet)
 
-**Versión:** 0.1.51
+**Versión:** 0.1.52
 
 > Una banda de homínidos despierta en un mundo hostil sin nada y, generación tras generación, **la civilización aparece sola**.
 
@@ -1264,6 +1264,8 @@ es exactamente una partida por defecto:
   "depredador_activo": true,
   "crisis": false,
   "sequia_ticks": 0,
+  "crisis_temporal": true,
+  "crisis_espacial": true,
   "migracion": true,
   "ticks_por_estacion": 0,
   "umbral_agotamiento": 0.25,
@@ -1278,10 +1280,11 @@ uv run python -m tribal run --headless --config docs/config-ejemplo.json --json 
 Las claves que falten toman su default. Es **error** —código 2, mensaje con la
 clave y el valor, sin traza— una clave desconocida, `individuos` fuera de
 8–15, un mapa menor que 9×9 tiles, una tasa o un `cooldown_reproduccion` ≤ 0,
-un `depredadores` negativo, un `depredador_activo`, `crisis` o `migracion` que
-no sean booleanos, un `sequia_ticks` o un `ticks_por_estacion` negativos, un
-`ticks_guardado` ≤ 0, un `umbral_agotamiento` fuera de (0, 1] o un valor de
-tipo equivocado (`"ancho": 60.7`, `"seed": "hola"`, `"individuos": true`).
+un `depredadores` negativo, un `depredador_activo`, `crisis`, `crisis_temporal`,
+`crisis_espacial` o `migracion` que no sean booleanos, un `sequia_ticks` o un
+`ticks_por_estacion` negativos, un `ticks_guardado` ≤ 0, un `umbral_agotamiento`
+fuera de (0, 1] o un valor de tipo equivocado (`"ancho": 60.7`,
+`"seed": "hola"`, `"individuos": true`).
 
 Precedencia: **CLI > fichero > defaults**. `--seed` y `--individuos` pasados a
 mano mandan sobre el fichero (y el resumen refleja los valores efectivos):
@@ -1707,6 +1710,23 @@ horizonte del conformista (4) y dentro del divergente (14). Si un mapa no tiene
 casilla válida a esa distancia, ese parche no migra. `migracion=false` apaga la
 migración en los dos regímenes. Así la memoria se degrada con el **cambio
 ambiental**, no con el tiempo: calma = sin cambio, crisis = cambio.
+
+**La crisis tiene dos ejes separados.** `crisis_temporal` recorta la capacidad y
+la regeneración del sitio (sequía); `crisis_espacial` mueve los parches agotados
+y obliga a migrar. Con `crisis=true` los dos están activos, como antes; los
+tests los encienden por separado y el resumen publica cada uno con sus ticks en
+`resumen()["crisis"]`. `migracion=false` apaga la reubicación en todos los casos.
+
+**La información social se mide, no se supone.** Cada copia de la memoria de un
+vecino cuenta en `resumen()["social"]`: `copias`, `utiles`, `fiabilidad`
+(copias que apuntaban a un parche vigente con comida / copias), la
+`experiencia_media_demostrador` (ticks del que enseña con el parche recordado a
+la vista o usado) y la `tasa_tras_migracion` frente a la `tasa_fuera_migracion`.
+Sin copias no hay denominador: `fiabilidad` y `experiencia_media_demostrador`
+salen `null` (no disponible), no `0.0`; igual que `tasa_tras_migracion` sin
+ticks tras una migración. Con semilla 42 y 1200 ticks, la crisis temporal deja
+0 copias y la espacial 4 (fiabilidad 0.75); la proporción de divergentes se
+publica sin imponer que suba (`vault/01_PROYECTO/veredicto-deffner-2020.md`)..
 
 ```
 seed | div% c->x | nac_div c/x | S_fec c/x | S_via c/x | desc/d c/x | desc/c c/x | imit/desc c/x | long_d c/x | long_c c/x | media c/x | sigma c/x | nac c/x | nodos c/x | pob c/x | ext

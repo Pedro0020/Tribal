@@ -174,7 +174,7 @@ def _buscar_comida(individuo: Individuo, mundo: Mundo) -> tuple[tuple[float, flo
     if referente is not None and referente.ultimo_recurso is not None:
         destino = referente.ultimo_recurso
         if recursos.distancia(individuo.x, individuo.y, destino[0], destino[1]) > TOLERANCIA_PASEO:
-            _copiar_memoria(individuo, referente)
+            _copiar_memoria(individuo, referente, mundo)
             return destino, False
     vecino = _mas_cercano(mundo, individuo)
     if vecino is not None:
@@ -183,18 +183,50 @@ def _buscar_comida(individuo: Individuo, mundo: Mundo) -> tuple[tuple[float, flo
 
 
 def _recordar(individuo: Individuo, mundo: Mundo, recurso: Recurso) -> None:
-    """Guarda el sitio y el estado de migración del parche al verlo o usarlo."""
+    """Guarda el sitio y el estado de migración del parche al verlo o usarlo.
+
+    La experiencia local es del sitio, no del individuo: se acumula cada tick
+    con el mismo parche a la vista o usado y se reinicia al cambiar de zona. Es
+    lo que distingue a un demostrador que conoce el lugar de uno que acaba de
+    llegar.
+    """
     parche = recursos.parche_de(mundo, recurso)
+    parche_id = parche.id if parche is not None else None
+    if parche_id is not None and parche_id == individuo.ultimo_parche:
+        individuo.experiencia_local += 1
+    else:
+        individuo.experiencia_local = 1 if parche_id is not None else 0
     individuo.ultimo_recurso = (float(recurso.x), float(recurso.y))
-    individuo.ultimo_parche = parche.id if parche is not None else None
+    individuo.ultimo_parche = parche_id
     individuo.ultimo_parche_migracion = parche.tick_migracion if parche is not None else -1
 
 
-def _copiar_memoria(destino: Individuo, fuente: Individuo) -> None:
-    """Copia la memoria de otra persona, con su marca de migración incluida."""
+def _copiar_memoria(destino: Individuo, fuente: Individuo, mundo: Mundo) -> None:
+    """Copia la memoria de otra persona, con su marca de migración incluida.
+
+    Se anota si la información copiada era fiable: el parche del demostrador no
+    había migrado y todavía tenía comida. Deffner et al. (2020) muestran que
+    tras migrar se copia más, pero la copia no es buena por ser social: su
+    fiabilidad es un dato que aquí se mide, no una suposición del motor.
+    """
     destino.ultimo_recurso = fuente.ultimo_recurso
     destino.ultimo_parche = fuente.ultimo_parche
     destino.ultimo_parche_migracion = fuente.ultimo_parche_migracion
+    # Copiar una ubicación no es haber estado allí: la experiencia local del
+    # receptor empieza de cero, la del demostrador se conserva como dato.
+    destino.experiencia_local = 0
+    destino.experiencia_demostradores += max(0, fuente.experiencia_local)
+    destino.copias_sociales += 1
+    if _memoria_vigente(mundo, fuente) and _parche_con_comida(mundo, fuente.ultimo_parche):
+        destino.copias_utiles += 1
+
+
+def _parche_con_comida(mundo: Mundo, parche_id: int | None) -> bool:
+    """True si ese parche existe y aún tiene comida: la copia sirve para algo."""
+    if parche_id is None:
+        return False
+    parche = next((candidato for candidato in mundo.parches if candidato.id == parche_id), None)
+    return parche is not None and recursos.abundancia(mundo, parche) > 0.0
 
 
 def _memoria_vigente(mundo: Mundo, individuo: Individuo) -> bool:

@@ -63,6 +63,8 @@ CLAVES = {
     "estacion",
     "parches",
     "migraciones",
+    "crisis",
+    "social",
     "nodos",
     "aristas",
     "pct_fuera_seed",
