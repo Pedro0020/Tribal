@@ -56,6 +56,7 @@ CLAVES = {
     "diferencial_seleccion",
     "tradiciones",
     "imitaciones",
+    "transmision",
     "beneficios",
     "utilidad_media",
     "escasez",

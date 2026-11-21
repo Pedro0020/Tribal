@@ -208,6 +208,10 @@ class Simulacion:
         #: que se mide `pct_fuera_seed`: no contra un árbol fijo.
         self.nodos_semilla: tuple[str, ...] = ramas.nodos_semilla()
         self.grafo = Grafo(self.nodos_semilla)
+        #: Fidelidad de la transmisión por evento y canal (Lewis & Laland, 2012):
+        #: cada intento de enseñar o imitar deja su resultado. Viaja con la
+        #: partida guardada para que reanudar no reinicie la cuenta.
+        self.transmision = transmision.Registro()
         #: Historia de la tribu (concepto §10): hitos y diálogos, con su frase si
         #: el LLM la puso. La entrada se registra siempre; narrar es opcional.
         self.diario = Diario()
@@ -407,6 +411,7 @@ class Simulacion:
                 bonus_bayas=efecto.bayas,
                 bonus_caza=efecto.caza,
                 lenguaje=self.grafo.activo("proto_palabras"),
+                anotar=self.transmision,
             )
             decidida_llm = intencion is not None and aplicada
             if intencion is not None:
@@ -423,6 +428,7 @@ class Simulacion:
                         bonus_bayas=efecto.bayas,
                         bonus_caza=efecto.caza,
                         lenguaje=self.grafo.activo("proto_palabras"),
+                        anotar=self.transmision,
                     )
             self._contar_accion(decidida_llm)
             # Explorar es viaje: el tick de búsqueda cuesta energía de más. Lo
@@ -580,6 +586,7 @@ class Simulacion:
             "sin_portadores": dict(self._sin_portadores),
             "recuperaciones": self._recuperaciones,
             "peticion_id": self._peticion_id,
+            "transmision": self.transmision.a_contadores(),
         }
 
     def _aplicar_contadores(self, datos: dict[str, Any]) -> None:
@@ -669,6 +676,9 @@ class Simulacion:
         }
         self._recuperaciones = int(datos["recuperaciones"])
         self._peticion_id = int(datos["peticion_id"])
+        # Clave nueva desde PAPER-001: una partida anterior no trae el registro
+        # de transmisión y arranca con el contador a cero, no con un error.
+        self.transmision = transmision.Registro.desde_contadores(datos.get("transmision"))
 
     @classmethod
     def reanudar(
@@ -1586,12 +1596,28 @@ class Simulacion:
         rama = practica.rama
         conformista = modulo_genoma.temperamento(individuo.genoma) == "conformista"
         for en_uso in self.grafo.activos_en_rama(rama):
-            self.grafo.registrar_uso(
+            imito = self.grafo.registrar_uso(
                 en_uso.id,
                 usuario=individuo.id,
                 es_conformista=conformista,
                 tick=self.mundo.tick,
             )
+            if imito:
+                # Copia de un nodo: íntegra si quien imita puede ejercer la
+                # técnica —sabe su habilidad o no necesita ninguna— y degradada
+                # si copia la práctica sin el oficio que la sostiene. Es la
+                # fidelidad baja de la imitación que describe Lewis & Laland
+                # (2012), a nivel de nodo y sin tocar el efecto del mundo.
+                habilidad = transmision.HABILIDAD_POR_NODO.get(en_uso.id)
+                fiel = habilidad is None or individuo.habilidades.sabe(habilidad)
+                self.transmision.anotar(
+                    canal="imitacion",
+                    rasgo=en_uso.id,
+                    emisor=en_uso.autor,
+                    receptor=individuo.id,
+                    resultado="integro" if fiel else "degradado",
+                    tick=self.mundo.tick,
+                )
         if not descubrir:
             return False
         nodo = self.grafo.avanzar(rama, autor=individuo.id, tick=self.mundo.tick)
@@ -1844,6 +1870,13 @@ class Simulacion:
             "diferencial_seleccion": round(self._diferencial_seleccion(), 3),
             "tradiciones": self.tradiciones,
             "imitaciones": imitaciones,
+            #: Fidelidad y pérdida por evento y canal —enseñanza e imitación
+            #: separadas— y la genealogía de las combinaciones (Lewis & Laland,
+            #: 2012): de qué rasgos nace cada cruce, no solo cuántos hay.
+            "transmision": {
+                **self.transmision.a_json(),
+                "genealogia": self.grafo.genealogia(),
+            },
             "beneficios": modulo_beneficios.activos(self.grafo, self.mundo, estado).a_json(),
             "utilidad_media": self._utilidad_media(),
             **estado.a_json(),

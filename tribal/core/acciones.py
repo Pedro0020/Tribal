@@ -16,10 +16,13 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
 
 from tribal.core import recursos
 from tribal.core.modelos import Individuo, Mundo, TipoRecurso, TipoTile
+
+if TYPE_CHECKING:
+    from tribal.culture.transmision import AnotadorTransmision, Canal, Resultado
 
 NombreAccion = Literal[
     "beber",
@@ -98,6 +101,27 @@ class Accion:
     explora: bool = False
 
 
+def _anotar(
+    anotar: AnotadorTransmision | None,
+    canal: Canal,
+    rasgo: str,
+    emisor: int,
+    receptor: int,
+    resultado: Resultado,
+    tick: int,
+) -> None:
+    """Anota el evento si alguien escucha; sin registro, la acción no cambia."""
+    if anotar is not None:
+        anotar.anotar(
+            canal=canal,
+            rasgo=rasgo,
+            emisor=emisor,
+            receptor=receptor,
+            resultado=resultado,
+            tick=tick,
+        )
+
+
 def beber(individuo: Individuo, mundo: Mundo) -> bool:
     """Bebe de la fuente de agua más próxima si está al alcance."""
     fuente = recursos.mas_cercano(mundo, individuo, (TipoRecurso.AGUA,))
@@ -115,6 +139,7 @@ def comer(
     *,
     bonus_bayas: float = 1.0,
     bonus_caza: float = 1.0,
+    anotar: AnotadorTransmision | None = None,
 ) -> bool:
     """Come bayas o caza al alcance; la caza aporta más energía.
 
@@ -135,7 +160,7 @@ def comer(
     habilidad = _habilidad_de(comida.tipo)
     if habilidad is not None and individuo.habilidades.sabe(habilidad):
         aporte *= 1.0 + BONUS_HABILIDAD
-        _imitar(individuo, habilidad, mundo)
+        _imitar(individuo, habilidad, mundo, anotar)
     individuo.necesidades.energia = min(100.0, individuo.necesidades.energia + aporte)
     # El sitio se comparte con quien está cerca: es imitación de lugar, no un
     # mapa transparente. Un parche agotado no se enseña; uno con comida, sí.
@@ -237,16 +262,26 @@ def candidato_a_ensenar(maestro: Individuo, mundo: Mundo) -> Individuo | None:
     return mejor
 
 
-def ensenar(maestro: Individuo, mundo: Mundo, aprendiz: Individuo, *, lenguaje: bool) -> bool:
+def ensenar(
+    maestro: Individuo,
+    mundo: Mundo,
+    aprendiz: Individuo,
+    *,
+    lenguaje: bool,
+    anotar: AnotadorTransmision | None = None,
+) -> bool:
     """El adulto transmite una habilidad que el aprendiz todavía no tiene.
 
     Exige proximidad y un nodo de lenguaje previo (`lenguaje`): sin palabras, el
     gesto no alcanza a contar un procedimiento, y la habilidad no se transfiere
     (concepto §6 y §9). La probabilidad crece con la inteligencia del aprendiz y
     con la cercanía, y sale de `Mundo.azar`: con la misma semilla se repite.
+
+    Todos los intentos se anotan con su rasgo: `integro` si la habilidad llega,
+    `perdido` si la tirada falla o falta el lenguaje. El intento sin lenguaje se
+    cuenta como pérdida porque el canal existe y el procedimiento no pasó, que
+    es exactamente lo que mide Lewis & Laland (2012).
     """
-    if not lenguaje:
-        return False
     if maestro.edad < maestro.madurez:
         return False
     distancia = recursos.distancia(maestro.x, maestro.y, aprendiz.x, aprendiz.y)
@@ -262,13 +297,27 @@ def ensenar(maestro: Individuo, mundo: Mundo, aprendiz: Individuo, *, lenguaje: 
     )
     if pendiente is None:
         return False
+    if not lenguaje:
+        _anotar(anotar, "ensenanza", pendiente, maestro.id, aprendiz.id, "perdido", mundo.tick)
+        return False
     probabilidad = min(
         1.0,
         PROB_ENSENANZA * aprendiz.genoma.inteligencia * _cercania(distancia, DISTANCIA_ENSENANZA),
     )
     if mundo.azar.random() >= probabilidad:
+        _anotar(anotar, "ensenanza", pendiente, maestro.id, aprendiz.id, "perdido", mundo.tick)
         return False
-    return aprendiz.habilidades.aprender(pendiente)
+    aprendida = aprendiz.habilidades.aprender(pendiente)
+    _anotar(
+        anotar,
+        "ensenanza",
+        pendiente,
+        maestro.id,
+        aprendiz.id,
+        "integro" if aprendida else "perdido",
+        mundo.tick,
+    )
+    return aprendida
 
 
 def junto_a(mundo: Mundo, individuo: Individuo, *tipos: TipoTile) -> bool:
@@ -328,7 +377,13 @@ def pintar(individuo: Individuo, mundo: Mundo) -> bool:
     return True
 
 
-def hablar(individuo: Individuo, mundo: Mundo, *, lenguaje: bool = False) -> bool:
+def hablar(
+    individuo: Individuo,
+    mundo: Mundo,
+    *,
+    lenguaje: bool = False,
+    anotar: AnotadorTransmision | None = None,
+) -> bool:
     """Charlar con el vecino: además de habilitar el nodo, puede transmitir."""
     interlocutor = vecino(individuo, mundo)
     if interlocutor is None:
@@ -336,7 +391,7 @@ def hablar(individuo: Individuo, mundo: Mundo, *, lenguaje: bool = False) -> boo
     # La conversación es un canal de transmisión más lento que la enseñanza:
     # usa la misma probabilidad y no falla la acción si no prende nada. Sin
     # lenguaje previo no hay procedimiento que contar (§6, §9).
-    ensenar(individuo, mundo, interlocutor, lenguaje=lenguaje)
+    ensenar(individuo, mundo, interlocutor, lenguaje=lenguaje, anotar=anotar)
     return True
 
 
@@ -368,8 +423,18 @@ def cuidar(cuidador: Individuo, mundo: Mundo, atendido: Individuo) -> bool:
     return True
 
 
-def _imitar(modelo: Individuo, habilidad: str, mundo: Mundo) -> None:
-    """Quien ve usar una habilidad puede copiarla (concepto §3)."""
+def _imitar(
+    modelo: Individuo,
+    habilidad: str,
+    mundo: Mundo,
+    anotar: AnotadorTransmision | None = None,
+) -> None:
+    """Quien ve usar una habilidad puede copiarla (concepto §3).
+
+    Cada observador que podía copiar y no lo consiguió deja un evento
+    `perdido`: la imitación pasiva es el canal de baja fidelidad del que habla
+    Lewis & Laland (2012), y sin contar los fallos no se podría medir.
+    """
     for observador in mundo.individuos:
         if observador.id == modelo.id or observador.habilidades.sabe(habilidad):
             continue
@@ -381,7 +446,19 @@ def _imitar(modelo: Individuo, habilidad: str, mundo: Mundo) -> None:
             PROB_IMITACION * observador.genoma.inteligencia * _cercania(distancia, RADIO_IMITACION),
         )
         if mundo.azar.random() < probabilidad:
-            observador.habilidades.aprender(habilidad)
+            aprendida = observador.habilidades.aprender(habilidad)
+            resultado: Resultado = "integro" if aprendida else "perdido"
+        else:
+            resultado = "perdido"
+        _anotar(
+            anotar,
+            "imitacion",
+            habilidad,
+            modelo.id,
+            observador.id,
+            resultado,
+            mundo.tick,
+        )
 
 
 def _cercania(distancia: float, radio: float) -> float:
@@ -406,12 +483,19 @@ def aplicar(
     bonus_bayas: float = 1.0,
     bonus_caza: float = 1.0,
     lenguaje: bool = False,
+    anotar: AnotadorTransmision | None = None,
 ) -> bool:
     """Despacha la acción al verbo que toca. False si no se pudo aplicar."""
     if accion.nombre == "beber":
         return beber(individuo, mundo)
     if accion.nombre == "comer":
-        return comer(individuo, mundo, bonus_bayas=bonus_bayas, bonus_caza=bonus_caza)
+        return comer(
+            individuo,
+            mundo,
+            bonus_bayas=bonus_bayas,
+            bonus_caza=bonus_caza,
+            anotar=anotar,
+        )
     if accion.nombre == "descansar":
         return descansar(individuo, mundo)
     if accion.nombre == "moverse":
@@ -422,13 +506,13 @@ def aplicar(
         if accion.objetivo is None:
             raise ValueError("la accion ensenar necesita objetivo")
         aprendiz = _por_id(mundo, accion.objetivo)
-        return ensenar(individuo, mundo, aprendiz, lenguaje=lenguaje)
+        return ensenar(individuo, mundo, aprendiz, lenguaje=lenguaje, anotar=anotar)
     if accion.nombre == "cuidar":
         if accion.objetivo is None:
             raise ValueError("la accion cuidar necesita objetivo")
         return cuidar(individuo, mundo, _por_id(mundo, accion.objetivo))
     if accion.nombre == "hablar":
-        return hablar(individuo, mundo, lenguaje=lenguaje)
+        return hablar(individuo, mundo, lenguaje=lenguaje, anotar=anotar)
     if accion.nombre == "tallar":
         return tallar(individuo, mundo)
     if accion.nombre == "frotar_madera":

@@ -9,7 +9,20 @@
     "url_used": null,
     "motivo": "acceso abierto (PMC + editor), pero NCBI sirve reCAPTCHA y el editor no entrega PDF por red automatizada; descargar manualmente desde navegador",
     "url_navegador": "https://pmc.ncbi.nlm.nih.gov/articles/PMC3385684/",
-    "doi_link": "https://doi.org/10.1098/rstb.2012.0119"
+    "doi_link": "https://doi.org/10.1098/rstb.2012.0119",
+    "metadata_verificados": {
+      "titulo": true,
+      "autores": true,
+      "anio": true,
+      "doi": true,
+      "fuente": "docs/papers/md/lewis-laland-2012.md L1-10: 'Transmission fidelity is the key to the build-up of cumulative culture', Hannah M. Lewis y Kevin N. Laland, Phil. Trans. R. Soc. B (2012) 367, 2171-2180, doi:10.1098/rstb.2012.0119"
+    },
+    "veredicto_fidelidad_transmision": {
+      "veredicto": "encaja",
+      "motivo": "El paper separa la pérdida por evento de transmisión de las vías creativas (invención, modificación, combinación) y sitúa la fidelidad como el factor dominante de la acumulación: su tasa de pérdida explica el 75 % de la varianza de la cultura acumulada, la combinación un 30 % y la invención no es significativa. Eso justifica medir en Tribal la fidelidad por canal (enseñanza e imitación) y conservar la genealogía de cada combinación.",
+      "como_encaja": "tribal/culture/transmision.py registra cada evento con canal, rasgo, emisor, receptor y resultado (integro/degradado/perdido), y publica fidelidad y pérdida por canal y por rasgo; tribal/culture/arbol.py clasifica cada nodo por la forma de su nacimiento y tribal/culture/grafo.py expone la genealogía de las combinaciones; el resumen las publica en `transmision` y viajan con la partida guardada.",
+      "no_sostiene": "Las tasas concretas del modelo (umbral de pérdida 0.5, coeficientes de regresión) son de su simulación, no mediciones empíricas de homininos paleolíticos: no se copian como parámetro del motor ni se presentan como observación arqueológica."
+    }
   },
   {
     "id": "grimm-2005",

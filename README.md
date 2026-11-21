@@ -1,10 +1,10 @@
 # 🏹 Tribal
 
 ![Python](https://img.shields.io/badge/Python-3.12+-blue?logo=python&logoColor=white)
-![Version](https://img.shields.io/badge/Version-0.1.50-green)
+![Version](https://img.shields.io/badge/Version-0.1.51-green)
 ![Author](https://img.shields.io/badge/Author-Pedro0020-blueviolet)
 
-**Versión:** 0.1.50
+**Versión:** 0.1.51
 
 > Una banda de homínidos despierta en un mundo hostil sin nada y, generación tras generación, **la civilización aparece sola**.
 
@@ -1408,6 +1408,19 @@ Cuando el cruce cuaja, el nodo es **conocimiento tribal** y el autor aprende la
 esa habilidad, sea divergente o no; los conformistas la copian enseñando o
 imitando como cualquier otra destreza. Esa es toda la ventaja del descubridor:
 lo que hizo, no lo que es.
+
+`resumen()["transmision"]` mide la fidelidad de la transmisión **por evento**,
+con la división de Lewis & Laland (2012). `canales` separa `ensenanza` de
+`imitacion` y cada uno publica `integro`, `degradado`, `perdido`, `eventos`,
+`fidelidad` y `perdida`; `por_rasgo` lleva el mismo desglose por habilidad o
+nodo y `ultimos` guarda los 40 eventos más recientes con emisor y receptor. Una
+copia es `degradada` cuando el conformista imita un nodo sin saber la habilidad
+que lo sostiene. `genealogia` separa los nodos activos por `invencion` (sin
+padres), `modificacion` (un padre) y `combinacion` (dos o más), y lista cada
+combinación con sus `padres`: son los requisitos que ya viajan en la partida,
+así que el linaje sobrevive a guardar y reanudar. Las tasas del paper —su umbral
+de pérdida 0.5— **no** se copian al motor: son de su modelo, no una medición de
+homininos paleolíticos.
 
 La presión ambiental dispara la experimentación: con `--crisis` (o
 `"crisis": true` en el JSON) el agua y las bayas bajan su **capacidad de carga**

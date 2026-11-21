@@ -27,11 +27,13 @@ from typing import Any
 
 from tribal.culture.arbol import (
     ARBOL,
+    CLASES_CREATIVAS,
     NIVEL_ORIGEN,
     ORIGENES,
     ORIGENES_EMERGENTES,
     Nodo,
     Origen,
+    clase_creativa,
 )
 from tribal.culture.combinaciones import COMBINACIONES
 
@@ -242,6 +244,33 @@ class Grafo:
         """Cuántos nodos activos hay de cada nivel de procedencia (los cuatro, con ceros)."""
         activos = [nodo for nodo in self.nodos.values() if nodo.estado == "activo"]
         return {origen: sum(1 for nodo in activos if nodo.origen == origen) for origen in ORIGENES}
+
+    def genealogia(self) -> dict[str, Any]:
+        """Nodos activos por clase creativa y de qué padres nace cada combinación.
+
+        Lewis & Laland (2012) separan invención, modificación y combinación
+        porque la acumulación depende más de combinar que de inventar. La clase
+        sale de `arbol.clase_creativa` y los padres son `Nodo.requisitos`, que
+        ya se guardan con la partida: el linaje de una combinación sobrevive a
+        guardar y reanudar sin una columna nueva que mantener.
+        """
+        clases = {clase: 0 for clase in CLASES_CREATIVAS}
+        combinaciones = []
+        for nodo in sorted(self.nodos.values(), key=lambda nodo: nodo.id):
+            if nodo.estado != "activo":
+                continue
+            clase = clase_creativa(nodo)
+            clases[clase] += 1
+            if clase == "combinacion":
+                combinaciones.append(
+                    {
+                        "id": nodo.id,
+                        "padres": list(nodo.requisitos),
+                        "origen": nodo.origen,
+                        "tick": nodo.tick,
+                    }
+                )
+        return {"clases": clases, "combinaciones": combinaciones}
 
     def a_json(self) -> dict[str, Any]:
         """Dict serializable y determinista: nodos, aristas y KPI."""

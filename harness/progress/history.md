@@ -2178,3 +2178,38 @@ $ veredicto reviewer (ronda 3): aprobado
 ```
 
 </details>
+
+## PAPER-001 — Lewis y Laland (2012) - fidelidad de transmision y acumulacion
+
+- **Cerrada:** 2026-11-21
+- **Verificación:** ./init.sh en verde · 576 passed in 357.76s (0:05:57)
+- **Cambios:** tribal/culture/transmision.py (canales ensenanza/imitacion y fidelidad por evento), tribal/core/acciones.py (registro sin invertir la dependencia), tribal/culture/grafo.py (genealogia, clase_creativa), tribal/sim.py (contadores, resumen, persistencia), tests/test_transmision_fidelidad.py (nuevo, 8 tests), vault/01_PROYECTO/veredicto-lewis-laland-2012.md (nuevo), docs/papers/manifest.json, README
+- **Decisiones:** Se mide fidelidad y perdida por evento y por canal (ensenanza vs imitacion), no un agregado: cada transmision deja integro/degradado/perdido con emisor y receptor. clase_creativa se deriva de la forma del nacimiento (0 padres invencion, 1 modificacion, 2+ combinacion) y la genealogia son los requisitos ya persistidos. No se importan umbrales ni coeficientes del paper: son de su modelo. Queda dicho que la imitacion de habilidad casi no se activa en partidas normales y que la ensenanza solo aparece con crisis.
+- **Pendiente:** _(nada)_
+
+<details><summary>Evidencia</summary>
+
+```
+$ uv run python -m agents --json run harness gate
+success: true | ready: true | errors: 0 | warnings: 0 | ENTORNO LISTO
+pytest: 576 passed in 358.61s (0:05:58)
+
+$ uv run pytest -q -> 1169 passed, 15 skipped
+$ uv run pytest tests/test_transmision_fidelidad.py -q -> 8 passed
+$ uv run ruff check tribal/ tests/ agents/ -> All checks passed!
+$ uv run ruff format --check tribal/ tests/ -> 103 files already formatted
+$ uv run mypy tribal/ tests/ -> Success: no issues found in 103 source files
+
+$ veredicto reviewer: aprobado
+- metadatos extraidos del PDF mismo (pdfminer pag.1) y del .md: titulo, Lewis & Laland,
+  Phil. Trans. R. Soc. B (2012) 367, 2171-2180, doi:10.1098/rstb.2012.0119; los cuatro a true
+- fidelidad por evento: los 2 perdido de ensenanza son tiradas fallidas reales (ticks 671/672)
+- mutaciones que caen: _anotar no-op, tirada fallida -> integro, canales mezclados,
+  genealogia sin padres, clase_creativa fija
+- genealogia: padres reales (raedera -> lasca, bifaz), sobrevive a 600+300 con resume
+- semilla 1: 3/0/2 (fidelidad 0.6); semilla 2: 19 eventos, 0.474; misma semilla -> mismo bloque
+- ramos sin lenguaje -> perdido y _imitar -> perdido ahora con test (mutarlos cae)
+- no se copian del paper umbral 0.5, coef 20.17 ni 75/30 %: son de su modelo, y esta escrito
+```
+
+</details>

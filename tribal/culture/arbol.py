@@ -44,6 +44,13 @@ Origen = Literal["arbol", "combinacion", "interaccion", "llm"]
 #: Un nodo `apagado` no se borra: la técnica perdida es parte del experimento.
 Estado = Literal["activo", "apagado"]
 
+#: Clases de creatividad de Lewis & Laland (2012): un rasgo puede nacer de cero
+#: (invención), refinar uno existente (modificación) o cruzar dos o más
+#: (combinación). El modelo del paper mide con esa división cuánto pesa cada vía
+#: en la acumulación cultural; en Tribal se deriva de la forma del nacimiento.
+ClaseCreativa = Literal["invencion", "modificacion", "combinacion"]
+CLASES_CREATIVAS: tuple[str, ...] = ("invencion", "modificacion", "combinacion")
+
 
 @dataclass(frozen=True, slots=True)
 class Nodo:
@@ -262,3 +269,19 @@ for _nodo in _CATALOGO:
         raise ValueError(f"nodo duplicado en el árbol: {_nodo.id}")
     ARBOL[_nodo.id] = _nodo
 del _nodo
+
+
+def clase_creativa(nodo: Nodo) -> ClaseCreativa:
+    """Cómo nació el nodo con la división de Lewis & Laland (2012).
+
+    Sin padres, el rasgo es una **invención** (los escalones de nivel 0, de los
+    que arranca la tribu). Con uno, un **refinamiento** de una técnica que ya
+    existía. Con dos o más, una **combinación** de técnicas establecidas. La
+    clase se deriva de `requisitos`, que es un dato de nacimiento y viaja con la
+    partida: no hay una tabla paralela que pueda desincronizarse del grafo.
+    """
+    if len(nodo.requisitos) >= 2:
+        return "combinacion"
+    if nodo.requisitos:
+        return "modificacion"
+    return "invencion"
