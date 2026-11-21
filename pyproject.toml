@@ -40,6 +40,11 @@ docs = [
 rag = [
     "chromadb>=0.5",
 ]
+# Conversión de documentos (PDF, Office, audio, web) a Markdown para el RAG
+# y el vault. Herramienta, no dependencia de runtime: por eso es un extra.
+convert = [
+    "markitdown[all]>=0.1.5",
+]
 
 [project.scripts]
 tribal = "tribal.cli:main"

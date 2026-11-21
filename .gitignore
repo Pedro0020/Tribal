@@ -107,6 +107,12 @@ graphify-out/
 models/
 *.gguf
 
+# --- Papers (PDFs y markdown derivado no se versionan; el .md fuente vive en vault/) ---
+docs/papers/pdf/
+docs/papers/md/
+docs/papers/descartados/
+docs/papers/*.pdf
+
 # --- Misc ---
 *.manifest
 *.spec

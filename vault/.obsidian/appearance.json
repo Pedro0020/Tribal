@@ -2,5 +2,6 @@
   "accentColor": "#7c3aed",
   "baseFontSize": 15,
   "enabledCssSnippets": [],
-  "theme": "system"
+  "theme": "system",
+  "showRibbon": true
 }
