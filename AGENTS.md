@@ -130,6 +130,22 @@ uv run python -m agents --json run git commit_feature --id <ID> --title "<t>"
 | `reviewer` | razona (subagent) | Aprueba o rechaza tras ejecutar la puerta |
 | `harness` | ejecuta (Python) | **Único** que escribe `harness/featureslist.json` y `harness/progress/` |
 
+### Timeout de `coverage_report`
+
+`uv run python -m agents run test coverage_report` ejecuta la suite entera con
+`--cov`, y con la suite actual tarda ~21 min (1271 s medidos, cobertura total
+92.5 %), muy por encima de los 600 s. Por eso el timeout por defecto es 1800 s.
+Si tu suite crece, no hace falta tocar código:
+
+- `HARNESS_COVERAGE_TIMEOUT=<segundos>` (variable de entorno) manda sobre
+- `coverage_timeout: <segundos>` en `project.yml`, que manda sobre
+- el default de `ProjectConfig.coverage_timeout` (1800 s).
+
+Al agotarse, el agente devuelve el timeout usado, cómo subirlo y el comando
+`uv run pytest ...` para lanzarlo a mano. Un valor no numérico o `<= 0` no se
+ignora en silencio: el `AgentResult` trae un warning con el valor recibido y el
+default que se está usando.
+
 Un recurso, un dueño: nadie edita el backlog ni el progreso a mano; todo pasa
 por `harness`. El `implementer` es el único que toca el código de producto.
 

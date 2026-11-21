@@ -2107,3 +2107,37 @@ $ veredicto reviewer: aprobado
 ```
 
 </details>
+
+## TEST-COVERAGE — coverage_report no agota el timeout con la suite completa
+
+- **Cerrada:** 2026-11-21
+- **Verificación:** ./init.sh en verde · 568 passed in 350.07s (0:05:50)
+- **Cambios:** agents/config.py (coverage_timeout=1800), agents/agents/test_agent.py (_coverage_timeout con precedencia y warnings), agents/tests/test_test_agent.py (5+1 tests), AGENTS.md (timeout de coverage_report)
+- **Decisiones:** El timeout de 600 s era corto: la suite con --cov tarda 1271.5 s al 92.5 %. Se hace configurable con precedencia env > project.yml > default 1800 y el error de agotamiento dice el valor real, como subirlo y el comando manual. Un valor invalido de la variable no cae en silencio: warning con el valor recibido y el default usado. Se elige warning y no error para que un typo de configuracion no bloquee el reporte.
+- **Pendiente:** _(nada)_
+
+<details><summary>Evidencia</summary>
+
+```
+$ uv run python -m agents --json run harness gate
+success: true | ready: true | errors: 0 | warnings: 0 | ENTORNO LISTO
+pytest: 568 passed in 353.78s (0:05:53)
+
+$ uv run pytest -q agents/tests -> 593 passed, 15 skipped in 76.54s
+$ uv run ruff check tribal/ tests/ agents/ -> All checks passed!
+$ uv run ruff format --check tribal/ tests/ -> 103 files already formatted
+$ uv run mypy tribal/ tests/ -> Success: no issues found in 103 source files
+
+$ veredicto reviewer: aprobado
+- precedencia real: project.yml 1234 -> 1234 ; HARNESS_COVERAGE_TIMEOUT=42 -> 42 (gana al YAML) ;
+  sin override -> 1800
+- timeout aplicado: el test del comando lento tarda 0.06 s de llamada; mutacion que ignora el
+  timeout -> DID NOT RAISE ; mutacion que ignora la env -> 1234 != 42
+- mensaje de error: dice el timeout real usado, las dos formas de subirlo y el comando manual
+- medicion declarada sin repetir 21 min: audit duration_ms 1271461.8 y cobertura 92.5 %,
+  coherente con los 347.6 s del gate sin --cov
+- valor invalido de la variable: warning con el valor recibido y el default usado (no silencioso)
+- AGENTS.md 133-145 coincide con el codigo, sin duplicar
+```
+
+</details>

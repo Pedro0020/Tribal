@@ -80,6 +80,11 @@ class ProjectConfig:
     project_version: str = "0.1.0"
     python_version: str = "3.12"
 
+    # Timeout de `test coverage_report` en segundos. La suite completa con
+    # `--cov` tarda más de 600 s en este repo; 1800 deja margen. Precedencia:
+    # `HARNESS_COVERAGE_TIMEOUT` > esta clave en `project.yml` > este default.
+    coverage_timeout: int = 1800
+
     # Capacidades opcionales: los agentes las consultan para no ofrecer
     # acciones sobre infraestructura que este proyecto no tiene.
     use_api: bool = False

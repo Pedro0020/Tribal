@@ -9,6 +9,7 @@ workflow de CI, que si tienen que vivir en una ruta fija para funcionar).
 
 from __future__ import annotations
 
+from agents.config import ProjectConfig, env_override
 from agents.core.base_agent import AgentResult, BaseAgent
 from agents.core.registry import register_agent
 from agents.exceptions import MissingDependencyError, ToolExecutionError
@@ -97,6 +98,30 @@ class TestAgent(BaseAgent):
         """Equivalente a 'make smoke': solo los tests marcados @pytest.mark.smoke."""
         return self._run_and_summarize(markers="smoke")
 
+    def _coverage_timeout(self) -> tuple[int, str | None]:
+        """
+        Timeout de cobertura: `HARNESS_COVERAGE_TIMEOUT` > `project.yml` > default.
+
+        Un valor de entorno no numérico o <= 0 no se ignora en silencio: se
+        devuelve además un warning con el valor recibido y el que se usa.
+        """
+        raw = env_override("coverage_timeout")
+        if raw is None:
+            return self.ctx.config.coverage_timeout, None
+
+        try:
+            timeout = int(raw)
+        except ValueError:
+            timeout = 0
+        if timeout > 0:
+            return timeout, None
+
+        default = ProjectConfig().coverage_timeout
+        return default, (
+            f"HARNESS_COVERAGE_TIMEOUT inválido: {raw!r} — se usa el default de "
+            f"{default}s. Debe ser un entero de segundos mayor que 0."
+        )
+
     def coverage_report(self) -> AgentResult:
         module = self.ctx.config.project_slug
         if not module:
@@ -104,19 +129,34 @@ class TestAgent(BaseAgent):
 
         workdir = self.ctx.agent_workspace("test")
         coverage_path = workdir / "coverage.json"
+        timeout, timeout_warning = self._coverage_timeout()
+        timeout_warnings = [timeout_warning] if timeout_warning else []
+        command = f"uv run pytest tests/ --cov={module} --cov-report=json:{coverage_path} -q"
         try:
-            PytestTool.run_with_coverage(self.ctx.root, module=module, coverage_json_path=coverage_path)
+            PytestTool.run_with_coverage(
+                self.ctx.root, module=module, coverage_json_path=coverage_path, timeout=timeout,
+            )
         except MissingDependencyError as exc:
-            return AgentResult(False, self.name, "coverage_report", str(exc))
+            return AgentResult(False, self.name, "coverage_report", str(exc), warnings=timeout_warnings)
         except ToolExecutionError as exc:
-            return AgentResult(False, self.name, "coverage_report", str(exc))
+            return AgentResult(
+                False, self.name, "coverage_report",
+                f"{exc}\nTimeout de cobertura usado: {timeout}s. Súbelo con "
+                f"HARNESS_COVERAGE_TIMEOUT=<segundos> o con 'coverage_timeout: <segundos>' "
+                f"en project.yml. Para lanzarlo a mano:\n{command}",
+                warnings=timeout_warnings,
+            )
 
         if not coverage_path.exists():
-            return AgentResult(False, self.name, "coverage_report", "No se generó coverage.json — revisa que pytest-cov esté instalado.")
+            return AgentResult(
+                False, self.name, "coverage_report",
+                "No se generó coverage.json — revisa que pytest-cov esté instalado.",
+                warnings=timeout_warnings,
+            )
 
         report = PytestTool.parse_coverage_json(coverage_path)
         low_coverage = {f: pct for f, pct in report["per_file"].items() if pct < 60}
-        warnings = [f"{f}: {pct:.0f}% de cobertura" for f, pct in low_coverage.items()]
+        warnings = timeout_warnings + [f"{f}: {pct:.0f}% de cobertura" for f, pct in low_coverage.items()]
 
         return AgentResult(
             True, self.name, "coverage_report",

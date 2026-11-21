@@ -1,11 +1,17 @@
 from __future__ import annotations
 
+import json
+import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import pytest
 
 from agents.agents.test_agent import TestAgent
+from agents.config import ProjectConfig
+from agents.context import SharedContext
+from agents.exceptions import ToolExecutionError
+from agents.tools.process_tool import ProcessResult, run_command
 from agents.tools.pytest_tool import PytestTool
 
 
@@ -38,12 +44,98 @@ def test_list_untested_modules_missing_package_dir_fails(context):
 
 
 def test_coverage_report_without_project_slug_fails(context):
-    from agents.config import ProjectConfig
-    from agents.context import SharedContext
     ctx_sin_slug = SharedContext(root=context.root, config=ProjectConfig(project_slug=""))
     agent = TestAgent(context=ctx_sin_slug)
     result = agent.coverage_report()
     assert not result.success
+
+
+# ─── cobertura: timeout configurable y suite lenta ─────────────────────────
+
+
+def _fake_run_que_captura(monkeypatch, *, error: bool = False) -> dict:
+    """Sustituye `run_command` para no lanzar pytest de verdad."""
+    capturado: dict = {}
+
+    def fake_run(args, *, cwd=None, timeout=60, check=False):
+        capturado["args"] = args
+        capturado["timeout"] = timeout
+        if error:
+            raise ToolExecutionError(
+                f"El comando '{' '.join(args)}' superó el timeout de {timeout}s."
+            )
+        cov_arg = next(a for a in args if a.startswith("--cov-report=json:"))
+        Path(cov_arg.split(":", 1)[1]).write_text(
+            json.dumps({"meta": {}, "files": {}, "totals": {"percent_covered": 50.0}})
+        )
+        return ProcessResult(command=args, returncode=0, stdout="", stderr="")
+
+    monkeypatch.setattr("agents.tools.pytest_tool.run_command", fake_run)
+    return capturado
+
+
+def test_coverage_report_usa_timeout_por_defecto(context, monkeypatch):
+    monkeypatch.delenv("HARNESS_COVERAGE_TIMEOUT", raising=False)
+    capturado = _fake_run_que_captura(monkeypatch)
+
+    result = TestAgent(context=context).coverage_report()
+
+    assert result.success
+    assert capturado["timeout"] == ProjectConfig().coverage_timeout
+
+
+def test_coverage_report_lee_coverage_timeout_de_project_yml(monkeypatch, tmp_path):
+    ctx = SharedContext(
+        root=tmp_path, config=ProjectConfig(project_slug="mi_paquete", coverage_timeout=1234)
+    )
+    monkeypatch.delenv("HARNESS_COVERAGE_TIMEOUT", raising=False)
+    capturado = _fake_run_que_captura(monkeypatch)
+
+    TestAgent(context=ctx).coverage_report()
+
+    assert capturado["timeout"] == 1234
+
+
+def test_coverage_report_entorno_gana_a_project_yml(monkeypatch, tmp_path):
+    ctx = SharedContext(
+        root=tmp_path, config=ProjectConfig(project_slug="mi_paquete", coverage_timeout=1234)
+    )
+    monkeypatch.setenv("HARNESS_COVERAGE_TIMEOUT", "42")
+    capturado = _fake_run_que_captura(monkeypatch)
+
+    TestAgent(context=ctx).coverage_report()
+
+    assert capturado["timeout"] == 42
+
+
+@pytest.mark.parametrize("invalido", ["treinta", "0", "-5"])
+def test_coverage_report_avisa_de_timeout_invalido(context, monkeypatch, invalido):
+    monkeypatch.setenv("HARNESS_COVERAGE_TIMEOUT", invalido)
+    capturado = _fake_run_que_captura(monkeypatch)
+
+    result = TestAgent(context=context).coverage_report()
+
+    assert result.success
+    assert capturado["timeout"] == ProjectConfig().coverage_timeout
+    assert any(invalido in w and str(ProjectConfig().coverage_timeout) in w for w in result.warnings)
+
+
+def test_coverage_report_mensaje_util_al_agotar_timeout(context, monkeypatch):
+    monkeypatch.delenv("HARNESS_COVERAGE_TIMEOUT", raising=False)
+    _fake_run_que_captura(monkeypatch, error=True)
+
+    result = TestAgent(context=context).coverage_report()
+
+    assert not result.success
+    assert "1800s" in result.message
+    assert "HARNESS_COVERAGE_TIMEOUT" in result.message
+    assert "uv run pytest tests/ --cov=mi_paquete" in result.message
+
+
+def test_run_command_aborta_un_comando_lento():
+    """El timeout se respeta de verdad: 5 s de sueño con 0,05 s de margen."""
+    with pytest.raises(ToolExecutionError, match="timeout"):
+        run_command([sys.executable, "-c", "import time; time.sleep(5)"], timeout=0.05)
 
 
 # ─── PytestTool.parse_junit_xml edge cases ─────────────────────────────────
