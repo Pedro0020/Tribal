@@ -562,6 +562,12 @@ def build_parser() -> argparse.ArgumentParser:
         help=f"Cuántos escenarios correr (default {ESCENARIOS_POR_DEFECTO}).",
     )
     evaluar_llm.add_argument(
+        "--replicas",
+        type=int,
+        default=1,
+        help="Veces que se repite la batería; una sola pasada no es robusta (default 1).",
+    )
+    evaluar_llm.add_argument(
         "--endpoint",
         default=ENDPOINT_POR_DEFECTO,
         help=f"Endpoint de Ollama para `--backend http` (default {ENDPOINT_POR_DEFECTO}).",
@@ -1249,6 +1255,9 @@ def _llm_eval(args: argparse.Namespace) -> int:
     if args.escenarios <= 0:
         print("error: --escenarios debe ser mayor que 0", file=sys.stderr)
         return 2
+    if args.replicas <= 0:
+        print("error: --replicas debe ser mayor que 0", file=sys.stderr)
+        return 2
     if args.backend == "http":
         cliente = ClienteLLM(endpoint=args.endpoint, modelo=args.modelo, timeout=args.timeout)
     else:
@@ -1260,15 +1269,19 @@ def _llm_eval(args: argparse.Namespace) -> int:
             f"warning: la batería tiene {len(casos)} escenarios; se ejecutan {len(casos)}",
             file=sys.stderr,
         )
-    informe = evaluar(cliente, casos[: args.escenarios])
+    informe = evaluar(cliente, casos[: args.escenarios], replicas=args.replicas)
     informe["backend"] = args.backend
 
     if args.json:
         print(json.dumps(informe, ensure_ascii=True))
     else:
+        baseline = informe["baseline"]
         print(
             f"backend {informe['backend']}  escenarios {informe['escenarios']}  "
+            f"replicas {informe['replicas']}  corridas {informe['corridas']}  "
             f"aciertos {informe['aciertos']}  acierto {informe['acierto'] * 100:.1f}%  "
+            f"baseline {baseline['aciertos']}/{informe['escenarios']} "
+            f"({baseline['acierto'] * 100:.1f}%)  "
             f"corregidas {informe['corregidas']}  sin_decision {informe['sin_decision']}"
         )
     return 0

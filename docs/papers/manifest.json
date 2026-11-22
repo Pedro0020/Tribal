@@ -324,7 +324,22 @@
     "path": "docs\\papers\\pdf\\larooij-tornberg-2025.pdf",
     "url_used": "https://link.springer.com/content/pdf/10.1007/s10462-025-11412-6.pdf",
     "motivo": "5062601 bytes (unpaywall)",
-    "doi_link": "https://doi.org/10.1007/s10462-025-11412-6"
+    "doi_link": "https://doi.org/10.1007/s10462-025-11412-6",
+    "metadata_verificados": {
+      "titulo": true,
+      "autores": true,
+      "anio": true,
+      "doi": true,
+      "fuente": "docs/papers/md/larooij-tornberg-2025.md L4-5 (titulo: 'Validation is the central challenge for generative social / simulation: a critical review of LLMs in agent-based modeling'), L7 (autores: Maik Larooij y Petter Tornberg), L1-2 (revista Artificial Intelligence Review (2026) 59:15 y DOI https://doi.org/10.1007/s10462-025-11412-6) y L9 (Published online: 18 November 2025). El DOI de la copia coincide con el del documento de investigacion; el anio se cita como online 2025 / volumen 2026.",
+      "doi_copia": "10.1007/s10462-025-11412-6",
+      "anio_copia": "2025 (publicado online el 18 de noviembre de 2025); volumen 2026"
+    },
+    "veredicto_validacion_llm": {
+      "veredicto": "encaja_como_marco",
+      "motivo": "La revision no aporta una metrica ni un umbral, sino un criterio de validez operativa: (i) alineacion con el proposito, (ii) anclaje externo y (iii) robustez entre ejecuciones (L386-391). Senala que el realismo estilistico del texto no acredita el mecanismo social (L2436-2474) y que las ejecuciones aisladas y la plausibilidad narrativa no bastan (L573-574 y L2573-2574). Eso justifica inventariar cada afirmacion sobre cultura con baseline, replicas, ablacion y metrica conductual, y marcar como no sostenida la que no las tenga.",
+      "como_encaja": "vault/01_PROYECTO/veredicto-larooij-tornberg-2025.md separa realismo del dialogo de validez del mecanismo social y publica el inventario; vault/01_PROYECTO/afirmaciones-llm-cultura.json es la fuente de verdad de las 11 afirmaciones (8 sobre cultura), con baseline, replicas, ablacion y metrica conductual; 3 tienen ablacion (A6 y A11 con `--llm off`, A7 con la mutacion del narrador) y 8 no, pero ninguna con el modelo real ni con metrica conductual. En el codigo, `tribal/llm/eval.py` publica `baseline` (instinto sin LLM) y `--replicas`, y el README deja de presentar el `0.0 %` de una sola partida como prueba de la capacidad del modelo.",
+      "no_sostiene": "No valida Tribal ni ninguna de sus afirmaciones: revisa 35 estudios ajenos (L584) y no aporta metrica, umbral ni experimento propio; su tipologia de tecnicas de validacion esta en L545-563. No se usa como evidencia empirica ni para fijar parametros. Tampoco se traslada su diagnostico a una conclusion automatica: si una afirmacion no tiene ablacion, se marca no sostenida en vez de rellenar el hueco con prosa."
+    }
   },
   {
     "id": "gao-2025",

@@ -1,4 +1,11 @@
-"""`llm eval`: el contrato supera el 70 % con backend competente y no abre red."""
+"""`llm eval`: contrato, baseline y réplicas, sin abrir red.
+
+El acierto del modelo solo se puede leer contra algo. `baseline` publica lo que
+elegiría el instinto sin LLM en los mismos escenarios; con el backend competente
+ese baseline ya acierta 20/20, así que el número prueba el contrato, no la
+calidad de `tribal-llm`. `--replicas` deja de esconder que una sola pasada no
+es una medición robusta.
+"""
 
 from __future__ import annotations
 
@@ -26,12 +33,51 @@ def test_cada_escenario_ofrece_entre_dos_y_cuatro_candidatas() -> None:
         assert 2 <= len(opciones) <= 4, caso.nombre
 
 
+def test_el_informe_publica_baseline_y_replicas() -> None:
+    """El baseline del instinto evita leer el contrato como calidad del modelo."""
+    informe = evaluar(ClienteLLM(transporte=backend_competente()), replicas=3)
+
+    assert informe["escenarios"] == 20
+    assert informe["replicas"] == 3
+    assert informe["corridas"] == 60
+    assert informe["aciertos"] == 60
+    assert len(informe["detalle"]) == 60
+    assert [fila["replica"] for fila in informe["detalle"][:3]] == [1, 2, 3]
+
+    # Hallazgo que hay que enseñar, no esconder: la batería es trivial y el
+    # instinto ya acierta todo; no es un artefacto del backend falso.
+    assert informe["baseline"]["fuente"] == "instinto (sin LLM)"
+    assert informe["baseline"]["aciertos"] == 20
+    assert informe["baseline"]["acierto"] == 1.0
+
+
+def test_llm_eval_rechaza_replicas_no_positivas(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    with pytest.raises(ValueError):
+        evaluar(ClienteLLM(transporte=backend_competente()), replicas=0)
+
+    assert main(["llm", "eval", "--replicas", "0"]) == 2
+    assert "--replicas debe ser mayor que 0" in capsys.readouterr().err
+
+
 def test_llm_eval_json_con_backend_simulado(capsys: pytest.CaptureFixture[str]) -> None:
     assert main(["llm", "eval", "--json"]) == 0
     informe = json.loads(capsys.readouterr().out)
     assert informe["backend"] == "simulado"
     assert informe["acierto"] > 0.70
+    assert informe["replicas"] == 1
+    assert informe["corridas"] == informe["escenarios"]
+    assert informe["baseline"]["aciertos"] == informe["escenarios"]
     assert informe["corregidas"] == 0
+
+
+def test_llm_eval_json_con_replicas(capsys: pytest.CaptureFixture[str]) -> None:
+    assert main(["llm", "eval", "--replicas", "2", "--json"]) == 0
+    informe = json.loads(capsys.readouterr().out)
+    assert informe["replicas"] == 2
+    assert informe["corridas"] == 40
+    assert informe["aciertos"] == 40
 
 
 def test_llm_eval_avisa_si_se_piden_mas_escenarios_que_la_bateria(

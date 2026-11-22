@@ -10,6 +10,11 @@ La calidad del modelo real se mide aparte, contra Ollama:
 
 Un escenario es un estado con una acción claramente correcta: sed alta con agua
 al alcance, hambre con comida, agotamiento, depredador y un vecino en calma.
+
+El informe publica además el **baseline** (lo que elegiría el instinto sin LLM
+en esos mismos escenarios) y, con `--replicas N`, repite la batería N veces y
+reparte el acierto sobre `corridas`. Sin baseline y con una sola pasada, un
+acierto alto no distingue la calidad del modelo de un contrato trivial.
 """
 
 from __future__ import annotations
@@ -20,6 +25,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
+from tribal.agents import instinto
 from tribal.core.acciones import NombreAccion
 from tribal.core.genoma import Genoma
 from tribal.core.modelos import (
@@ -112,9 +118,19 @@ def escenarios() -> list[Escenario]:
 def evaluar(
     cliente: ClienteLLM,
     casos: Sequence[Escenario] | None = None,
+    replicas: int = 1,
 ) -> dict[str, Any]:
-    """Corre los escenarios y devuelve aciertos, correcciones y sin decisión."""
+    """Corre los escenarios y devuelve aciertos, baseline, correcciones y sin decisión.
+
+    `replicas` repite la batería; `acierto` se reparte sobre `corridas`
+    (`escenarios × replicas`). El `baseline` es una sola pasada del instinto sin
+    LLM sobre esos mismos escenarios: si ya acierta todo, el acierto del modelo
+    no distingue calidad, solo el contrato.
+    """
+    if replicas <= 0:
+        raise ValueError(f"replicas debe ser mayor que 0 (recibido {replicas})")
     lista = escenarios() if casos is None else list(casos)
+    baseline = _baseline(lista)
     aciertos = 0
     corregidas = 0
     sin_decision = 0
@@ -123,30 +139,48 @@ def evaluar(
     for caso in lista:
         opciones = candidatas(caso.individuo, caso.mundo)
         estado = estado_para(caso.individuo, caso.mundo)
-        eleccion = decidir_con_candidatas(cliente, estado, opciones)
-        elegida = eleccion.decision.accion if eleccion.decision is not None else None
-        acierto = elegida == caso.esperada
-        aciertos += int(acierto)
-        corregidas += int(eleccion.corregida)
-        sin_decision += int(eleccion.decision is None)
-        detalle.append(
-            {
-                "escenario": caso.nombre,
-                "esperada": caso.esperada,
-                "elegida": elegida,
-                "acierto": acierto,
-                "corregida": eleccion.corregida,
-            }
-        )
+        for replica in range(replicas):
+            eleccion = decidir_con_candidatas(cliente, estado, opciones)
+            elegida = eleccion.decision.accion if eleccion.decision is not None else None
+            acierto = elegida == caso.esperada
+            aciertos += int(acierto)
+            corregidas += int(eleccion.corregida)
+            sin_decision += int(eleccion.decision is None)
+            detalle.append(
+                {
+                    "escenario": caso.nombre,
+                    "replica": replica + 1,
+                    "esperada": caso.esperada,
+                    "elegida": elegida,
+                    "acierto": acierto,
+                    "corregida": eleccion.corregida,
+                }
+            )
 
-    total = len(lista)
+    corridas = len(lista) * replicas
     return {
-        "escenarios": total,
+        "escenarios": len(lista),
+        "replicas": replicas,
+        "corridas": corridas,
         "aciertos": aciertos,
-        "acierto": round(aciertos / total, 3) if total else 0.0,
+        "acierto": round(aciertos / corridas, 3) if corridas else 0.0,
+        "baseline": baseline,
         "corregidas": corregidas,
         "sin_decision": sin_decision,
         "detalle": detalle,
+    }
+
+
+def _baseline(casos: Sequence[Escenario]) -> dict[str, Any]:
+    """Acierto del instinto sin LLM: la referencia contra la que se lee el del modelo."""
+    aciertos = sum(
+        1 for caso in casos if instinto.elegir(caso.individuo, caso.mundo).nombre == caso.esperada
+    )
+    total = len(casos)
+    return {
+        "fuente": "instinto (sin LLM)",
+        "aciertos": aciertos,
+        "acierto": round(aciertos / total, 3) if total else 0.0,
     }
 
 

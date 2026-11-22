@@ -1,10 +1,10 @@
 # 🏹 Tribal
 
 ![Python](https://img.shields.io/badge/Python-3.12+-blue?logo=python&logoColor=white)
-![Version](https://img.shields.io/badge/Version-0.1.53-green)
+![Version](https://img.shields.io/badge/Version-0.1.54-green)
 ![Author](https://img.shields.io/badge/Author-Pedro0020-blueviolet)
 
-**Versión:** 0.1.53
+**Versión:** 0.1.54
 
 > Una banda de homínidos despierta en un mundo hostil sin nada y, generación tras generación, **la civilización aparece sola**.
 
@@ -209,8 +209,14 @@ estaban en el arranque mínimo), pero el criterio es doble (§11): con 4/27 de
 procedencia por origen el veredicto es **`False`**. Los 27 activos se
 reparten en `{arbol: 23, combinacion: 4, interaccion: 0, llm: 0}` y esas cuatro
 combinaciones son las del catálogo: el modelo real no aportó ningún nodo nuevo,
-así que la tribu recorrió el catálogo y se quedó ahí. La brecha es del modelo,
-no del KPI.
+así que la tribu recorrió el catálogo y se quedó ahí. **En esta partida** la
+brecha está en el canal del modelo, no en el KPI; no es una ablación de esta
+partida: el control `--llm off` existe en la puerta (misma semilla y ticks:
+**30.3 %** frente al **50.0 %** del `script`), pero no se ha corrido sobre
+`tribu.db` a igual configuración ni con el modelo real, así que no prueba que el
+modelo no pueda generar cultura. El inventario de qué sostiene cada afirmación
+y qué falta está en
+[`veredicto-larooij-tornberg-2025.md`](vault/01_PROYECTO/veredicto-larooij-tornberg-2025.md).
 
 Así se produjo esa base. Requiere Ollama con `tribal-llm`; **no se ha vuelto a
 correr**: lo que se publica arriba es el KPI medido sobre el artefacto guardado,
@@ -518,14 +524,25 @@ individuo sigue por instinto.
 ```bash
 uv run python -m tribal llm eval --json                    # CI: backend simulado
 uv run python -m tribal llm eval --backend http --json     # modelo real
+uv run python -m tribal llm eval --replicas 5 --json       # cinco pasadas, no una
 ```
 
 `llm eval` corre 20 escenarios simples con una acción claramente correcta y
-publica `aciertos`, `acierto`, `corregidas` y `sin_decision`. En CI usa un
-**backend simulado competente** (elige la candidata de mayor utilidad): eso
-prueba el contrato y el filtrado, no la calidad de `tribal-llm`; el acierto del
-modelo real se mide aparte con `--backend http`, y sin servicio el comando no
-revienta: las decisiones quedan `sin_decision` y la tribu sigue por instinto.
+publica `escenarios`, `replicas`, `corridas`, `aciertos`, `acierto`,
+`baseline`, `corregidas` y `sin_decision`. En CI usa un **backend simulado
+competente** (elige la candidata de mayor utilidad): eso prueba el contrato y el
+filtrado, no la calidad de `tribal-llm`; el acierto del modelo real se mide
+aparte con `--backend http`, y sin servicio el comando no revienta: las
+decisiones quedan `sin_decision` y la tribu sigue por instinto.
+
+`baseline` es lo que elegiría el **instinto sin LLM** en esos mismos escenarios.
+Acierta **20/20** porque la batería es trivial —20 estados con una respuesta
+claramente correcta—, no por el backend falso: con `--backend http` sin
+servicio el baseline sigue en 20/20 y el modelo baja a 0/20. Un 100 % en esta
+batería no distingue calidad; sin baseline, se leería como evidencia del
+modelo. `--replicas N` repite la batería y reparte el acierto
+sobre `corridas` (`escenarios × réplicas`); el valor por defecto es 1, y una
+sola pasada no es una medición robusta.
 
 ### Contenido simbólico: el mito lo cuenta el modelo (E3)
 
@@ -547,6 +564,13 @@ viaja con la partida porque vive en el `Nodo`: SQLite (`nodos.contenido`), el
 volcado markdown y la memoria lo conservan; el informe JSON sigue publicando
 solo los metadatos del nodo. `Simulacion.relatos_llm` cuenta solicitados,
 aplicados y rechazados del canal.
+
+**El relato prueba realismo del diálogo, no validez del mecanismo social.** Que
+el texto lo escriba el modelo y persista demuestra que el modelo habla y que el
+motor lo guarda; no demuestra que la cultura se transmita. El relato no cambia
+`origen`, `autor` ni `tick`, y el KPI sigue midiendo procedencia. El inventario
+de qué sostiene cada afirmación sobre cultura está en
+[`veredicto-larooij-tornberg-2025.md`](vault/01_PROYECTO/veredicto-larooij-tornberg-2025.md).
 
 El texto lo aporta el modelo; el motor no tiene plantilla. Con `--llm stub` el
 texto sale de un banco fijo de seis frases elegidas por hash del prompt: la
@@ -1240,6 +1264,15 @@ El diagnóstico completo está en `vault/01_PROYECTO/arquitectura.md` §9.5. El
 real y mide 77.8 % de seed y 14.8 % de procedencia por origen, con veredicto `False`; el
 test de mecanismo usa su propia base temporal.
 
+El `14.8 %` es la traza de **una** partida (seed 1, 3000 ticks): el control
+`--llm off` existe en la puerta (misma semilla y ticks: **30.3 %** frente al
+**50.0 %** del `script`), pero no se ha corrido sobre `tribu.db` a igual
+configuración ni con el modelo real, y no hay réplicas. `pct_emergentes` mide
+procedencia, no transmisión ni conducta. No demuestra que el canal del modelo no
+pueda generar cultura; demuestra que en esa corrida no dejó ningún nodo activo.
+El inventario de afirmaciones y sus huecos está en
+[`veredicto-larooij-tornberg-2025.md`](vault/01_PROYECTO/veredicto-larooij-tornberg-2025.md).
+
 ## Configuración y semilla
 
 Una partida se reproduce con **semilla + configuración**: la semilla fija el
@@ -1850,6 +1883,17 @@ seed | activos | arbol comb inter llm | nuevos | fuera | %seed | lineas | top3 (
 
 VEREDICTO F2->F3: 5/5 semillas | K=5 nodos fuera | concentración top-3 >= 50% | SUCCESS True
 ```
+
+**Ese `SUCCESS` es del backend guionizado, no de `tribal-llm`.** El guion
+propone, el motor valida y la tabla mide procedencia y reparto de frases; el
+`llm_ok` no dice nada de la calidad del modelo real hasta que la puerta se corra
+con `--llm http`. El control del canal **sí existe**: con `--llm off` y la misma
+semilla (seed 1, 3000 ticks) quedan 33 activos
+`{arbol: 23, combinacion: 5, interaccion: 5, llm: 0}`, `pct_emergentes`
+**30.3 %** y `success=false`, frente al **50.0 %** del `script`. Lo que falta es
+la ablación con el modelo real y la métrica conductual; se lee como prueba del
+mecanismo del motor, no como validez del modelo (ver
+[`veredicto-larooij-tornberg-2025.md`](vault/01_PROYECTO/veredicto-larooij-tornberg-2025.md)).
 
 Todo en **activos**: `activos` es el denominador; `nuevos` es `comb` + `llm`
 (el K de la puerta) y `fuera` es el recuento por origen (`comb` + `inter` +

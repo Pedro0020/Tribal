@@ -8,6 +8,12 @@ añade aquí una entrada por cada feature cerrada del arnés.
 
 ---
 
+## [Unreleased] — 2026-11-23
+
+### Añadido
+
+- inventario de afirmaciones sobre cultura y baseline (PAPER-005)
+
 ## [Unreleased] — 2026-11-21
 
 ### Añadido

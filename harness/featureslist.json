@@ -1158,13 +1158,16 @@
         "el veredicto (encaja/como o no encaja/motivo) queda en vault/01_PROYECTO y en docs/papers/manifest.json",
         "uv run pytest -q en verde y harness gate success=true"
       ],
-      "status": "pending",
+      "status": "done",
       "depends_on": [
         "RAMAS-EMERGENTES",
         "LLM-CONFIG",
         "HARNESS-UTF8",
         "TEST-COVERAGE"
-      ]
+      ],
+      "started": "2026-11-21",
+      "review_rounds": 2,
+      "closed": "2026-11-23"
     },
     {
       "id": "PAPER-006",
@@ -1572,6 +1575,91 @@
         "el prestigio es un estado propio (no la saliencia) que sube al ayudar o ensenar y decae, y con dos practicantes visibles de distinto prestigio la imitacion elige al de mas prestigio",
         "en una partida con densidad suficiente imitaciones_con_eleccion > 0 (hoy 0/70 porque casi nunca hay dos practicantes visibles)",
         "la muerte del ultimo portador apaga el nodo (ya demostrado en social-wip) sin mover las invariantes de crisis de test_divergencia"
+      ],
+      "status": "pending",
+      "depends_on": []
+    },
+    {
+      "id": "ABLACION-001",
+      "title": "Ablacion de los canales que sostienen las afirmaciones de cultura",
+      "description": "Ablaciones de las afirmaciones de cultura (PAPER-005: 11 afirmaciones, 8 de cultura; 3 con ablacion A6/A7/A11, 8 sin). Completar las que faltan: cansar el control --llm off sobre tribu.db, la ablacion con el modelo real --llm http, y la metrica conductual. Sin ablacion no hay afirmacion.",
+      "acceptance_criteria": [
+        "cada canal que sostiene una afirmacion de cultura tiene su ablacion medida con semillas fijas",
+        "el KPI antes/despues de quitar el canal se publica y la caida (o su ausencia) queda escrita",
+        "las afirmaciones sin ablacion se marcan como no sostenidas en README y vault",
+        "un test cae si se elimina la ablacion"
+      ],
+      "status": "pending",
+      "depends_on": []
+    },
+    {
+      "id": "TRANSMISION-VIVA",
+      "title": "Que ensenanza e imitacion ocurran fuera de la crisis",
+      "description": "PAPER-001: la fidelidad esta medida sobre un canal casi muerto (imitacion de habilidad rara vez se activa, ensenanza solo con --crisis).",
+      "acceptance_criteria": [
+        "en una partida sin crisis hay ensenanza e imitacion con volumen medible",
+        "la fidelidad publicada cambia por ello y el antes/despues se documenta",
+        "determinismo por semilla intacto"
+      ],
+      "status": "pending",
+      "depends_on": []
+    },
+    {
+      "id": "CONFORMIDAD",
+      "title": "Conformidad social y su cambio tras migrar",
+      "description": "PAPER-003: tras migrar sube la informacion social y la conformidad inicial; hoy no existe conformidad.",
+      "acceptance_criteria": [
+        "existe conformidad (copiar por frecuencia del grupo) con un parametro medible",
+        "se mide antes y despues de una migracion y se publica la diferencia tal cual",
+        "test con semilla fija"
+      ],
+      "status": "pending",
+      "depends_on": []
+    },
+    {
+      "id": "DIFUSION",
+      "title": "Difusion de informacion por la red de interaccion",
+      "description": "PAPER-004: la red esta medida pero no la difusion. Cuantos nodos alcanza una innovacion, en cuantos ticks, segun movilidad.",
+      "acceptance_criteria": [
+        "se mide alcance y velocidad de difusion de un nodo por la red con semillas fijas",
+        "se compara con y sin migracion",
+        "el resultado se publica aunque sea plano"
+      ],
+      "status": "pending",
+      "depends_on": []
+    },
+    {
+      "id": "RAMAS-E2E",
+      "title": "Fundar una rama nueva de punta a punta",
+      "description": "RAMAS-EMERGENTES: con backend guionizado no nace ninguna rama (las 19 propuestas caen en el cluster que tocan); fundar rama solo esta probado en tests unitarios.",
+      "acceptance_criteria": [
+        "en una partida real nace al menos un cluster nuevo con su etiqueta derivada",
+        "el escenario es reproducible con semilla fija y esta en test",
+        "se documenta por que el backend guionizado no lo producia"
+      ],
+      "status": "pending",
+      "depends_on": []
+    },
+    {
+      "id": "SESGO-PROPUESTA",
+      "title": "Quitar el sesgo de SISTEMA_PROPUESTA",
+      "description": "INVENTOR: el sesgo vivo es que el inventor propone solo misma rama o adyacentes; se documento pero no se quito.",
+      "acceptance_criteria": [
+        "el prompt de propuesta deja de restringir a rama/adyacentes",
+        "la validacion local sigue siendo la unica puerta",
+        "se mide el reparto de propuestas por cluster antes y despues y no empeora el KPI"
+      ],
+      "status": "pending",
+      "depends_on": []
+    },
+    {
+      "id": "EMERGENCIA-MEDIDA",
+      "title": "Medir las tres dimensiones de emergencia",
+      "description": "KPI-EMERGENCIA: novedad estructural, retencion y efecto conductual quedaron propuestas sin medir; solo la procedencia esta medida.",
+      "acceptance_criteria": [
+        "novedad estructural (graphlets contra el seed y grafos nulos) publica un numero reproducible",
+        "la retencion publica cuantos nodos siguen vivos y con portador",
+        "el efecto conductual se mide o se demuestra que no es medible con lo que hay"
       ],
       "status": "pending",
       "depends_on": []

@@ -2281,3 +2281,41 @@ $ veredicto reviewer: aprobado
 ```
 
 </details>
+
+## PAPER-005 — Larooij y Tornberg (2025) - validacion de ABM con LLM
+
+- **Cerrada:** 2026-11-23
+- **Verificación:** ./init.sh en verde · 600 passed in 413.27s (0:06:53)
+- **Cambios:** tribal/llm/eval.py (baseline + replicas), tribal/cli.py (--replicas), tests/test_llm_eval.py, tests/test_validacion_llm_larooij.py (nuevo), vault/01_PROYECTO/afirmaciones-llm-cultura.json (nuevo), vault/01_PROYECTO/veredicto-larooij-tornberg-2025.md (nuevo), docs/papers/manifest.json, README 7/11/1886-1894
+- **Decisiones:** El entregable es un inventario de 11 afirmaciones publicas sobre cultura con lo que las sostiene: 3 tienen ablacion (control --llm off 30.3 % vs 50.0 %, narrador aleatorio 0.167, KPI guionizado 5 semillas) y 8 no; ninguna se sostiene como mecanismo social con el modelo real. Se separa realismo del dialogo de validez del mecanismo: A3 (texto del mito) es realismo, no transmision. llm eval publica baseline de instinto y --replicas porque una sola pasada no es robusta: con eso se ve que el acierto esta saturado (20/20 vs 20/20) y no discrimina el modelo. Las carencias se convierten en ABLACION-001, no en prosa.
+- **Pendiente:** _(nada)_
+
+<details><summary>Evidencia</summary>
+
+```
+$ uv run python -m agents --json run harness gate
+success: true | ready: true | errors: 0 | warnings: 0 | ENTORNO LISTO
+pytest: 600 passed in 417.60s (0:06:57)
+
+$ uv run pytest -q -> 1193 passed, 15 skipped
+$ uv run ruff check tribal/ tests/ agents/ -> All checks passed!
+$ uv run ruff format --check tribal/ tests/ -> limpio
+$ uv run mypy tribal/ tests/ -> Success
+
+EFECTO DEMOSTRADO (capacidad nueva + estabilidad):
+$ uv run python -m tribal llm eval --backend simulado --json
+  {replicas: 1, corridas: 20, acierto: 1.0, baseline: {aciertos: 20, acierto: 1.0}}
+$ uv run python -m tribal llm eval --backend simulado --replicas 3 --json
+  {replicas: 3, corridas: 60, aciertos: 60, acierto: 1.0, baseline: {aciertos: 20, acierto: 1.0}}
+-> con baseline y replicas el empate modelo/instinto (20/20 vs 20/20) queda visible, no oculto
+
+VEREDICTO REVIEWER (ronda 3): aprobado
+- 11 afirmaciones (8 de cultura): 3 con ablacion (A6 --llm off, A7 narrador aleatorio 0.167,
+  A11 KPI guionizado 5 semillas) y 8 sin; 0/8 sostenidas como mecanismo social
+- control --llm off reproducido: 33 activos {arbol 23, comb 5, inter 5, llm 0}, pct_emergentes 30.3 %,
+  success=false, frente a 42 activos / 19 llm / 50.0 % / true con script
+- test muerde: mutar A6 a no cae con ['A7','A11'] == ['A6','A7','A11']
+- numeros publicados intactos: report kpi -> 77.8 %, 14.8 %, False; tabla 50.0-55.8 %
+```
+
+</details>
