@@ -158,6 +158,9 @@ class Barrido:
     ticks: int
     individuos: int
     filas: tuple[Fila, ...]
+    #: Reparto de excedente (Winterhalder, 1986) encendido en los dos brazos.
+    #: Se publica para que la tabla diga con qué mecanismo se midió.
+    reparto: bool = False
 
     @property
     def sube(self) -> int:
@@ -237,6 +240,7 @@ class Barrido:
         return {
             "ticks": self.ticks,
             "individuos": self.individuos,
+            "reparto": self.reparto,
             "seeds": [fila.seed for fila in self.filas],
             "filas": [fila.a_json() for fila in self.filas],
             "veredicto": self.veredicto(),
@@ -290,9 +294,11 @@ class Barrido:
         return "\n".join(lineas)
 
 
-def medir_brazo(seed: int, crisis: bool, *, ticks: int, individuos: int) -> Brazo:
+def medir_brazo(
+    seed: int, crisis: bool, *, ticks: int, individuos: int, reparto: bool = False
+) -> Brazo:
     """Corre una partida y devuelve lo que el barrido publica de ese régimen."""
-    config = replace(SimConfig(seed=seed, individuos=individuos), crisis=crisis)
+    config = replace(SimConfig(seed=seed, individuos=individuos), crisis=crisis, reparto=reparto)
     simulacion = run(ticks, seed, True, individuos=individuos, config=config)
     resumen = simulacion.resumen()
     divergencias = [individuo.genoma.divergencia for individuo in simulacion.mundo.individuos]
@@ -326,9 +332,18 @@ def medir_brazo(seed: int, crisis: bool, *, ticks: int, individuos: int) -> Braz
 
 
 def medir_barrido(
-    semillas: tuple[int, ...], *, ticks: int = TICKS_PUERTA, individuos: int = 12
+    semillas: tuple[int, ...],
+    *,
+    ticks: int = TICKS_PUERTA,
+    individuos: int = 12,
+    reparto: bool = False,
 ) -> Barrido:
-    """Los dos brazos para cada semilla, con la misma configuración salvo `crisis`."""
+    """Los dos brazos para cada semilla, con la misma configuración salvo `crisis`.
+
+    `reparto` enciende el mecanismo de Winterhalder (1986) en los dos brazos;
+    así el límite del reparto bajo crisis se reproduce con la herramienta del
+    barrido, sin un script aparte.
+    """
     if not semillas:
         raise ValueError("el barrido necesita al menos una semilla")
     if ticks <= 0:
@@ -341,12 +356,12 @@ def medir_barrido(
     filas = tuple(
         Fila(
             seed=seed,
-            calma=medir_brazo(seed, False, ticks=ticks, individuos=individuos),
-            crisis=medir_brazo(seed, True, ticks=ticks, individuos=individuos),
+            calma=medir_brazo(seed, False, ticks=ticks, individuos=individuos, reparto=reparto),
+            crisis=medir_brazo(seed, True, ticks=ticks, individuos=individuos, reparto=reparto),
         )
         for seed in semillas
     )
-    return Barrido(ticks=ticks, individuos=individuos, filas=filas)
+    return Barrido(ticks=ticks, individuos=individuos, filas=filas, reparto=reparto)
 
 
 def parsear_semillas(texto: str) -> tuple[int, ...]:

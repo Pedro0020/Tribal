@@ -66,6 +66,7 @@ CLAVES = {
     "crisis",
     "social",
     "conformidad",
+    "reparto",
     "red",
     "nodos",
     "aristas",

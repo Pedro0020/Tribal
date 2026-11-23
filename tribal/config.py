@@ -79,6 +79,12 @@ class SimConfig:
     #: están activos; los tests los encienden por separado para medirlos.
     crisis_temporal: bool = True
     crisis_espacial: bool = True
+    #: Reparto de excedente (Winterhalder, 1986): quien tiene de sobra transfiere
+    #: una ración al vecino con hambre. No da bonificación al dador. Apagado por
+    #: defecto: sin capturas independientes por forager —la premisa del paper—
+    #: el reparto apenas se activa y en crisis puede acelerar el agotamiento de
+    #: reservas. `reparto=true` lo enciende para medir el contraste.
+    reparto: bool = False
     #: Gradiente ambiental (eje 3): la estación cicla cada `ticks_por_estacion`
     #: ticks (0 = sin estaciones, el mundo de la Fase 0). `umbral_agotamiento`
     #: es la abundancia por debajo de la cual un parche cuenta como agotado.
@@ -211,6 +217,8 @@ def validar(config: SimConfig, origen: str = "config") -> None:
         raise ValueError(
             f"{origen}: crisis_espacial debe ser true o false (recibido {config.crisis_espacial!r})"
         )
+    if not isinstance(config.reparto, bool):
+        raise ValueError(f"{origen}: reparto debe ser true o false (recibido {config.reparto!r})")
     if config.ancho < MIN_LADO or config.alto < MIN_LADO:
         raise ValueError(
             f"{origen}: ancho y alto deben ser al menos {MIN_LADO} tiles "

@@ -1,10 +1,10 @@
 # 🏹 Tribal
 
 ![Python](https://img.shields.io/badge/Python-3.12+-blue?logo=python&logoColor=white)
-![Version](https://img.shields.io/badge/Version-0.1.55-green)
+![Version](https://img.shields.io/badge/Version-0.1.56-green)
 ![Author](https://img.shields.io/badge/Author-Pedro0020-blueviolet)
 
-**Versión:** 0.1.55
+**Versión:** 0.1.56
 
 > Una banda de homínidos despierta en un mundo hostil sin nada y, generación tras generación, **la civilización aparece sola**.
 
@@ -767,6 +767,21 @@ tramo ocioso, no con una recompensa al rasgo. La tabla está en
 | `roles` | enseñar | aprendiz a ≤2 tiles **y** `proto_palabras` activo | transmite una habilidad |
 | `roles` | cuidar | herido a ≤2 tiles (salud < 100) | +0,5 de salud al atendido, −0,2 al cuidador |
 | `simbolico` | pintar | junto a bosque o agua | consume el tick y 0,2 de energía |
+
+El **reparto** (`compartir`) no es una práctica cultural ni una recompensa:
+quien tiene excedente por encima de 75 de energía transfiere una ración de 10
+al vecino con hambre (≤30) a ≤2 tiles. La energía sale de su propia reserva,
+así que el dador no gana saliencia, habilidad ni aptitud; lo que cambia es la
+distribución. El resumen publica `reparto` —eventos, energía transferida,
+varianza y CV del consumo neto, CV de la energía entre vivos y muertes por
+inanición—. Viene **apagado por defecto** (`reparto=false`): sin capturas
+independientes por forager —la premisa del paper— a 1200 ticks apenas se
+activa, y en crisis acelera el agotamiento de reservas. En el barrido F1 de
+8000 ticks el **exceso crisis − calma** de extinciones pasa de 0 (1/1 en el
+baseline) a +3 (0/3 con reparto), y el reparto también mueve la calma (semilla
+1: 18 → 36 vivos; semilla 3: 4 → 51). `reparto=true` lo enciende para medir el
+contraste con la misma semilla
+(`vault/01_PROYECTO/veredicto-winterhalder-1986.md`).
 
 El árbol sigue decidiendo el nivel: una práctica solo descubre el siguiente
 escalón si sus prerrequisitos están activos, y como mucho nace **un nodo por

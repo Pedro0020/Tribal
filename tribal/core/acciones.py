@@ -10,6 +10,12 @@ Los verbos ociosos (`tallar`, `frotar_madera`, `hablar`, `cuidar`, `pintar`)
 son las prácticas que conectan las ramas del árbol de conocimiento con lo que
 la tribu hace: no dan puntos, cuestan energía o el tick, y son la condición
 que `tribal.sim` exige para que una rama avance.
+
+`compartir` no es una práctica cultural: es el reparto de excedente que
+Winterhalder (1986) modela como reducción de varianza. El que da no recibe
+nada por dar —la energía sale de su propia reserva—, así que la media del
+grupo no sube; lo que baja es la dispersión del consumo y, con ella, el riesgo
+de que uno se quede sin nada.
 """
 
 from __future__ import annotations
@@ -32,6 +38,7 @@ NombreAccion = Literal[
     "huir",
     "ensenar",
     "cuidar",
+    "compartir",
     "hablar",
     "tallar",
     "frotar_madera",
@@ -50,6 +57,14 @@ DISTANCIA_ENSENANZA = 2.0
 RADIO_IMITACION = 2.0
 #: Distancia de una conversación y de un cuidado, en tiles.
 DISTANCIA_SOCIAL = 2.0
+#: Reparto de excedente (Winterhalder, 1986). El dador solo da lo que le sobra
+#: y nunca baja de `UMBRAL_REPARTO_DA`; el receptor solo admite si tiene hambre.
+#: La ración no es un premio: es la misma energía que sale de una reserva y
+#: entra en otra, para que la varianza del consumo caiga sin tocar la media.
+DISTANCIA_REPARTO = DISTANCIA_SOCIAL
+UMBRAL_REPARTO_DA = 75.0
+UMBRAL_REPARTO_RECIBE = 30.0
+RACION_REPARTO = 10.0
 #: Coste de energía de las prácticas ociosas: la técnica gasta al que la hace.
 COSTE_TALLAR = 0.5
 COSTE_FROTAR_MADERA = 1.0
@@ -423,6 +438,58 @@ def cuidar(cuidador: Individuo, mundo: Mundo, atendido: Individuo) -> bool:
     return True
 
 
+def candidato_a_recibir(dador: Individuo, mundo: Mundo) -> Individuo | None:
+    """Vecino con hambre al que darle una ración; `None` si no toca dar.
+
+    Solo hay candidato si el dador tiene excedente sobre `UMBRAL_REPARTO_DA`.
+    Entre los que pasan hambre (`energia <= UMBRAL_REPARTO_RECIBE`) y están a
+    `DISTANCIA_REPARTO`, se elige el más cercano y, a igual distancia, el de
+    `id` menor: el reparto tiene que ser determinista con la misma semilla.
+    """
+    if dador.necesidades.energia <= UMBRAL_REPARTO_DA:
+        return None
+    mejor: Individuo | None = None
+    mejor_clave = (math.inf, 0)
+    for otro in mundo.individuos:
+        if otro.id == dador.id or otro.necesidades.energia > UMBRAL_REPARTO_RECIBE:
+            continue
+        distancia = recursos.distancia(dador.x, dador.y, otro.x, otro.y)
+        if distancia > DISTANCIA_REPARTO:
+            continue
+        clave = (distancia, otro.id)
+        if clave < mejor_clave:
+            mejor = otro
+            mejor_clave = clave
+    return mejor
+
+
+def compartir(dador: Individuo, mundo: Mundo, receptor: Individuo) -> bool:
+    """Transfiere una ración de energía del que tiene de sobra al que tiene hambre.
+
+    No hay bonificación: el dador pierde exactamente lo que el receptor gana,
+    así que la energía del grupo no cambia y nadie sube de saliencia ni de
+    aptitud por dar. Lo que cambia es la distribución: el reparto reduce la
+    varianza del consumo y, con ella, la probabilidad de que alguien se quede
+    sin nada (Winterhalder, 1986). La reciprocidad es implícita —hoy recibe uno,
+    mañana el que hoy dio puede recibir—, no un libro de deudas.
+    """
+    if dador.id == receptor.id:
+        return False
+    if recursos.distancia(dador.x, dador.y, receptor.x, receptor.y) > DISTANCIA_REPARTO:
+        return False
+    if receptor.necesidades.energia > UMBRAL_REPARTO_RECIBE:
+        return False
+    excedente = dador.necesidades.energia - UMBRAL_REPARTO_DA
+    if excedente <= 0.0:
+        return False
+    aporte = min(RACION_REPARTO, excedente, 100.0 - receptor.necesidades.energia)
+    if aporte <= 0.0:
+        return False
+    dador.necesidades.energia -= aporte
+    receptor.necesidades.energia += aporte
+    return True
+
+
 def _imitar(
     modelo: Individuo,
     habilidad: str,
@@ -511,6 +578,10 @@ def aplicar(
         if accion.objetivo is None:
             raise ValueError("la accion cuidar necesita objetivo")
         return cuidar(individuo, mundo, _por_id(mundo, accion.objetivo))
+    if accion.nombre == "compartir":
+        if accion.objetivo is None:
+            raise ValueError("la accion compartir necesita objetivo")
+        return compartir(individuo, mundo, _por_id(mundo, accion.objetivo))
     if accion.nombre == "hablar":
         return hablar(individuo, mundo, lenguaje=lenguaje, anotar=anotar)
     if accion.nombre == "tallar":

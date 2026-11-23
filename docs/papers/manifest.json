@@ -137,7 +137,20 @@
     "path": "docs\\papers\\pdf\\winterhalder-1986.pdf",
     "url_used": "https://escholarship.org/content/qt2v9812dh/qt2v9812dh.pdf?t=pjmcqz",
     "motivo": "1482866 bytes (unpaywall)",
-    "doi_link": "https://doi.org/10.1016/0278-4165(86)90017-6"
+    "doi_link": "https://doi.org/10.1016/0278-4165(86)90017-6",
+    "metadata_verificados": {
+      "titulo": true,
+      "autores": true,
+      "anio": true,
+      "doi": true,
+      "fuente": "docs/papers/md/winterhalder-1986.md L5: 'Diet choice, risk, and food sharing in a stochastic environment'; L11: 'Journal of Anthropological Archaeology, 5(4)'; L17: 'Winterhalder, Bruce'; L20: '1986-12-01'; L23: '10.1016/0278-4165(86)90017-6'; L39: '5, 369-392 (1986)'"
+    },
+    "veredicto_reparto": {
+      "veredicto": "encaja",
+      "motivo": "El paper separa la reducción de varianza de la bonificación: agrupar y dividir capturas independientes baja la varianza del consumo per cápita y la probabilidad de inanición, sin que compartir rinda más al que da. Tribal implementa esa transferencia en tribal/core/acciones.py (compartir) y la mide en resumen()['reparto'].",
+      "como_encaja": "compartir transfiere una ración de energía del que tiene excedente (>75) al vecino con hambre (<=30) a distancia social; la suma de energías no cambia y el dador no gana saliencia, habilidad ni aptitud. El resumen publica eventos, energía transferida, varianza y CV del consumo neto, CV de la energía entre vivos y muertes por inanición; la config reparto=true enciende el mecanismo (viene apagado por defecto porque sin capturas independientes apenas se activa y en crisis puede acelerar el agotamiento de reservas) y medir_barrido(..., reparto=True) lo lleva al barrido F1 sin script aparte.",
+      "no_sostiene": "No se copian los parámetros de su simulación (curvas de captura, número de participantes, umbrales del modelo z-score) ni se presenta Tribal como réplica de sus tasas. A 1200 ticks el reparto es escaso y la ventaja de supervivencia es pequeña (población final 159 -> 160), pero no es universal: en el barrido F1 de 8000 ticks el exceso de extinciones crisis - calma pasa de 0 (1/1 en el baseline) a +3 (0/3 con reparto) y el reparto también mueve la calma (semilla 1: 18 -> 36 vivos; semilla 3: 4 -> 51). La reducción de varianza se demuestra en el escenario controlado de tests/test_paper_winterhalder.py con capturas independientes, no como una subida de la energía media."
+    }
   },
   {
     "id": "page-french-2020",

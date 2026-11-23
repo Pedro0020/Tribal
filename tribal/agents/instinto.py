@@ -78,7 +78,26 @@ TOLERANCIA_PASEO = 0.5
 
 
 def elegir(individuo: Individuo, mundo: Mundo) -> Accion:
-    """Acción que corresponde a este individuo en este tick."""
+    """Acción que corresponde a este individuo en este tick.
+
+    Es la política de siempre, sin reparto de excedente: los tests y los
+    llamadores que no piden el mecanismo de Winterhalder (1986) no cambian.
+    """
+    return _elegir_base(individuo, mundo, reparto=False)
+
+
+def elegir_con_reparto(individuo: Individuo, mundo: Mundo) -> Accion:
+    """La misma política con el reparto encendido (`SimConfig.reparto`).
+
+    En el tramo ocioso, después de transmitir y cuidar, quien tiene excedente
+    da una ración al vecino con hambre. No gana nada por dar: comparte el
+    riesgo de que a cualquiera le toque un mal día.
+    """
+    return _elegir_base(individuo, mundo, reparto=True)
+
+
+def _elegir_base(individuo: Individuo, mundo: Mundo, *, reparto: bool) -> Accion:
+    """Cuerpo de la política; `reparto` decide si se busca a quién dar."""
     amenaza = depredador_cercano(individuo, mundo)
     if amenaza is not None and not nec.agotado(individuo.necesidades):
         return Accion("huir", amenaza=(amenaza.x, amenaza.y))
@@ -133,6 +152,13 @@ def elegir(individuo: Individuo, mundo: Mundo) -> Accion:
         atendido = acciones.candidato_a_cuidar(individuo, mundo)
         if atendido is not None:
             return Accion("cuidar", objetivo=atendido.id)
+
+        # Reparto de excedente (Winterhalder, 1986): quien tiene de sobra da al
+        # vecino con hambre. No gana nada por dar; comparte el riesgo.
+        if reparto:
+            receptor = acciones.candidato_a_recibir(individuo, mundo)
+            if receptor is not None:
+                return Accion("compartir", objetivo=receptor.id)
 
         disponibles = _practicas_disponibles(individuo, mundo)
         if disponibles:

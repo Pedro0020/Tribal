@@ -1224,13 +1224,16 @@
         "el veredicto (encaja/como o no encaja/motivo) queda en vault/01_PROYECTO y en docs/papers/manifest.json",
         "uv run pytest -q en verde y harness gate success=true"
       ],
-      "status": "pending",
+      "status": "done",
       "depends_on": [
         "RAMAS-EMERGENTES",
         "LLM-CONFIG",
         "HARNESS-UTF8",
         "TEST-COVERAGE"
-      ]
+      ],
+      "started": "2026-11-23",
+      "review_rounds": 0,
+      "closed": "2026-11-23"
     },
     {
       "id": "PAPER-009",
@@ -1610,11 +1613,12 @@
     {
       "id": "CONFORMIDAD",
       "title": "Conformidad social y su cambio tras migrar",
-      "description": "PAPER-003: tras migrar sube la informacion social y la conformidad inicial; hoy no existe conformidad.",
+      "description": "PAPER-003: tras migrar sube la informacion social y la conformidad inicial. La conformidad por frecuencia YA existe (PAPER-007, version 0.1.55) en instinto._referente_mayoritario; aqui falta medir si sube tras una migracion, con parametro de fuerza y publicacion antes/despues.",
       "acceptance_criteria": [
-        "existe conformidad (copiar por frecuencia del grupo) con un parametro medible",
-        "se mide antes y despues de una migracion y se publica la diferencia tal cual",
-        "test con semilla fija"
+        "se mide la fuerza de la conformidad antes y despues de una migracion con semilla fija",
+        "el resultado se publica tal cual, suba o baje",
+        "si sube, se demuestra que no es artefacto del cambio de sitio (misma semilla sin migrar)",
+        "test con semilla que fija el comportamiento observado"
       ],
       "status": "pending",
       "depends_on": []

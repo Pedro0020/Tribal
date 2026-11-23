@@ -613,6 +613,22 @@ def test_el_barrido_admite_poblaciones_mayores_que_el_juego() -> None:
         medir_barrido((1,), ticks=10, individuos=101)
 
 
+def test_el_barrido_reproduce_el_limite_del_reparto() -> None:
+    """`reparto=True` en la herramienta llega al motor y reproduce el exceso.
+
+    Baseline sin reparto (lo fija `test_la_crisis_no_es_el_regimen_favorable`):
+    1 extinción en calma y 1 en crisis, exceso 0. Con reparto en las cinco
+    semillas: 0 en calma y 3 en crisis, exceso +3. No hace falta un script
+    aparte: el parámetro del barrido enciende el mecanismo en los dos brazos.
+    """
+    barrido = medir_barrido((1, 2, 3, 4, 5), ticks=8000, reparto=True)
+
+    assert (barrido.extinciones_calma, barrido.extinciones_crisis) == (0, 3)
+    assert barrido.extinciones_crisis - barrido.extinciones_calma == 3
+    assert barrido.reparto is True
+    assert barrido.a_json()["reparto"] is True
+
+
 @pytest.mark.parametrize("texto", ["1-10", "1,3,5", "1-3,7", " 2 , 2 "])
 def test_el_parseo_de_semillas_ordena_y_no_repite(texto: str) -> None:
     semillas = parsear_semillas(texto)

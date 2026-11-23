@@ -2347,3 +2347,32 @@ EFECTO DEMOSTRADO (capacidad nueva + estabilidad):
 ```
 
 </details>
+
+## PAPER-008 — Winterhalder (1986) - reparto como reduccion de varianza
+
+- **Cerrada:** 2026-11-23
+- **Verificación:** ./init.sh en verde · 614 passed in 499.76s (0:08:19)
+- **Cambios:** tribal/core/acciones.py (compartir, candidato_a_recibir), tribal/agents/instinto.py (elegir_con_reparto), tribal/sim.py (reparto, medidas de varianza), tribal/config.py (reparto off), tribal/gate_f1.py (medir_brazo/medir_barrido con reparto), tests/test_paper_winterhalder.py (nuevo, 7 tests), vault/01_PROYECTO/veredicto-winterhalder-1986.md (nuevo), docs/papers/manifest.json, README
+- **Decisiones:** El reparto transfiere energia entre individuos sin crearla ni premiar al dador: no hay saliencia, hitos ni nodos por compartir, y la suma de energias se conserva. La ventaja se mide como varianza (CV del consumo) y riesgo (ticks a cero, muertes por inanicion), no como energia media. Queda apagado por defecto porque con el encendido el exceso de extinciones en crisis sube +3 (baseline 1/1) y a 8000 ticks tambien mueve la calma: es un limite documentado, no una mejora. El efecto a 1200 ticks es pequeno y se publica tal cual.
+- **Pendiente:** _(nada)_
+
+<details><summary>Evidencia</summary>
+
+```
+$ uv run python -m agents --json run harness gate
+success: true | ready: true | errors: 0 | warnings: 0 | ENTORNO LISTO
+pytest: 614 passed in 499.20s (0:08:19)
+$ uv run pytest -q -> 1207 passed, 15 skipped ; tests/test_paper_winterhalder.py -> 7 passed
+
+EFECTO DEMOSTRADO (capacidad nueva + estabilidad):
+- escenario controlado, semilla 1, 8 foragers, 1200 ticks: CV del consumo 0.00648 -> 0.00062 y
+  ticks con energia a cero 331 -> 4 (la varianza baja, no la media)
+- motor completo, 10 semillas: muertes por inanicion 8 -> 7, poblacion 159 -> 160, energia 62.54 -> 63.25
+- sin bonificacion al dador: la suma de energias se conserva y no hay saliencia, hitos ni nodos;
+  mutar para premiar al dador tumba 2 tests
+- apagado por defecto: con SimConfig() los invariantes de crisis no cambian
+- limite reproducido desde el arnes: medir_barrido(..., reparto=True) -> exceso crisis-calma +3
+  (baseline 1/1), test test_el_barrido_reproduce_el_limite_del_reparto
+```
+
+</details>

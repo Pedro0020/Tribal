@@ -466,3 +466,5 @@ def test_la_crisis_no_es_el_regimen_favorable() -> None:
 
     assert sum(1 for fila in filas if fila.crisis.poblacion <= fila.calma.poblacion) >= 3
     assert barrido.extinciones_crisis <= barrido.extinciones_calma
+    #: Baseline exacto sin reparto: 1 extinción en calma y 1 en crisis.
+    assert (barrido.extinciones_calma, barrido.extinciones_crisis) == (1, 1)

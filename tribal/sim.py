@@ -234,6 +234,16 @@ class Simulacion:
         #: Ticks de cada régimen de crisis; con `crisis=False` los dos quedan a 0.
         self._ticks_crisis_temporal = 0
         self._ticks_crisis_espacial = 0
+        #: Reparto de riesgo (Winterhalder, 1986): transferencias de energía,
+        #: consumo neto por individuo (lo que comió más lo que recibió menos lo
+        #: que dio) y ticks vividos, para comparar la dispersión con y sin
+        #: reparto. `muertes_inanicion` cuenta las muertes con energía o agua a
+        #: cero, que son las que el reparto puede evitar.
+        self.repartos = 0
+        self.energia_repartida = 0.0
+        self.muertes_inanicion = 0
+        self._consumo: dict[int, float] = {}
+        self._ticks_vivo: dict[int, int] = {}
         #: Red de interacción (Garg et al., 2021): parejas distintas que
         #: coincidieron a distancia social, contactos por tick y la densidad
         #: media del tick. Se mide sobre las posiciones al final del tick, no
@@ -432,6 +442,8 @@ class Simulacion:
         self._beneficios_tick = beneficios
         modulo_depredador.mover(self.mundo, self._factor_dano)
         self._enterrar()
+        for individuo in self.mundo.individuos:
+            self._ticks_vivo[individuo.id] = self._ticks_vivo.get(individuo.id, 0) + 1
         # La técnica vive mientras quede quien la sepa: un nodo que lleva
         # `TICKS_SIN_PORTADOR` ticks sin portador se apaga, no se borra (§9).
         transmision.sostener(self.grafo, self.mundo, self._sin_portadores, self.mundo.tick)
@@ -450,20 +462,12 @@ class Simulacion:
             efecto = beneficios[individuo.id]
             ya_se_movio = individuo.movido
             intencion = self._intencion_llm(individuo)
-            accion = intencion if intencion is not None else instinto.elegir(individuo, self.mundo)
+            accion = intencion if intencion is not None else self._elegir(individuo)
             huyendo_antes = individuo.huyendo
             individuo.huyendo = accion.nombre == "huir"
             if individuo.huyendo and not huyendo_antes:
                 self.huidas += 1
-            aplicada = acciones.aplicar(
-                individuo,
-                self.mundo,
-                accion,
-                bonus_bayas=efecto.bayas,
-                bonus_caza=efecto.caza,
-                lenguaje=self.grafo.activo("proto_palabras"),
-                anotar=self.transmision,
-            )
+            aplicada = self._aplicar_accion(individuo, accion, efecto)
             decidida_llm = intencion is not None and aplicada
             if intencion is not None:
                 if aplicada and self.cola is not None:
@@ -471,16 +475,8 @@ class Simulacion:
                 else:
                     # El modelo eligió algo que aquí no se puede hacer: manda el
                     # instinto. La intención no puede congelar al individuo.
-                    accion = instinto.elegir(individuo, self.mundo)
-                    aplicada = acciones.aplicar(
-                        individuo,
-                        self.mundo,
-                        accion,
-                        bonus_bayas=efecto.bayas,
-                        bonus_caza=efecto.caza,
-                        lenguaje=self.grafo.activo("proto_palabras"),
-                        anotar=self.transmision,
-                    )
+                    accion = self._elegir(individuo)
+                    aplicada = self._aplicar_accion(individuo, accion, efecto)
             self._contar_accion(decidida_llm)
             # Explorar es viaje: el tick de búsqueda cuesta energía de más. Lo
             # paga la conducta, no el rasgo: un conformista que se ve obligado a
@@ -661,6 +657,13 @@ class Simulacion:
             "red_poblacion_suma": self._poblacion_suma,
             "red_ticks": self._ticks_red,
             "red_hetero_suma": self._hetero_suma,
+            # Claves nuevas desde PAPER-008: el reparto y el consumo neto por
+            # individuo viajan con la partida para que reanudar no los reinicie.
+            "repartos": self.repartos,
+            "energia_repartida": self.energia_repartida,
+            "muertes_inanicion": self.muertes_inanicion,
+            "consumo": {str(quien): valor for quien, valor in self._consumo.items()},
+            "ticks_vivo": {str(quien): ticks for quien, ticks in self._ticks_vivo.items()},
         }
 
     def _aplicar_contadores(self, datos: dict[str, Any]) -> None:
@@ -792,6 +795,17 @@ class Simulacion:
                 )
                 for individuo in self.mundo.individuos
             }
+        # Claves nuevas desde PAPER-008: una partida guardada antes arranca a
+        # cero, sin reparto, que es el estado de una partida nueva.
+        self.repartos = int(datos.get("repartos", 0))
+        self.energia_repartida = float(datos.get("energia_repartida", 0.0))
+        self.muertes_inanicion = int(datos.get("muertes_inanicion", 0))
+        self._consumo = {
+            int(quien): float(valor) for quien, valor in datos.get("consumo", {}).items()
+        }
+        self._ticks_vivo = {
+            int(quien): int(valor) for quien, valor in datos.get("ticks_vivo", {}).items()
+        }
 
     @classmethod
     def reanudar(
@@ -1440,6 +1454,12 @@ class Simulacion:
             if individuo.necesidades.salud <= 0.0 or individuo.edad >= _longevidad(individuo):
                 individuo.vivo = False
                 self.muertes += 1
+                # Inanición: salud a cero con la energía o el agua agotadas. Es
+                # la muerte que el reparto puede evitar; la del depredador no.
+                if individuo.necesidades.salud <= 0.0 and (
+                    individuo.necesidades.energia <= 0.0 or individuo.necesidades.sed >= 100.0
+                ):
+                    self.muertes_inanicion += 1
                 if individuo.edad >= UMBRAL_ANCIANO:
                     self._hito("muerte_ancestro", individuo, f"edad {individuo.edad}")
                 if individuo.id in self._descubridores:
@@ -1751,6 +1771,64 @@ class Simulacion:
                 )
         return True
 
+    def _elegir(self, individuo: Individuo) -> Accion:
+        """Política del tick: la de siempre o la que incluye reparto.
+
+        Se decide aquí y no dentro de `instinto.elegir` para que el mecanismo
+        dependa de `SimConfig.reparto` sin cambiar la firma que algunos tests
+        sustituyen con `monkeypatch`.
+        """
+        if self.config.reparto:
+            return instinto.elegir_con_reparto(individuo, self.mundo)
+        return instinto.elegir(individuo, self.mundo)
+
+    def _aplicar_accion(
+        self,
+        individuo: Individuo,
+        accion: Accion,
+        efecto: modulo_beneficios.Beneficios,
+    ) -> bool:
+        """Aplica la acción del tick y mide el consumo neto y el reparto.
+
+        El consumo de `comer` es la energía que de verdad entra (con el tope de
+        100 ya aplicado). El de `compartir` suma al receptor y resta al dador:
+        el reparto no crea energía, solo la mueve. Esas dos series son las que
+        `resumen()["reparto"]` compara con y sin mecanismo (Winterhalder, 1986).
+        """
+        energia_antes = individuo.necesidades.energia
+        receptor = (
+            next(
+                (otro for otro in self.mundo.individuos if otro.id == accion.objetivo),
+                None,
+            )
+            if accion.nombre == "compartir"
+            else None
+        )
+        receptor_antes = receptor.necesidades.energia if receptor is not None else 0.0
+        aplicada = acciones.aplicar(
+            individuo,
+            self.mundo,
+            accion,
+            bonus_bayas=efecto.bayas,
+            bonus_caza=efecto.caza,
+            lenguaje=self.grafo.activo("proto_palabras"),
+            anotar=self.transmision,
+        )
+        if not aplicada:
+            return False
+        if accion.nombre == "comer":
+            self._consumo[individuo.id] = self._consumo.get(individuo.id, 0.0) + max(
+                0.0, individuo.necesidades.energia - energia_antes
+            )
+        elif accion.nombre == "compartir" and receptor is not None:
+            dado = max(0.0, energia_antes - individuo.necesidades.energia)
+            recibido = max(0.0, receptor.necesidades.energia - receptor_antes)
+            self.repartos += 1
+            self.energia_repartida += dado
+            self._consumo[individuo.id] = self._consumo.get(individuo.id, 0.0) - dado
+            self._consumo[receptor.id] = self._consumo.get(receptor.id, 0.0) + recibido
+        return True
+
     def _practicar(self, individuo: Individuo, accion: str, *, descubrir: bool) -> bool:
         """Registra la práctica de `accion` y, si toca, avanza su rama del árbol.
 
@@ -1939,6 +2017,36 @@ class Simulacion:
             }
         return muestra
 
+    def _reparto_json(self) -> dict[str, Any]:
+        """Reparto de riesgo (Winterhalder, 1986): transferencias y dispersión.
+
+        No publica una media que el reparto pudiera inflar: publica cuánta
+        energía se movió, la varianza del consumo neto por individuo y el CV de
+        la energía entre vivos. Sin dos individuos medidos no hay varianza y
+        sale `None`, no `0.0` (cero dispersión sería una medición, no una
+        ausencia). Las muertes por inanición son las que el reparto puede
+        evitar; la del depredador no entra.
+        """
+        tasas = [
+            self._consumo.get(quien, 0.0) / ticks
+            for quien, ticks in self._ticks_vivo.items()
+            if ticks > 0
+        ]
+        varianza_consumo, cv_consumo = _varianza_y_cv(tasas)
+        energias = [individuo.necesidades.energia for individuo in self.mundo.individuos]
+        varianza_energia, cv_energia = _varianza_y_cv(energias)
+        return {
+            "activo": self.config.reparto,
+            "eventos": self.repartos,
+            "energia_transferida": round(self.energia_repartida, 2),
+            "consumo_medio": round(sum(tasas) / len(tasas), 4) if tasas else None,
+            "consumo_varianza": varianza_consumo,
+            "consumo_cv": cv_consumo,
+            "energia_varianza": varianza_energia,
+            "energia_cv": cv_energia,
+            "muertes_inanicion": self.muertes_inanicion,
+        }
+
     def resumen(self) -> dict[str, Any]:
         """Dict serializable y determinista: no incluye tiempos de reloj de pared."""
         vivos = self.mundo.individuos
@@ -2125,6 +2233,11 @@ class Simulacion:
                     round(self.social.tras_migracion / ticks_tras, 4) if ticks_tras else None
                 ),
             },
+            #: Reparto de riesgo (Winterhalder, 1986): la energía se mueve del
+            #: excedente al hambre sin crear nada. Se publican transferencias,
+            #: varianza del consumo neto, CV de la energía y muertes por
+            #: inanición para comparar la misma partida con y sin mecanismo.
+            "reparto": self._reparto_json(),
             #: Conformidad (Morgan, Suchow & Griffiths, 2022): la copia social,
             #: la experimentación individual y el cambio ambiental se publican
             #: por separado, no fundidas en un índice. `obsoletas` son las
@@ -2379,6 +2492,21 @@ def _heterogeneidad_parches(mundo: Mundo) -> float:
         return 0.0
     varianza = sum((valor - media) ** 2 for valor in abundancias) / len(abundancias)
     return math.sqrt(varianza) / media
+
+
+def _varianza_y_cv(valores: list[float]) -> tuple[float | None, float | None]:
+    """Varianza poblacional y coeficiente de variación; `None` sin denominador.
+
+    Con menos de dos observaciones no hay dispersión que medir y con media cero
+    el CV no está definido: ambos casos salen `None`, que es «no disponible»,
+    no un cero que parecería una medición (mismo criterio que `social`).
+    """
+    if len(valores) < 2:
+        return None, None
+    media = sum(valores) / len(valores)
+    varianza = sum((valor - media) ** 2 for valor in valores) / len(valores)
+    cv = math.sqrt(varianza) / abs(media) if media else None
+    return round(varianza, 4), (round(cv, 4) if cv is not None else None)
 
 
 def _hay_dilema(
