@@ -2376,3 +2376,37 @@ EFECTO DEMOSTRADO (capacidad nueva + estabilidad):
 ```
 
 </details>
+
+## PAPER-009 — Page y French (2020) - N=12 como grupo pequeno, no universal
+
+- **Cerrada:** 2026-11-23
+- **Verificación:** ./init.sh en verde · 631 passed in 754.95s (0:12:34)
+- **Cambios:** tribal/config.py (movilidad, familias), tribal/core/acciones.py (paso por movilidad), tribal/core/mundo.py (familias), tribal/sim.py (dos usos de movilidad), tribal/sensibilidad.py (nuevo: report sensibilidad), tribal/gate_f1.py y gate_f2.py (parametros), tribal/cli.py (report sensibilidad), tests/test_paper_page_french.py (nuevo, 13 tests), vault/01_PROYECTO/veredicto-page-french-2020.md (nuevo), docs/papers/manifest.json, README
+- **Decisiones:** N=12 se trata como escenario de grupo pequeno, no como constante antropologica: se barre 8/12/15/25/50 con movilidad y familias desde el propio arnes (report sensibilidad). El resultado es incomodo y se publica tal cual: F1 solo se sostiene a N=12 (False en 8/15/25/50), movilidad 1.0 pasa y 0.5/2.0 no, familias 0 pasa y 2/4 no; la puerta esta midiendo el escenario. f1_primaria es None con menos de 6 semillas en vez de un False falso. Los defaults no cambian el comportamiento previo.
+- **Pendiente:** _(nada)_
+
+<details><summary>Evidencia</summary>
+
+```
+$ uv run python -m agents --json run harness gate
+success: true | ready: true | errors: 0 | warnings: 0 | ENTORNO LISTO
+pytest: 631 passed in 662.83s (0:11:02)
+$ uv run pytest -q -> 1224 passed, 15 skipped
+
+EFECTO DEMOSTRADO (capacidad nueva, reproducible desde el arnes):
+$ uv run python -m tribal report sensibilidad --seeds 1,2,3 --ns 8,12 --ticks-f1 600 --ticks-f2 400 --json
+  N=8  -> f1.primaria null (menos de 6 semillas), f2 success true 3/3, poblacion 8.5+-1.26, muertes 0.33
+  N=12 -> f1.primaria null, f2 success false 2/3 (con 3 semillas), poblacion 14.17+-0.37, muertes 0.17
+  -> con 10 semillas: F1 solo pasa a N=12; False en 8/15/25/50 (veredicto depende del censo)
+
+MUTACIONES QUE CAEN (cada test de efecto por su causa):
+- sim.py sin movilidad en _aplicar_accion -> test_el_motor_mueve_con_la_movilidad_de_la_config
+- gate_f1 sin pasar movilidad/familias -> test_la_puerta_f1_mide_con_la_movilidad_y_las_familias_pedidas
+- gate_f2 sin pasar el censo -> test_la_puerta_f2_mide_con_el_censo_pedido
+- sim.py L498 (fallback ensenar->deambula) -> test_el_fallback_de_ensenar_fallida_tambien_usa_la_movilidad
+
+CITAS: L864, L902-907, L1014-1015 verificadas linea a linea en el Markdown; defaults (movilidad 1.0,
+familias 0) dan resumen identico a HEAD salvo las claves nuevas.
+```
+
+</details>

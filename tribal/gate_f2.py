@@ -36,9 +36,10 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from typing import Any
 
-from tribal.config import SimConfig
+from tribal.config import MIN_INDIVIDUOS, SimConfig
 from tribal.culture.arbol import ARBOL, ORIGENES_EMERGENTES
 from tribal.culture.combinaciones import COMBINACIONES
+from tribal.gate_f1 import MAX_INDIVIDUOS_BARRIDO
 from tribal.llm.cliente import ClienteLLM, Transporte, backend_stub
 from tribal.llm.cola import ColaLLM
 from tribal.sim import Simulacion, run
@@ -143,6 +144,10 @@ class BarridoF2:
     crisis: bool
     llm: str
     filas: tuple[FilaF2, ...]
+    #: Censo y composición con los que se midió (Page & French, 2020).
+    individuos: int = 12
+    movilidad: float = 1.0
+    familias: int = 0
 
     @property
     def success(self) -> bool:
@@ -170,6 +175,9 @@ class BarridoF2:
             "ticks": self.ticks,
             "crisis": self.crisis,
             "llm": self.llm,
+            "individuos": self.individuos,
+            "movilidad": self.movilidad,
+            "familias": self.familias,
             "filas": [fila.a_json() for fila in self.filas],
             "veredicto": self.veredicto(),
         }
@@ -229,11 +237,18 @@ def medir_semilla(
     llm: str = "script",
     sincrono: bool = True,
     individuos: int = 12,
+    movilidad: float = 1.0,
+    familias: int = 0,
 ) -> FilaF2:
     """Corre una partida y devuelve lo que la puerta publica de esa semilla."""
     if ticks <= 0:
         raise ValueError(f"ticks debe ser mayor que 0 (recibido {ticks})")
-    config = replace(SimConfig(seed=seed, individuos=individuos), crisis=crisis)
+    config = replace(
+        SimConfig(seed=seed, individuos=individuos),
+        crisis=crisis,
+        movilidad=movilidad,
+        familias=familias,
+    )
     cola = _crear_cola(llm, sincrono)
     simulacion = run(
         ticks,
@@ -254,12 +269,23 @@ def medir_puerta(
     llm: str = "script",
     sincrono: bool = True,
     individuos: int = 12,
+    movilidad: float = 1.0,
+    familias: int = 0,
 ) -> BarridoF2:
     """La puerta para cada semilla, con la misma configuración."""
     if not semillas:
         raise ValueError("la puerta necesita al menos una semilla")
     if len(semillas) != len(set(semillas)):
         raise ValueError("hay semillas repetidas")
+    if not MIN_INDIVIDUOS <= individuos <= MAX_INDIVIDUOS_BARRIDO:
+        raise ValueError(
+            f"individuos debe estar entre {MIN_INDIVIDUOS} y {MAX_INDIVIDUOS_BARRIDO} "
+            f"para la puerta (recibido {individuos})"
+        )
+    if movilidad <= 0:
+        raise ValueError(f"movilidad debe ser mayor que 0 (recibido {movilidad})")
+    if not 0 <= familias <= individuos:
+        raise ValueError(f"familias debe estar entre 0 e individuos (recibido {familias})")
     filas = tuple(
         medir_semilla(
             seed,
@@ -268,10 +294,20 @@ def medir_puerta(
             llm=llm,
             sincrono=sincrono,
             individuos=individuos,
+            movilidad=movilidad,
+            familias=familias,
         )
         for seed in semillas
     )
-    return BarridoF2(ticks=ticks, crisis=crisis, llm=llm, filas=filas)
+    return BarridoF2(
+        ticks=ticks,
+        crisis=crisis,
+        llm=llm,
+        filas=filas,
+        individuos=individuos,
+        movilidad=movilidad,
+        familias=familias,
+    )
 
 
 def _crear_cola(llm: str, sincrono: bool) -> ColaLLM | None:

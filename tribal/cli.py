@@ -47,6 +47,15 @@ from tribal.llm.cliente import (
 from tribal.llm.cola import MAX_EN_VUELO_POR_DEFECTO, ColaLLM
 from tribal.llm.embeddings import embedder_por_defecto
 from tribal.llm.eval import ESCENARIOS_POR_DEFECTO, backend_competente, escenarios, evaluar
+from tribal.sensibilidad import (
+    NS_SENSIBILIDAD,
+    SEMILLAS_SENSIBILIDAD,
+    TICKS_F1_SENSIBILIDAD,
+    TICKS_F2_SENSIBILIDAD,
+    parsear_enteros,
+    parsear_reales,
+)
+from tribal.sensibilidad import tabla as tabla_sensibilidad
 from tribal.sim import MS_FRAME, run_muestreado
 from tribal.sim import run as run_sim
 from tribal.store.export import ExportInvalido, exportar_obsidian
@@ -431,6 +440,18 @@ def build_parser() -> argparse.ArgumentParser:
             "(el juego sigue 8-15; default 12)."
         ),
     )
+    gate.add_argument(
+        "--movilidad",
+        type=float,
+        default=1.0,
+        help="Multiplicador del paso de cada individuo (1.0 = el de siempre; Page & French, 2020).",
+    )
+    gate.add_argument(
+        "--familias",
+        type=int,
+        default=0,
+        help="Zonas de residencia en que se reparten los fundadores (0 = dispersos).",
+    )
     gate.add_argument("--json", action="store_true", help="Barrido como un único objeto JSON.")
 
     gate_f2 = informes.add_parser(
@@ -466,6 +487,27 @@ def build_parser() -> argparse.ArgumentParser:
         help=f"Ticks por corrida (default {TICKS_PUERTA_F2}).",
     )
     gate_f2.add_argument(
+        "--individuos",
+        type=int,
+        default=12,
+        help=(
+            f"Población inicial de la puerta, {MIN_INDIVIDUOS}-{MAX_INDIVIDUOS_BARRIDO} "
+            "(el juego sigue 8-15; default 12)."
+        ),
+    )
+    gate_f2.add_argument(
+        "--movilidad",
+        type=float,
+        default=1.0,
+        help="Multiplicador del paso de cada individuo (1.0 = el de siempre; Page & French, 2020).",
+    )
+    gate_f2.add_argument(
+        "--familias",
+        type=int,
+        default=0,
+        help="Zonas de residencia en que se reparten los fundadores (0 = dispersos).",
+    )
+    gate_f2.add_argument(
         "--crisis",
         action=argparse.BooleanOptionalAction,
         default=True,
@@ -487,6 +529,65 @@ def build_parser() -> argparse.ArgumentParser:
     )
     gate_f2.add_argument(
         "--json", action="store_true", help="Tabla y veredicto como un único objeto JSON."
+    )
+
+    sensibilidad = informes.add_parser(
+        "sensibilidad",
+        help="Sensibilidad de las puertas al censo, la movilidad y las familias (Page & French).",
+        description=(
+            "Corre las puertas F1 y F2 en el producto cartesiano N × movilidad × "
+            "familias y publica veredicto, recuentos y estabilidad (población y "
+            "muertes) por celda. Sirve para saber si el veredicto depende del "
+            "tamaño del grupo: en Tribal 12 es un escenario, no una constante."
+        ),
+    )
+    sensibilidad.add_argument(
+        "--seeds",
+        default=f"{SEMILLAS_SENSIBILIDAD[0]}-{SEMILLAS_SENSIBILIDAD[-1]}",
+        help=(
+            "Semillas a correr: `1-10`, `1,3,5` o una mezcla "
+            f"(default {SEMILLAS_SENSIBILIDAD[0]}-{SEMILLAS_SENSIBILIDAD[-1]}; con menos de 6 "
+            "el veredicto de F1 sale n/d)."
+        ),
+    )
+    sensibilidad.add_argument(
+        "--ns",
+        default=",".join(str(n) for n in NS_SENSIBILIDAD),
+        help=(
+            f"Valores de N a barrer, {MIN_INDIVIDUOS}-{MAX_INDIVIDUOS_BARRIDO} "
+            f"(default {','.join(str(n) for n in NS_SENSIBILIDAD)})."
+        ),
+    )
+    sensibilidad.add_argument(
+        "--movilidades",
+        default="1",
+        help="Movilidades a barrer: `0.5,1,2` (default 1).",
+    )
+    sensibilidad.add_argument(
+        "--familias",
+        default="0",
+        help="Composición familiar: zonas de residencia a barrer, `0,3` (default 0 = dispersos).",
+    )
+    sensibilidad.add_argument(
+        "--ticks-f1",
+        type=int,
+        default=TICKS_F1_SENSIBILIDAD,
+        help=f"Ticks del barrido F1 por corrida (default {TICKS_F1_SENSIBILIDAD}).",
+    )
+    sensibilidad.add_argument(
+        "--ticks-f2",
+        type=int,
+        default=TICKS_F2_SENSIBILIDAD,
+        help=f"Ticks de la puerta F2 por corrida (default {TICKS_F2_SENSIBILIDAD}).",
+    )
+    sensibilidad.add_argument(
+        "--llm",
+        choices=("off", "stub", "script"),
+        default="script",
+        help="Capa LLM de la puerta F2: `script` (guion determinista, default), `stub` u `off`.",
+    )
+    sensibilidad.add_argument(
+        "--json", action="store_true", help="Tabla como un único objeto JSON."
     )
 
     export = sub.add_parser("export", help="Exporta el grafo a Markdown para Obsidian.")
@@ -608,6 +709,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             return _report_gate_f1(args)
         if args.report == "gate-f2":
             return _report_gate_f2(args)
+        if args.report == "sensibilidad":
+            return _report_sensibilidad(args)
         if args.report == "telemetry":
             return _report_telemetry(args)
         if args.report == "diary":
@@ -1170,7 +1273,13 @@ def _report_gate_f1(args: argparse.Namespace) -> int:
     """
     try:
         semillas = parsear_semillas(args.seeds)
-        barrido = medir_barrido(semillas, ticks=args.ticks, individuos=args.individuos)
+        barrido = medir_barrido(
+            semillas,
+            ticks=args.ticks,
+            individuos=args.individuos,
+            movilidad=args.movilidad,
+            familias=args.familias,
+        )
     except (ValueError, OSError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
@@ -1204,6 +1313,9 @@ def _report_gate_f2(args: argparse.Namespace) -> int:
             crisis=args.crisis,
             llm=args.llm,
             sincrono=args.llm_sincrono,
+            individuos=args.individuos,
+            movilidad=args.movilidad,
+            familias=args.familias,
         )
     except (ValueError, OSError) as exc:
         print(f"error: {exc}", file=sys.stderr)
@@ -1213,6 +1325,35 @@ def _report_gate_f2(args: argparse.Namespace) -> int:
         print(json.dumps(barrido.a_json(), ensure_ascii=True))
     else:
         print(barrido.texto())
+    return 0
+
+
+def _report_sensibilidad(args: argparse.Namespace) -> int:
+    """`report sensibilidad`: las puertas en N × movilidad × familias.
+
+    No es un test: es la herramienta con la que la sensibilidad al censo se
+    publica entera (Page & French, 2020). El backend `script` de la puerta F2 es
+    determinista, así que dos ejecuciones con los mismos flags coinciden.
+    """
+    try:
+        semillas = parsear_semillas(args.seeds)
+        tabla = tabla_sensibilidad(
+            semillas,
+            ns=parsear_enteros(args.ns),
+            movilidades=parsear_reales(args.movilidades),
+            familias=parsear_enteros(args.familias),
+            ticks_f1=args.ticks_f1,
+            ticks_f2=args.ticks_f2,
+            llm=args.llm,
+        )
+    except (ValueError, OSError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+
+    if args.json:
+        print(json.dumps(tabla.a_json(), ensure_ascii=True))
+    else:
+        print(tabla.texto())
     return 0
 
 

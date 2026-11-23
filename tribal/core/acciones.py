@@ -203,14 +203,21 @@ def descansar(individuo: Individuo, mundo: Mundo) -> bool:
     return True
 
 
-def moverse(individuo: Individuo, mundo: Mundo, destino: tuple[float, float]) -> bool:
-    """Un paso hacia `destino`; si el agua lo bloquea, rodea en tangente."""
+def moverse(
+    individuo: Individuo, mundo: Mundo, destino: tuple[float, float], *, movilidad: float = 1.0
+) -> bool:
+    """Un paso hacia `destino`; si el agua lo bloquea, rodea en tangente.
+
+    `movilidad` multiplica el paso del tick (Page & French, 2020: el tamaño y la
+    composición del grupo van con la movilidad, así que es un eje de sensibilidad
+    del censo, no una tasa fija). 1.0 es el paso de siempre.
+    """
     dx = destino[0] - individuo.x
     dy = destino[1] - individuo.y
     distancia = math.hypot(dx, dy)
     if distancia <= TOLERANCIA:
         return False
-    paso = PASO * individuo.genoma.velocidad
+    paso = PASO * individuo.genoma.velocidad * movilidad
     ux = dx / distancia
     uy = dy / distancia
     # Primero el paso directo, que es el único que da movimiento continuo.
@@ -244,15 +251,21 @@ def _intentar(individuo: Individuo, mundo: Mundo, ux: float, uy: float, paso: fl
     return True
 
 
-def huir(individuo: Individuo, mundo: Mundo, amenaza: tuple[float, float]) -> bool:
+def huir(
+    individuo: Individuo,
+    mundo: Mundo,
+    amenaza: tuple[float, float],
+    *,
+    movilidad: float = 1.0,
+) -> bool:
     """Se aleja de `amenaza` en un sprint de dos pasos, en la dirección opuesta."""
     dx = individuo.x - amenaza[0]
     dy = individuo.y - amenaza[1]
     if dx == 0.0 and dy == 0.0:
         dx = 1.0
     destino = (individuo.x + 4 * dx, individuo.y + 4 * dy)
-    primero = moverse(individuo, mundo, destino)
-    segundo = moverse(individuo, mundo, destino)
+    primero = moverse(individuo, mundo, destino, movilidad=movilidad)
+    segundo = moverse(individuo, mundo, destino, movilidad=movilidad)
     return primero or segundo
 
 
@@ -551,6 +564,7 @@ def aplicar(
     bonus_caza: float = 1.0,
     lenguaje: bool = False,
     anotar: AnotadorTransmision | None = None,
+    movilidad: float = 1.0,
 ) -> bool:
     """Despacha la acción al verbo que toca. False si no se pudo aplicar."""
     if accion.nombre == "beber":
@@ -568,7 +582,7 @@ def aplicar(
     if accion.nombre == "moverse":
         if accion.destino is None:
             raise ValueError("la accion moverse necesita destino")
-        return moverse(individuo, mundo, accion.destino)
+        return moverse(individuo, mundo, accion.destino, movilidad=movilidad)
     if accion.nombre == "ensenar":
         if accion.objetivo is None:
             raise ValueError("la accion ensenar necesita objetivo")
@@ -592,7 +606,7 @@ def aplicar(
         return pintar(individuo, mundo)
     if accion.amenaza is None:
         raise ValueError("la accion huir necesita amenaza")
-    return huir(individuo, mundo, accion.amenaza)
+    return huir(individuo, mundo, accion.amenaza, movilidad=movilidad)
 
 
 def _por_id(mundo: Mundo, id_: int) -> Individuo:

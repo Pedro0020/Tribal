@@ -38,6 +38,8 @@ CLAVES = {
     "max_pensando",
     "ticks_guardado",
     "ticks_telemetria",
+    "movilidad",
+    "familias",
 }
 
 
@@ -80,6 +82,8 @@ def test_los_defaults_son_los_documentados() -> None:
         "max_pensando": 4,
         "ticks_guardado": 300,
         "ticks_telemetria": 60,
+        "movilidad": 1.0,
+        "familias": 0,
     }
     assert set(config.a_json()) == CLAVES
 
@@ -128,6 +132,10 @@ def test_config_sin_claves_toma_los_defaults(tmp_path: Path) -> None:
         ({"migracion": 1}, "migracion"),
         ({"crisis_temporal": 1}, "crisis_temporal"),
         ({"crisis_espacial": "si"}, "crisis_espacial"),
+        ({"movilidad": 0}, "movilidad"),
+        ({"movilidad": "1.0"}, "movilidad"),
+        ({"familias": -1}, "familias"),
+        ({"familias": 99}, "familias"),
         ({"gravedad": 9.8}, "gravedad"),
     ],
 )

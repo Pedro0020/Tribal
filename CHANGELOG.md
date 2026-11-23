@@ -12,6 +12,7 @@ añade aquí una entrada por cada feature cerrada del arnés.
 
 ### Añadido
 
+- sensibilidad al censo, movilidad y familias (PAPER-009)
 - reparto como reduccion de varianza sin premio al dador (PAPER-008)
 - conformidad por frecuencia y bloqueo conformista (PAPER-007)
 - inventario de afirmaciones sobre cultura y baseline (PAPER-005)

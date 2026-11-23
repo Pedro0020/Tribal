@@ -96,6 +96,14 @@ class SimConfig:
     ticks_por_estacion: int = 0
     umbral_agotamiento: float = 0.25
     ticks_migracion: int = 3000
+    #: Tamaño y composición del grupo (Page & French, 2020): la mediana de
+    #: 25-30 personas no vale para todo grupo paleolítico, así que el censo es
+    #: un escenario que se barre, no una constante. `movilidad` multiplica el
+    #: paso de cada individuo (1.0 = el de siempre) y `familias` reparte los
+    #: fundadores en ese número de zonas de residencia (0 = dispersos, como
+    #: hasta ahora); el grupo cambia la red de contactos sin tocar el genoma.
+    movilidad: float = 1.0
+    familias: int = 0
     #: Modelo de pensamiento por saliencia (§10b): cuántos individuos con
     #: dilema pueden lanzar una petición LLM en el mismo tick. El instinto
     #: cubre a los demás; el presupuesto en vuelo de la cola es otro tope.
@@ -219,6 +227,18 @@ def validar(config: SimConfig, origen: str = "config") -> None:
         )
     if not isinstance(config.reparto, bool):
         raise ValueError(f"{origen}: reparto debe ser true o false (recibido {config.reparto!r})")
+    if isinstance(config.movilidad, bool) or not isinstance(config.movilidad, (int, float)):
+        raise ValueError(f"{origen}: movilidad debe ser un número (recibido {config.movilidad!r})")
+    if config.movilidad <= 0:
+        raise ValueError(
+            f"{origen}: movilidad debe ser mayor que 0 (recibido {config.movilidad!r})"
+        )
+    if isinstance(config.familias, bool) or not isinstance(config.familias, int):
+        raise ValueError(f"{origen}: familias debe ser un entero (recibido {config.familias!r})")
+    if not 0 <= config.familias <= config.individuos:
+        raise ValueError(
+            f"{origen}: familias debe estar entre 0 e individuos (recibido {config.familias})"
+        )
     if config.ancho < MIN_LADO or config.alto < MIN_LADO:
         raise ValueError(
             f"{origen}: ancho y alto deben ser al menos {MIN_LADO} tiles "

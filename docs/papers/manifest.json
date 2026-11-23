@@ -161,7 +161,20 @@
     "path": "docs\\papers\\pdf\\page-french-2020.pdf",
     "url_used": null,
     "motivo": "Evolutionary Anthropology / Wiley (paywall)",
-    "doi_link": "https://doi.org/10.1002/evan.21869"
+    "doi_link": "https://doi.org/10.1002/evan.21869",
+    "metadata_verificados": {
+      "titulo": true,
+      "autores": true,
+      "anio": true,
+      "doi": true,
+      "fuente": "docs/papers/md/page-french-2020.md L7 (DOI: 10.1002/evan.21869), L11-12 (título: 'Reconstructing prehistoric demography: What role for extant / hunter-gatherers?'), L14 y L18 (autoras: Abigail E. Page y Jennifer C. French) y L130 (cita: 'Evolutionary Anthropology. 2020;29:332-345'). Los cuatro campos se leen en la copia, no en una ficha externa."
+    },
+    "veredicto_grupo": {
+      "veredicto": "encaja_parcial",
+      "motivo": "El paper no trae un modelo que copiar: advierte de que aplicar la mediana etnográfica de 25-30 personas a cualquier grupo paleolítico es 'desaconsejable y poco informativo' (L993-1004) porque el tamaño del grupo depende de la movilidad, la dieta y el entorno (L1014-1015), y porque la variabilidad entre poblaciones es el dato (L856-868). Su hipótesis nula es que los grupos prehistóricos fueran igual o más variables que los actuales (L902-907). Eso se adopta como método, no como parámetro: el censo de Tribal se barre.",
+      "como_encaja": "SimConfig gana `movilidad` (multiplica el paso de cada individuo) y `familias` (zonas de residencia en que se reparten los fundadores); `medir_brazo`/`medir_barrido` y `medir_semilla`/`medir_puerta` los aceptan y los publican; `report sensibilidad` barre N × movilidad × familias en las dos puertas y publica veredicto, recuentos y estabilidad (población y muertes, media ± desviación). El veredicto completo vive en vault/01_PROYECTO/veredicto-page-french-2020.md.",
+      "no_sostiene": "No se importa el 25-30 del paper como censo ni como umbral: Tribal sigue con 12 por defecto (8-15 jugable) y lo trata como escenario de grupo pequeño. La corrida publicada (10 semillas, F1 2000 ticks, F2 1000 ticks) muestra que el veredicto primario de F1 solo se sostiene con N=12 (S crisis 6/10 y calma 6/10); con 8, 15, 25 y 50 no pasa, y con movilidad 0.5 o 2 y con 2 o 4 familias tampoco. Eso no valida N=12 como constante antropológica: dice que el veredicto de la puerta depende del escenario, y se publica tal cual."
+    }
   },
   {
     "id": "bedau-1997",

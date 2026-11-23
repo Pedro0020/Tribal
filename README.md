@@ -1,10 +1,10 @@
 # 🏹 Tribal
 
 ![Python](https://img.shields.io/badge/Python-3.12+-blue?logo=python&logoColor=white)
-![Version](https://img.shields.io/badge/Version-0.1.56-green)
+![Version](https://img.shields.io/badge/Version-0.1.57-green)
 ![Author](https://img.shields.io/badge/Author-Pedro0020-blueviolet)
 
-**Versión:** 0.1.56
+**Versión:** 0.1.57
 
 > Una banda de homínidos despierta en un mundo hostil sin nada y, generación tras generación, **la civilización aparece sola**.
 
@@ -283,6 +283,13 @@ reglas y del azar de la semilla.
 - **Puerta F1→F2 medida en la descendencia**: `report gate-f1` compara calma y
   crisis sobre 10 semillas. Veredicto publicado: `S_fec > 0` en crisis 7/10 y
   `S_fec < 0` en calma 7/10 (primaria); el `div%` secundario (4/10) no decide.
+- **Sensibilidad al censo (Page & French, 2020)**: `report sensibilidad` barre N
+  (8/12/15/25/50), movilidad (paso de cada individuo) y composición familiar
+  (zonas de residencia de los fundadores) en las dos puertas y publica
+  veredicto, recuentos y estabilidad (población y muertes, media ± desviación)
+  por celda. En la corrida publicada (10 semillas, 2000 ticks de F1) el veredicto
+  primario de F1 solo se sostiene con N=12: 12 es el escenario del juego, no una
+  constante antropológica.
 - **Telemetría**: `report telemetry` muestrea por intervalo, no por tick; con
   `--db` lee la tabla `telemetria` de una partida guardada y `--csv` la vuelca.
 

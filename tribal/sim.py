@@ -495,6 +495,7 @@ class Simulacion:
                     bonus_bayas=efecto.bayas,
                     bonus_caza=efecto.caza,
                     lenguaje=self.grafo.activo("proto_palabras"),
+                    movilidad=self.config.movilidad,
                 )
             if individuo.movido and not ya_se_movio:
                 self._movidos += 1
@@ -1813,6 +1814,7 @@ class Simulacion:
             bonus_caza=efecto.caza,
             lenguaje=self.grafo.activo("proto_palabras"),
             anotar=self.transmision,
+            movilidad=self.config.movilidad,
         )
         if not aplicada:
             return False

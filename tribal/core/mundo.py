@@ -34,6 +34,12 @@ N_LAGOS = 4
 N_BOSQUES = 12
 RADIO_LAGO = 2
 RADIO_BOSQUE = 2
+#: Composición familiar (Page & French, 2020): con `familias > 0` los fundadores
+#: se reparten en ese número de zonas de residencia separadas. No es un campo
+#: del individuo —no hay parentesco modelado—, sino cómo llega el grupo: junto
+#: o disperso, que es lo que cambia la red de contactos.
+RADIO_FAMILIA = 4
+DISTANCIA_ENTRE_FAMILIAS = 8
 
 
 def crear(seed: int, individuos: int = 12, *, config: SimConfig | None = None) -> Mundo:
@@ -70,7 +76,7 @@ def crear(seed: int, individuos: int = 12, *, config: SimConfig | None = None) -
         seed=seed,
     )
     recursos.sembrar(mundo)
-    _poblar(mundo, individuos)
+    _poblar(mundo, individuos, config.familias)
     if config.depredador_activo and config.depredadores > 0:
         _sembrar_depredadores(mundo, config.depredadores)
     return mundo
@@ -127,7 +133,7 @@ def _mancha(
             tiles[y][x] = tipo
 
 
-def _poblar(mundo: Mundo, cuantos: int) -> None:
+def _poblar(mundo: Mundo, cuantos: int, familias: int = 0) -> None:
     libres = [
         (x, y)
         for y, fila in enumerate(mundo.tiles)
@@ -137,9 +143,14 @@ def _poblar(mundo: Mundo, cuantos: int) -> None:
     if len(libres) < cuantos:
         raise ValueError("el mapa no tiene casillas libres para tanta gente")
 
+    centros = _centros_familia(mundo.azar, libres, familias) if familias else []
     usados: list[tuple[int, int]] = []
     for id_ in range(1, cuantos + 1):
-        x, y = _casilla_libre(mundo.azar, libres, usados)
+        if centros:
+            centro = centros[(id_ - 1) % len(centros)]
+            x, y = _casilla_de_familia(mundo, libres, usados, centro)
+        else:
+            x, y = _casilla_libre(mundo.azar, libres, usados)
         usados.append((x, y))
         individuo = Individuo(
             id=id_,
@@ -187,6 +198,40 @@ def _casilla_libre(
         if all(abs(x - ux) + abs(y - uy) >= 2 for ux, uy in usados):
             return x, y
     return azar.choice(libres)
+
+
+def _centros_familia(
+    azar: random.Random, libres: list[tuple[int, int]], familias: int
+) -> list[tuple[int, int]]:
+    """Un centro de residencia por familia, separados entre sí."""
+    centros: list[tuple[int, int]] = []
+    for _ in range(familias):
+        lejanos = [
+            (x, y)
+            for x, y in libres
+            if all(abs(x - cx) + abs(y - cy) >= DISTANCIA_ENTRE_FAMILIAS for cx, cy in centros)
+        ]
+        centros.append(azar.choice(lejanos or libres))
+    return centros
+
+
+def _casilla_de_familia(
+    mundo: Mundo,
+    libres: list[tuple[int, int]],
+    usados: list[tuple[int, int]],
+    centro: tuple[int, int],
+) -> tuple[int, int]:
+    """Casilla libre en la zona de la familia; si ya no cabe, en cualquier sitio.
+
+    El mapa es pequeño: con grupos grandes la zona se llena y el fundador acaba
+    disperso. Es el mismo compromiso que el grupo real, no un fallo silencioso.
+    """
+    cerca = [(x, y) for x, y in libres if abs(x - centro[0]) + abs(y - centro[1]) <= RADIO_FAMILIA]
+    for _ in range(200):
+        x, y = mundo.azar.choice(cerca or libres)
+        if all(abs(x - ux) + abs(y - uy) >= 2 for ux, uy in usados):
+            return x, y
+    return _casilla_libre(mundo.azar, libres, usados)
 
 
 def _sembrar_depredadores(mundo: Mundo, cuantos: int) -> None:

@@ -96,6 +96,9 @@ class Brazo:
     tasa_imitacion: float = 0.0
     longevidad_descubridores: float = 0.0
     longevidad_conformistas: float = 0.0
+    #: Muertes de la corrida completas (todas las causas): estabilidad del censo
+    #: cuando el barrido cambia N, movilidad o composición (Page & French, 2020).
+    muertes: int = 0
 
     @property
     def extinta(self) -> bool:
@@ -128,6 +131,7 @@ class Brazo:
             "tasa_imitacion": round(self.tasa_imitacion, 4),
             "longevidad_descubridores": self.longevidad_descubridores,
             "longevidad_conformistas": self.longevidad_conformistas,
+            "muertes": self.muertes,
         }
 
 
@@ -161,6 +165,10 @@ class Barrido:
     #: Reparto de excedente (Winterhalder, 1986) encendido en los dos brazos.
     #: Se publica para que la tabla diga con qué mecanismo se midió.
     reparto: bool = False
+    #: Censo y composición con los que se midió (Page & French, 2020): el
+    #: barrido publica N, movilidad y familias para que la tabla sea legible.
+    movilidad: float = 1.0
+    familias: int = 0
 
     @property
     def sube(self) -> int:
@@ -241,6 +249,8 @@ class Barrido:
             "ticks": self.ticks,
             "individuos": self.individuos,
             "reparto": self.reparto,
+            "movilidad": self.movilidad,
+            "familias": self.familias,
             "seeds": [fila.seed for fila in self.filas],
             "filas": [fila.a_json() for fila in self.filas],
             "veredicto": self.veredicto(),
@@ -295,10 +305,28 @@ class Barrido:
 
 
 def medir_brazo(
-    seed: int, crisis: bool, *, ticks: int, individuos: int, reparto: bool = False
+    seed: int,
+    crisis: bool,
+    *,
+    ticks: int,
+    individuos: int,
+    reparto: bool = False,
+    movilidad: float = 1.0,
+    familias: int = 0,
 ) -> Brazo:
-    """Corre una partida y devuelve lo que el barrido publica de ese régimen."""
-    config = replace(SimConfig(seed=seed, individuos=individuos), crisis=crisis, reparto=reparto)
+    """Corre una partida y devuelve lo que el barrido publica de ese régimen.
+
+    `movilidad` y `familias` son los otros ejes del censo (Page & French, 2020):
+    el paso de cada individuo y en cuántas zonas de residencia llegan los
+    fundadores. Los dos se publican con la fila.
+    """
+    config = replace(
+        SimConfig(seed=seed, individuos=individuos),
+        crisis=crisis,
+        reparto=reparto,
+        movilidad=movilidad,
+        familias=familias,
+    )
     simulacion = run(ticks, seed, True, individuos=individuos, config=config)
     resumen = simulacion.resumen()
     divergencias = [individuo.genoma.divergencia for individuo in simulacion.mundo.individuos]
@@ -328,6 +356,7 @@ def medir_brazo(
         tasa_imitacion=resumen["tasa_imitacion"],
         longevidad_descubridores=resumen["longevidad_media_descubridores"],
         longevidad_conformistas=resumen["longevidad_media_conformistas"],
+        muertes=resumen["muertes"],
     )
 
 
@@ -337,12 +366,15 @@ def medir_barrido(
     ticks: int = TICKS_PUERTA,
     individuos: int = 12,
     reparto: bool = False,
+    movilidad: float = 1.0,
+    familias: int = 0,
 ) -> Barrido:
     """Los dos brazos para cada semilla, con la misma configuración salvo `crisis`.
 
     `reparto` enciende el mecanismo de Winterhalder (1986) en los dos brazos;
     así el límite del reparto bajo crisis se reproduce con la herramienta del
-    barrido, sin un script aparte.
+    barrido, sin un script aparte. `movilidad` y `familias` barren el censo
+    (Page & French, 2020) con la misma herramienta.
     """
     if not semillas:
         raise ValueError("el barrido necesita al menos una semilla")
@@ -353,15 +385,42 @@ def medir_barrido(
             f"individuos debe estar entre {MIN_INDIVIDUOS} y {MAX_INDIVIDUOS_BARRIDO} "
             f"para el barrido (recibido {individuos})"
         )
+    if movilidad <= 0:
+        raise ValueError(f"movilidad debe ser mayor que 0 (recibido {movilidad})")
+    if not 0 <= familias <= individuos:
+        raise ValueError(f"familias debe estar entre 0 e individuos (recibido {familias})")
     filas = tuple(
         Fila(
             seed=seed,
-            calma=medir_brazo(seed, False, ticks=ticks, individuos=individuos, reparto=reparto),
-            crisis=medir_brazo(seed, True, ticks=ticks, individuos=individuos, reparto=reparto),
+            calma=medir_brazo(
+                seed,
+                False,
+                ticks=ticks,
+                individuos=individuos,
+                reparto=reparto,
+                movilidad=movilidad,
+                familias=familias,
+            ),
+            crisis=medir_brazo(
+                seed,
+                True,
+                ticks=ticks,
+                individuos=individuos,
+                reparto=reparto,
+                movilidad=movilidad,
+                familias=familias,
+            ),
         )
         for seed in semillas
     )
-    return Barrido(ticks=ticks, individuos=individuos, filas=filas, reparto=reparto)
+    return Barrido(
+        ticks=ticks,
+        individuos=individuos,
+        filas=filas,
+        reparto=reparto,
+        movilidad=movilidad,
+        familias=familias,
+    )
 
 
 def parsear_semillas(texto: str) -> tuple[int, ...]:
