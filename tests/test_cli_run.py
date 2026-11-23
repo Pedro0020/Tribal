@@ -74,6 +74,7 @@ CLAVES = {
     "nodos_semilla",
     "nodos_por_origen",
     "nivel_max",
+    "novedad",
     "memoria",
     "saliencia",
     "diario",

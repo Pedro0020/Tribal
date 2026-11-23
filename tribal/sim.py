@@ -31,7 +31,7 @@ from tribal.core.modelos import (
 )
 from tribal.culture import beneficios as modulo_beneficios
 from tribal.culture import era as modulo_era
-from tribal.culture import lenguaje, ramas, social, tradiciones, transmision
+from tribal.culture import lenguaje, novedad, ramas, social, tradiciones, transmision
 from tribal.culture import propuestas as modulo_propuestas
 from tribal.culture import relato as modulo_relato
 from tribal.culture.arbol import Nodo
@@ -217,6 +217,13 @@ class Simulacion:
         #: que se mide `pct_fuera_seed`: no contra un árbol fijo.
         self.nodos_semilla: tuple[str, ...] = ramas.nodos_semilla()
         self.grafo = Grafo(self.nodos_semilla)
+        #: Novedad estructural (Lehman & Stanley, 2011): archivo acotado de las
+        #: formas del grafo ya vistas. Cada tick se mide la distancia Jaccard
+        #: mínima del estado actual al archivo; añadir un nodo a una rama
+        #: existente no la mueve, abrir un clúster o una relación entre ramas sí.
+        self.novedad = novedad.ArchivoNovedad()
+        self._ultima_novedad: float | None = None
+        self._ultimo_aporte: bool | None = None
         #: Fidelidad de la transmisión por evento y canal (Lewis & Laland, 2012):
         #: cada intento de enseñar o imitar deja su resultado. Viaja con la
         #: partida guardada para que reanudar no reinicie la cuenta.
@@ -551,6 +558,7 @@ class Simulacion:
             )
 
         self._drenar()
+        self._medir_novedad()
 
         self._ms_acumulados += (time.perf_counter() - inicio) * 1000.0
 
@@ -665,6 +673,12 @@ class Simulacion:
             "muertes_inanicion": self.muertes_inanicion,
             "consumo": {str(quien): valor for quien, valor in self._consumo.items()},
             "ticks_vivo": {str(quien): ticks for quien, ticks in self._ticks_vivo.items()},
+            # Claves nuevas desde PAPER-011: el archivo de formas y la última
+            # medida viajan con la partida para que reanudar no reinicie la
+            # novedad ni borre lo que ya se había visto.
+            "novedad_archivo": self.novedad.a_contadores(),
+            "novedad_ultima": self._ultima_novedad,
+            "novedad_aporta": self._ultimo_aporte,
         }
 
     def _aplicar_contadores(self, datos: dict[str, Any]) -> None:
@@ -807,6 +821,12 @@ class Simulacion:
         self._ticks_vivo = {
             int(quien): int(valor) for quien, valor in datos.get("ticks_vivo", {}).items()
         }
+        # Claves nuevas desde PAPER-011: una partida guardada antes arranca con
+        # el archivo vacío, como una partida nueva; la primera medida sin
+        # archivo es None, no un cero inventado.
+        self.novedad = novedad.ArchivoNovedad.desde_contadores(datos.get("novedad_archivo"))
+        self._ultima_novedad = datos.get("novedad_ultima")
+        self._ultimo_aporte = datos.get("novedad_aporta")
 
     @classmethod
     def reanudar(
@@ -1601,6 +1621,20 @@ class Simulacion:
             self._ticks_densidad += 1
         self._hetero_suma += _heterogeneidad_parches(self.mundo)
 
+    def _medir_novedad(self) -> None:
+        """Novedad del estado actual frente al archivo de formas anteriores.
+
+        Se mide después del grafo del tick (incluidas propuestas y tradiciones)
+        y antes de guardar. La distancia se toma contra el archivo previo: el
+        primer tick no tiene denominador (`None`); a partir de ahí, `aporta`
+        solo es True si la huella cambió (más de lo mismo no es estructura
+        nueva). Después se archiva la huella si no estaba ya.
+        """
+        actual = novedad.descriptor(self.grafo)
+        self._ultima_novedad = self.novedad.novedad(actual)
+        self._ultimo_aporte = None if self._ultima_novedad is None else self._ultima_novedad > 0.0
+        self.novedad.registrar(actual)
+
     def _en_crisis(self) -> bool:
         """True mientras dure la sequía: sin límite (`sequia_ticks=0`) o hasta su tick."""
         if not self.config.crisis:
@@ -2272,6 +2306,18 @@ class Simulacion:
                 ),
             },
             **self.grafo.a_json(),
+            #: Novedad estructural (Lehman & Stanley, 2011): distancia Jaccard
+            #: mínima del estado actual al archivo de formas ya vistas, si el
+            #: último tick aportó estructura nueva y el tamaño del archivo. Un
+            #: nodo redundante en una rama existente no mueve la huella; un
+            #: clúster nuevo o una arista entre ramas sí. Sin archivo previo la
+            #: distancia es `None`, no 0.0.
+            "novedad": novedad.a_json(
+                self.novedad,
+                novedad.descriptor(self.grafo),
+                ultima=self._ultima_novedad,
+                aporta=self._ultimo_aporte,
+            ),
             #: Era (RAMAS-EMERGENTES, F3): el resumen narrativo de lo que ya
             #: pasó y los clústeres de los que sale. Sin LLM, `texto` vacío.
             "era": {

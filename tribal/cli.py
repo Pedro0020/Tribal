@@ -967,6 +967,9 @@ def _report(args: argparse.Namespace) -> int:
             for nodo in grafo["nodos"]
             if nodo["origen"] in ("combinacion", "interaccion", "llm")
         ],
+        #: Novedad estructural (Lehman & Stanley, 2011): la misma medida que
+        #: publica `resumen()["novedad"]`, para consultarla desde el informe.
+        "novedad": simulacion.resumen()["novedad"],
     }
     if args.json:
         print(json.dumps(informe, ensure_ascii=True))

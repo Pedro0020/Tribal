@@ -1,10 +1,10 @@
 # 🏹 Tribal
 
 ![Python](https://img.shields.io/badge/Python-3.12+-blue?logo=python&logoColor=white)
-![Version](https://img.shields.io/badge/Version-0.1.57-green)
+![Version](https://img.shields.io/badge/Version-0.1.58-green)
 ![Author](https://img.shields.io/badge/Author-Pedro0020-blueviolet)
 
-**Versión:** 0.1.57
+**Versión:** 0.1.58
 
 > Una banda de homínidos despierta en un mundo hostil sin nada y, generación tras generación, **la civilización aparece sola**.
 
@@ -789,6 +789,18 @@ baseline) a +3 (0/3 con reparto), y el reparto también mueve la calma (semilla
 1: 18 → 36 vivos; semilla 3: 4 → 51). `reparto=true` lo enciende para medir el
 contraste con la misma semilla
 (`vault/01_PROYECTO/veredicto-winterhalder-1986.md`).
+
+La **novedad estructural** sigue la idea de `novelty search` (Lehman & Stanley,
+2011): un grafo no es nuevo por sumar nodos, sino por distinguirse de las formas
+que ya aparecieron. `tribal/culture/novedad.py` describe el estado activo con
+las etiquetas de clúster que ya deriva `ramas` —una marca por rama y una por
+arista entre ramas distintas— y mide la distancia Jaccard mínima a un archivo
+acotado de formas anteriores (200, FIFO). Un nodo redundante en una rama
+existente no mueve la huella; un clúster nuevo o una arista entre ramas sí. El
+archivo viaja con la partida y `resumen()["novedad"]` publica `distancia_min`,
+`aporta_estructura`, `archivo` y `estructura`; `report culture` lo incluye. Con
+semilla 42, 12 individuos y crisis durante 1200 ticks el grafo llega a 33 nodos
+pero solo a 7 formas (`vault/01_PROYECTO/veredicto-lehman-stanley-2011.md`).
 
 El árbol sigue decidiendo el nivel: una práctica solo descubre el siguiente
 escalón si sus prerrequisitos están activos, y como mucho nace **un nodo por

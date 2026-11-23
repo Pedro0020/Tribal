@@ -213,12 +213,18 @@
       "autores": true,
       "anio": true,
       "doi": false,
-      "fuente": "docs/papers/md/lehman-stanley-2011.md L12-22 y L36-38: titulo, Joel Lehman y Kenneth O. Stanley, 2011; el DOI no aparece en la copia",
-      "nota": "El DOI y el anio de revista constan en el documento de investigacion, no en la copia descargada"
+      "fuente": "docs/papers/md/lehman-stanley-2011.md L12-15 (titulo: 'Abandoning Objectives: Evolution Through the Search for Novelty / Alone'), L18 y L21 (autores: Joel Lehman y Kenneth O. Stanley), L10 y L37 (2011), L96 (revista y paginas: 'Evolutionary Computation 19(2): 189-223'). El DOI de la version publicada no aparece en la copia.",
+      "nota": "La copia es el deposito institucional STARS de la UCF. Anio, revista y paginas si estan en la copia; el DOI 10.1162/EVCO_a_00025 solo consta en el documento de investigacion."
     },
     "veredicto_kpi_emergencia": {
       "veredicto": "encaja_parcial",
       "motivo": "Aporta novelty search y archivo de estados para medir novedad estructural; es busqueda evolutiva, no una metrica validada sobre grafos culturales."
+    },
+    "veredicto_novedad": {
+      "veredicto": "encaja_parcial",
+      "motivo": "El paper mide novedad como distancia de cada estado a un archivo de estados anteriores, no como cuenta de piezas: eso separa crecer de innovar. La idea se traslada al grafo de cultura, pero su validacion es en busqueda evolutiva, no en evolucion cultural humana, asi que no se presenta como metrica validada.",
+      "como_encaja": "tribal/culture/novedad.py construye una huella estructural por cluster a partir de las etiquetas que ya deriva tribal/culture/ramas.py con EmbedderHashing: una marca por rama activa y una por arista entre ramas distintas. La distancia es Jaccard; el archivo guarda formas distintas, con tope de 200 y FIFO. Simulacion mide en cada tick la distancia minima al archivo previo y resumen()['novedad'] publica distancia_min, aporta_estructura, archivo y estructura. El archivo viaja en los contadores de la partida. Tests: tests/test_paper_lehman_stanley.py.",
+      "no_sostiene": "No se copia su algoritmo genetico ni sus experimentos (laberintos, bipedismo); solo la idea de archivo y distancia. La huella se mide sobre los clusteres ya existentes, no sobre comportamiento ni sobre un comparador nulo de grafos: no prueba emergencia cultural ni se usa como veredicto de calidad. Con semilla 42, 12 individuos y 1200 ticks el grafo llega a 33 nodos pero solo a 7 formas distintas; el ultimo tick aporta 0.0 (no hay estructura nueva), lo que se publica tal cual."
     }
   },
   {

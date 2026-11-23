@@ -12,6 +12,7 @@ añade aquí una entrada por cada feature cerrada del arnés.
 
 ### Añadido
 
+- metricas de novedad contra archivo de estados (PAPER-011)
 - sensibilidad al censo, movilidad y familias (PAPER-009)
 - reparto como reduccion de varianza sin premio al dador (PAPER-008)
 - conformidad por frecuencia y bloqueo conformista (PAPER-007)

@@ -2410,3 +2410,34 @@ familias 0) dan resumen identico a HEAD salvo las claves nuevas.
 ```
 
 </details>
+
+## PAPER-011 — Lehman y Stanley (2011) - novelty search
+
+- **Cerrada:** 2026-11-23
+- **Verificación:** ./init.sh en verde · 638 passed in 520.96s (0:08:40)
+- **Cambios:** tribal/culture/novedad.py (nuevo: huella, Jaccard, ArchivoNovedad), tribal/sim.py (medicion por step y persistencia), tribal/cli.py (report culture), tests/test_paper_lehman_stanley.py (nuevo), vault/01_PROYECTO/veredicto-lehman-stanley-2011.md (nuevo), docs/papers/manifest.json, README
+- **Decisiones:** El descriptor no cuenta nodos: es la huella de los clusteres activos (etiquetas que ya deriva ramas.py) mas las aristas entre clusteres distintos, con Jaccard contra un archivo acotado por FIFO. Asi una adicion redundante da 0.0 y la estructura nueva da > 0. Sin archivo previo la novedad es None, no 0.0. Medido: 33 nodos pero solo 7 formas y 9 caracteristicas en 1200 ticks, con el ultimo tick sin aportar estructura; el grafo crece, la estructura no.
+- **Pendiente:** _(nada)_
+
+<details><summary>Evidencia</summary>
+
+```
+$ uv run python -m agents --json run harness gate
+success: true | ready: true | errors: 0 | warnings: 0 | ENTORNO LISTO
+pytest: 638 passed in 520.55s (0:08:40)
+$ uv run pytest -q -> 1231 passed, 15 skipped
+
+EFECTO DEMOSTRADO (capacidad nueva + estabilidad):
+- descriptor = huella de clusteres + aristas ENTRE clusteres: 9 caracteristicas para 33 nodos y 35 aristas
+  (no es un contador de nodos disfrazado)
+- nodo redundante de una rama existente -> novedad 0.0 ; cluster nuevo o arista entre ramas -> > 0
+- archivo acotado (TOPE 200 FIFO, deduplicado) y persistido: --db -> --resume conserva 7 formas,
+  distancia_min sigue 0.0 y no None
+- sin archivo previo la novedad es None y el test cae si se publica 0.0
+- medicion publicada: semilla 42, 12 individuos, crisis, 1200 ticks -> 33 nodos, 35 aristas, 9 features,
+  7 formas distintas, ultimo tick aporta_estructura false
+- 8 guardias mutadas, 8 cazadas (nodo:id, aristas internas, None->0.0, dedup, FIFO, step sin medir,
+  medir tras archivar, no persistir)
+```
+
+</details>
