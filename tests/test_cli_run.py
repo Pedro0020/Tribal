@@ -65,6 +65,7 @@ CLAVES = {
     "migraciones",
     "crisis",
     "social",
+    "conformidad",
     "red",
     "nodos",
     "aristas",

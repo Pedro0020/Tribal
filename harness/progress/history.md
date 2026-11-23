@@ -2319,3 +2319,31 @@ VEREDICTO REVIEWER (ronda 3): aprobado
 ```
 
 </details>
+
+## PAPER-007 — Morgan et al. (2022) - conformidad puede agravar el descenso
+
+- **Cerrada:** 2026-11-23
+- **Verificación:** ./init.sh en verde · 606 passed in 414.70s (0:06:54)
+- **Cambios:** tribal/agents/instinto.py (_referente_mayoritario por frecuencia, filtro fiables, docstrings), tribal/sim.py (resumen conformidad: copia_social / experimentacion_individual / cambio_ambiental), tests/test_conformidad_morgan.py (nuevo, 6 tests), vault/01_PROYECTO/veredicto-morgan-2022.md (nuevo), docs/papers/manifest.json, README
+- **Decisiones:** La conformidad se implementa como frecuencia (copiar lo que recuerda la mayoria), no como prestigio, y sustituye al vecino con mas energia; es la base que CONFORMIDAD puede reutilizar. Las tres medidas van separadas para no atribuir a una lo que hace otra. El criterio 3 del backlog pedia una direccion ('la informacion obsoleta no se copia mas que la experimentacion'), pero la medicion da las dos caras: en partida temporal normal 0 obsoletas vs 16 exploraciones, y en el escenario controlado del paper 4 obsoletas vs 1. Se publican ambas: la conformidad puede agravar el descenso, que es justo lo que dice el paper.
+- **Pendiente:** _(nada)_
+
+<details><summary>Evidencia</summary>
+
+```
+$ uv run python -m agents --json run harness gate
+success: true | ready: true | errors: 0 | warnings: 0 | ENTORNO LISTO
+pytest: 606 passed in 415.53s (0:06:55)
+$ uv run pytest -q -> 1199 passed, 15 skipped ; tests/test_conformidad_morgan.py -> 6 passed
+
+EFECTO DEMOSTRADO (capacidad nueva + estabilidad):
+- conformidad por frecuencia (no prestigio): revertir _referente_mayoritario al criterio viejo tumba
+  test_la_copia_sigue_a_la_mayoria_y_no_al_vecino_mas_energetico
+- escenario controlado: 4 copias obsoletas frente a 1 experimentacion (bloqueo conformista reproducido);
+  partida temporal normal: 0 obsoletas frente a 16 experimentos -> las dos caras publicadas
+- tres medidas separadas: mover exploraciones/copias mueve solo su contador; cambio_ambiental quieto
+- sin denominador obsoletas_no_superan_experimentacion is None y el test cae si se inventa (True is None)
+- invariantes: test_divergencia, test_divergencia_calma y test_cli_run intactos
+```
+
+</details>

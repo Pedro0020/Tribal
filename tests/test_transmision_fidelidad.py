@@ -192,13 +192,15 @@ def test_la_perdida_y_la_supervivencia_estan_ancladas_a_la_semilla() -> None:
     canales = primera["transmision"]["canales"]
     # Cifras ancladas: la misma semilla da los mismos eventos, la misma
     # pérdida y la misma degradación. Si el canal cambia, este test lo dice.
+    # Actualizadas en PAPER-007: la copia por mayoría (Morgan et al., 2022)
+    # cambia a quién enseña y en qué orden; el canal no cambia.
     assert canales["ensenanza"] == {
         "integro": 3,
         "degradado": 0,
-        "perdido": 2,
-        "eventos": 5,
-        "fidelidad": 0.6,
-        "perdida": 0.4,
+        "perdido": 5,
+        "eventos": 8,
+        "fidelidad": 0.375,
+        "perdida": 0.625,
     }
     assert canales["imitacion"]["degradado"] > 0
     assert canales["imitacion"]["fidelidad"] < 1.0
@@ -206,7 +208,7 @@ def test_la_perdida_y_la_supervivencia_estan_ancladas_a_la_semilla() -> None:
     assert primera["transmision"]["por_rasgo"]["fabricar"] == {
         "integro": 3,
         "degradado": 0,
-        "perdido": 2,
+        "perdido": 5,
     }
     # La combinación que sobrevive es distinguible de una invención o un
     # refinamiento, y conserva a sus padres.

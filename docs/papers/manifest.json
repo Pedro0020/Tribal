@@ -81,7 +81,20 @@
     "url_used": null,
     "motivo": "acceso abierto (PMC + editor), pero NCBI sirve reCAPTCHA y el editor no entrega PDF por red automatizada; descargar manualmente desde navegador",
     "url_navegador": "https://pmc.ncbi.nlm.nih.gov/articles/PMC9627710/",
-    "doi_link": "https://doi.org/10.1098/rspb.2022.1614"
+    "doi_link": "https://doi.org/10.1098/rspb.2022.1614",
+    "metadata_verificados": {
+      "titulo": true,
+      "autores": true,
+      "anio": true,
+      "doi": true,
+      "fuente": "docs/papers/md/morgan-2022.md L1-5 (titulo: 'The experimental evolution of human culture: flexibility, fidelity and environmental instability'), L7-8 (autores: Thomas J. H. Morgan, Jordan W. Suchow y Thomas L. Griffiths) L16 y L22-23 (2022, Proc. R. Soc. B 289: 20221614) y L25 (DOI 10.1098/rspb.2022.1614)"
+    },
+    "veredicto_conformidad": {
+      "veredicto": "encaja",
+      "motivo": "El paper muestra que la transmision conformista —adoptar lo mayoritario— bloquea los rasgos raros y puede agravar el descenso de aptitud cuando el entorno cambia, y separa la copia social de la experimentacion individual y del regimen ambiental. Eso justifica medir las tres cosas por separado y no fundirlas en un indice.",
+      "como_encaja": "instinto._referente_mayoritario copia el parche que recuerda la mayoria del grupo (no al vecino con mas energia); resumen()[\"conformidad\"] publica copia_social (eventos, utiles, obsoletas), experimentacion_individual (intentos divergentes, exploraciones y descubrimientos) y cambio_ambiental (temporal/espacial, ticks y migraciones) por separado. El test tests/test_conformidad_morgan.py fija el escenario temporal donde la copia obsoleta supera a la experimentacion.",
+      "no_sostiene": "No se copian los parametros del experimento (4800 participantes, cinco condiciones, cambio azul/amarillo) ni se afirma que Tribal reproduzca sus tasas. En la corrida temporal de 1200 ticks y semilla 42 no hubo copias sociales (0 obsoletas frente a 16 experimentos); el bloqueo se demuestra en el escenario controlado donde la mayoria recuerda un parche vacio: 4 copias obsoletas frente a 1 exploracion. Ese resultado es del motor de Tribal, no una medicion de los participantes del paper."
+    }
   },
   {
     "id": "garg-2021",

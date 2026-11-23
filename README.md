@@ -1,10 +1,10 @@
 # 🏹 Tribal
 
 ![Python](https://img.shields.io/badge/Python-3.12+-blue?logo=python&logoColor=white)
-![Version](https://img.shields.io/badge/Version-0.1.54-green)
+![Version](https://img.shields.io/badge/Version-0.1.55-green)
 ![Author](https://img.shields.io/badge/Author-Pedro0020-blueviolet)
 
-**Versión:** 0.1.54
+**Versión:** 0.1.55
 
 > Una banda de homínidos despierta en un mundo hostil sin nada y, generación tras generación, **la civilización aparece sola**.
 
@@ -1731,9 +1731,10 @@ el agua es terreno y se ve desde lejos). La **memoria social es condicional a la
 migración**: si el parche recordado no ha migrado desde que se formó/copió, la
 memoria es precisa aunque el consumo lo deje temporalmente vacío (el
 conformista vuelve y espera la regeneración); si el parche migró, la copia está
-obsoleta y el conformista copia la memoria —también vieja— del vecino con más
-energía. El divergente rastrea el parche migrado más reciente o el menos
-visitado. Explorar solo se activa cuando no hay comida en el radio y cuesta
+obsoleta y el conformista copia la memoria —también vieja— del parche que
+recuerda la **mayoría** de sus vecinos, no la del que más energía tiene. El
+divergente rastrea el parche migrado más reciente o el menos visitado.
+Explorar solo se activa cuando no hay comida en el radio y cuesta
 0.05 por tick; no hay bonificación al rasgo. Umbrales 0.55 / 0.45.
 
 **La migración solo ocurre en crisis.** En calma un parche agotado se regenera
@@ -1761,7 +1762,25 @@ Sin copias no hay denominador: `fiabilidad` y `experiencia_media_demostrador`
 salen `null` (no disponible), no `0.0`; igual que `tasa_tras_migracion` sin
 ticks tras una migración. Con semilla 42 y 1200 ticks, la crisis temporal deja
 0 copias y la espacial 4 (fiabilidad 0.75); la proporción de divergentes se
-publica sin imponer que suba (`vault/01_PROYECTO/veredicto-deffner-2020.md`)..
+publica sin imponer que suba (`vault/01_PROYECTO/veredicto-deffner-2020.md`).
+
+**La conformidad se mide aparte (Morgan, Suchow & Griffiths, 2022).** Copiar no
+es una sola cosa: `resumen()["conformidad"]` publica **copia social**
+(`eventos`, `utiles`, `obsoletas`), **experimentación individual** (`intentos`
+de cruce, `exploraciones` propias y `descubrimientos`) y **cambio ambiental**
+(`temporal`, `espacial`, ticks y migraciones) por separado, sin fundirlos en un
+índice. La copia del conformista es **por frecuencia del grupo**: se adopta el
+parche que recuerda la mayoría de los vecinos, no el del vecino con más
+energía; si hay memorias todavía fiables, la mayoría se calcula entre ellas y
+la copia no es vieja. **El bloqueo conformista —copiar información obsoleta—
+solo puede emerger cuando ningún vecino tiene una memoria útil**.
+`obsoletas_no_superan_experimentacion` compara la copia social no fiable con la
+prueba propia y sale `null` si no hubo ninguna de las dos. Con semilla 42 y
+1200 ticks, la crisis temporal deja 0 copias obsoletas frente a 16
+experimentos; el escenario controlado del test —cuatro conformistas copiando un
+parche vacío y un divergente explorando— da 4 copias obsoletas frente a 1
+exploración, que es el bloqueo conformista del paper
+(`vault/01_PROYECTO/veredicto-morgan-2022.md`).
 
 ```
 seed | div% c->x | nac_div c/x | S_fec c/x | S_via c/x | desc/d c/x | desc/c c/x | imit/desc c/x | long_d c/x | long_c c/x | media c/x | sigma c/x | nac c/x | nodos c/x | pob c/x | ext

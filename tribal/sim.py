@@ -202,6 +202,10 @@ class Simulacion:
         #: Experimentos de los divergentes y cruces que llegaron a nodo (§9b).
         self.intentos_divergentes = 0
         self.combinaciones_logradas = 0
+        #: Acciones de búsqueda propia (`explora=True`): viajar fuera de lo que
+        #: se ve es la experimentación individual que se compara con la copia
+        #: social (Morgan et al., 2022).
+        self.exploraciones = 0
         #: Tradiciones nacidas de la imitación (nivel 2 de §8b).
         self.tradiciones = 0
         #: Parches de comida que se han reubicado por agotamiento local (eje 3).
@@ -482,6 +486,7 @@ class Simulacion:
             # paga la conducta, no el rasgo: un conformista que se ve obligado a
             # buscar lejos paga lo mismo.
             if aplicada and accion.explora:
+                self.exploraciones += 1
                 individuo.necesidades.energia = max(
                     0.0, individuo.necesidades.energia - acciones.COSTE_EXPLORAR
                 )
@@ -591,6 +596,7 @@ class Simulacion:
             "huidas": self.huidas,
             "intentos_divergentes": self.intentos_divergentes,
             "combinaciones_logradas": self.combinaciones_logradas,
+            "exploraciones": self.exploraciones,
             "tradiciones": self.tradiciones,
             "migraciones": self.migraciones,
             "movidos": self._movidos,
@@ -668,6 +674,9 @@ class Simulacion:
         self.huidas = int(datos["huidas"])
         self.intentos_divergentes = int(datos["intentos_divergentes"])
         self.combinaciones_logradas = int(datos["combinaciones_logradas"])
+        # Clave nueva desde PAPER-007: una partida guardada antes no trae el
+        # contador de exploraciones y arranca a cero, como una partida nueva.
+        self.exploraciones = int(datos.get("exploraciones", 0))
         self.tradiciones = int(datos["tradiciones"])
         self.migraciones = int(datos["migraciones"])
         self._movidos = int(datos["movidos"])
@@ -1982,6 +1991,8 @@ class Simulacion:
         ticks_tras = self._ticks_tras_migracion
         ticks_fuera = max(0, self.mundo.tick - ticks_tras)
         copias_fuera = max(0, self.social.copias - self.social.tras_migracion)
+        copias_obsoletas = self.social.copias - self.social.utiles
+        experimentos = self.intentos_divergentes + self.exploraciones
         datos: dict[str, Any] = {
             "seed": self.mundo.seed,
             "ticks": self.mundo.tick,
@@ -2112,6 +2123,37 @@ class Simulacion:
                 ),
                 "tasa_tras_migracion": (
                     round(self.social.tras_migracion / ticks_tras, 4) if ticks_tras else None
+                ),
+            },
+            #: Conformidad (Morgan, Suchow & Griffiths, 2022): la copia social,
+            #: la experimentación individual y el cambio ambiental se publican
+            #: por separado, no fundidas en un índice. `obsoletas` son las
+            #: copias cuya memoria no era fiable; la comparación con la
+            #: experimentación se deja medida, no impuesta: si la copia vieja
+            #: supera a la prueba propia, ése es el resultado y se publica.
+            "conformidad": {
+                "copia_social": {
+                    "eventos": self.social.copias,
+                    "utiles": self.social.utiles,
+                    "obsoletas": copias_obsoletas,
+                },
+                "experimentacion_individual": {
+                    "intentos": self.intentos_divergentes,
+                    "exploraciones": self.exploraciones,
+                    "descubrimientos": self.combinaciones_logradas,
+                    "total": experimentos,
+                },
+                "cambio_ambiental": {
+                    "temporal": self._en_crisis_temporal(),
+                    "espacial": self._en_crisis_espacial(),
+                    "ticks_temporal": self._ticks_crisis_temporal,
+                    "ticks_espacial": self._ticks_crisis_espacial,
+                    "migraciones": self.migraciones,
+                },
+                "obsoletas_no_superan_experimentacion": (
+                    None
+                    if not self.social.copias and not experimentos
+                    else copias_obsoletas <= experimentos
                 ),
             },
             **self.grafo.a_json(),

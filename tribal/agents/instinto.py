@@ -67,6 +67,12 @@ RADIO_PERCEPCION_DIVERGENTE = 14.0
 #: vieja y lleva a una zona agotada. Copiar mal es la desventaja del
 #: conformismo bajo cambio ambiental, no una penalización al rasgo.
 RADIO_IMITACION_VECINO = 8.0
+#: La copia es **conformista**: se adopta el parche que recuerda la mayoría de
+#: los vecinos, no el del vecino con más energía. Morgan, Suchow & Griffiths
+#: (2022) muestran que la transmisión conformista —adoptar lo mayoritario—
+#: bloquea los rasgos raros y puede agravar el descenso de aptitud cuando el
+#: entorno cambia; por eso la frecuencia del grupo manda sobre el prestigio.
+
 #: Se considera llegado el paseo a esta distancia del destino, en tiles.
 TOLERANCIA_PASEO = 0.5
 
@@ -157,9 +163,10 @@ def _buscar_comida(individuo: Individuo, mundo: Mundo) -> tuple[tuple[float, flo
     **mientras su parche no haya migrado**: si no ha migrado, la copia sigue
     siendo cierta aunque el consumo lo haya dejado vacío, y puede esperar la
     regeneración. Si el parche migró, la memoria está obsoleta y copia la del
-    vecino con más energía (que puede ser igual de vieja): es copiar mal, no
-    una penalización al rasgo. El divergente, si no ve nada, rastrea el parche
-    migrado más reciente o el menos visitado. `None` si no hay a dónde ir.
+    parche que recuerda la **mayoría** de sus vecinos (que puede ser igual de
+    vieja): es copiar mal, no una penalización al rasgo. El divergente, si no ve
+    nada, rastrea el parche migrado más reciente o el menos visitado. `None` si
+    no hay a dónde ir.
     """
     if temperamento(individuo.genoma) == "divergente":
         destino = _destino_explorar(mundo, individuo)
@@ -167,10 +174,11 @@ def _buscar_comida(individuo: Individuo, mundo: Mundo) -> tuple[tuple[float, flo
             return destino, True
     if _memoria_vigente(mundo, individuo) and individuo.ultimo_recurso is not None:
         return individuo.ultimo_recurso, False
-    # Memoria obsoleta: copia la del vecino con más energía, no su posición. Si
+    # Memoria obsoleta: copia la del parche mayoritario entre los vecinos, no su
+    # posición ni la del vecino con más energía (conformidad, no prestigio). Si
     # el parche migró, el viaje lleva a una zona agotada; ese es el coste de
     # copiar información vieja.
-    referente = _vecino_con_mas_energia(mundo, individuo)
+    referente = _referente_mayoritario(mundo, individuo)
     if referente is not None and referente.ultimo_recurso is not None:
         destino = referente.ultimo_recurso
         if recursos.distancia(individuo.x, individuo.y, destino[0], destino[1]) > TOLERANCIA_PASEO:
@@ -245,21 +253,52 @@ def _memoria_vigente(mundo: Mundo, individuo: Individuo) -> bool:
     return parche is not None and parche.tick_migracion == individuo.ultimo_parche_migracion
 
 
-def _vecino_con_mas_energia(mundo: Mundo, individuo: Individuo) -> Individuo | None:
-    """El vecino con más energía dentro del radio de imitación; empata por cercanía."""
-    mejor: Individuo | None = None
-    mejor_clave = (0.0, math.inf, 0)
+def _referente_mayoritario(mundo: Mundo, individuo: Individuo) -> Individuo | None:
+    """El vecino cuya memoria comparte la mayoría del grupo; empata por energía.
+
+    Conformidad mínima (Morgan et al., 2022): se copia **lo que hace la
+    mayoría**, no al vecino más prestigioso. El grupo se agrupa por el parche
+    recordado, no por la posición: dos vecinos que recuerdan el mismo parche
+    cuentan para el mismo bando aunque no estén juntos. **El bloqueo conformista
+    —copiar información obsoleta— solo puede emerger cuando ningún vecino tiene
+    una memoria útil**: si alguna lo es, la mayoría se calcula entre las
+    fiables y la copia no es vieja; solo si todas fallan se recurre al conjunto
+    completo. Si ninguna memoria es estrictamente mayoritaria, decide el
+    criterio de siempre (más energía) para no convertir un empate en una
+    elección arbitraria; dentro del bando mayoritario también se copia al que
+    más energía tiene.
+    """
+    candidatos: list[tuple[float, Individuo]] = []
     for otro in mundo.individuos:
-        if otro.id == individuo.id:
+        if otro.id == individuo.id or otro.ultimo_recurso is None:
             continue
         distancia = recursos.distancia(individuo.x, individuo.y, otro.x, otro.y)
         if distancia > RADIO_IMITACION_VECINO:
             continue
-        clave = (otro.necesidades.energia, -distancia, -otro.id)
-        if clave > mejor_clave:
-            mejor = otro
-            mejor_clave = clave
-    return mejor
+        candidatos.append((distancia, otro))
+    if not candidatos:
+        return None
+    # La conformidad no copia a ciegas una memoria caducada si hay algo mejor:
+    # primero la mayoría entre las memorias todavía fiables; solo si ninguna lo
+    # es se recurre al conjunto completo (el criterio de siempre para ese caso).
+    fiables = [
+        par
+        for par in candidatos
+        if _memoria_vigente(mundo, par[1]) and _parche_con_comida(mundo, par[1].ultimo_parche)
+    ]
+    if fiables:
+        candidatos = fiables
+    grupos: dict[int | None, list[tuple[float, Individuo]]] = {}
+    for par in candidatos:
+        grupos.setdefault(par[1].ultimo_parche, []).append(par)
+    tamano = max(len(vecinos) for vecinos in grupos.values())
+    mayoritarios = [vecinos for vecinos in grupos.values() if len(vecinos) == tamano]
+    vecinos = min(mayoritarios, key=lambda grupo: min(par[1].id for par in grupo))
+    if len(mayoritarios) > 1:
+        # Empate entre memorias: manda el criterio de siempre, no un desempate
+        # por cercanía que no representa a ninguna mayoría.
+        vecinos = [par for grupo in mayoritarios for par in grupo]
+    return max(vecinos, key=lambda par: (par[1].necesidades.energia, -par[0], -par[1].id))[1]
 
 
 def _destino_explorar(mundo: Mundo, individuo: Individuo) -> tuple[float, float] | None:
