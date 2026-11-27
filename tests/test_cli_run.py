@@ -75,6 +75,7 @@ CLAVES = {
     "nodos_por_origen",
     "nivel_max",
     "novedad",
+    "efecto",
     "memoria",
     "saliencia",
     "diario",

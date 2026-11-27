@@ -950,6 +950,7 @@ def _report(args: argparse.Namespace) -> int:
     )
     grafo = simulacion.grafo.a_json()
     conteo = simulacion.grafo.contar()
+    resumen = simulacion.resumen()
     informe: dict[str, Any] = {
         "seed": seed,
         "ticks": args.ticks,
@@ -967,9 +968,11 @@ def _report(args: argparse.Namespace) -> int:
             for nodo in grafo["nodos"]
             if nodo["origen"] in ("combinacion", "interaccion", "llm")
         ],
-        #: Novedad estructural (Lehman & Stanley, 2011): la misma medida que
-        #: publica `resumen()["novedad"]`, para consultarla desde el informe.
-        "novedad": simulacion.resumen()["novedad"],
+        #: Los dos ejes de Pugh, Soros & Stanley (2016), publicados aparte:
+        #: `novedad` es la estructura (archivo de formas) y `efecto` la calidad
+        #: conductual medida. No hay índice que los funda.
+        "novedad": resumen["novedad"],
+        "efecto": resumen["efecto"],
     }
     if args.json:
         print(json.dumps(informe, ensure_ascii=True))
@@ -1432,11 +1435,17 @@ def _llm_eval(args: argparse.Namespace) -> int:
 
 
 def _texto_cultura(informe: dict[str, Any]) -> str:
+    novedad = informe["novedad"]
+    efecto = informe["efecto"]
     lineas = [
         f"seed {informe['seed']}  ticks {informe['ticks']}",
         f"nodos {len(informe['nodos'])}  aristas {len(informe['aristas'])}  "
         f"activos {informe['activos']}  apagados {informe['apagados']}  "
         f"pct_fuera_seed {informe['pct_fuera_seed']}  nivel_max {informe['nivel_max']}",
+        #: Los dos ejes, uno por línea: la novedad es del archivo y el efecto es
+        #: conductual; no se suman ni se promedian.
+        f"novedad  distancia_min {novedad['distancia_min']}  archivo {novedad['archivo']}",
+        f"efecto   nodos_con_efecto {len(efecto['por_nodo'])}",
     ]
     lineas.extend(
         f"  {nodo['rama']:<9} {nodo['nivel']}  {nodo['titulo']:<20} "

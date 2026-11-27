@@ -1,10 +1,10 @@
 # 🏹 Tribal
 
 ![Python](https://img.shields.io/badge/Python-3.12+-blue?logo=python&logoColor=white)
-![Version](https://img.shields.io/badge/Version-0.1.58-green)
+![Version](https://img.shields.io/badge/Version-0.1.59-green)
 ![Author](https://img.shields.io/badge/Author-Pedro0020-blueviolet)
 
-**Versión:** 0.1.58
+**Versión:** 0.1.59
 
 > Una banda de homínidos despierta en un mundo hostil sin nada y, generación tras generación, **la civilización aparece sola**.
 
@@ -802,6 +802,19 @@ archivo viaja con la partida y `resumen()["novedad"]` publica `distancia_min`,
 semilla 42, 12 individuos y crisis durante 1200 ticks el grafo llega a 33 nodos
 pero solo a 7 formas (`vault/01_PROYECTO/veredicto-lehman-stanley-2011.md`).
 
+La **calidad** se publica aparte. Pugh, Soros & Stanley (2016) definen
+*quality-diversity* como dos ejes que se reportan a la vez y no se funden: qué
+región se ocupa y cómo de bien se hace dentro. Siguiendo esa regla,
+`tribal/culture/efecto.py` mide el otro eje sobre lo ocurrido en la partida —la
+utilidad media realmente aplicada a cada nodo, los vivos que saben su habilidad
+y su energía media— y `resumen()["efecto"]` lo publica por nodo con una nota de
+atribución. `report culture` enseña `novedad` y `efecto` en secciones hermanas,
+sin índice combinado: una cultura puede ser nueva y no servir para nada (0.0 de
+novedad y ninguna técnica con efecto), o útil y vieja (raedera en una rama que
+ya existía). El motor no premia ninguna de las dos: la saliencia solo sube por
+hitos narrativos, no por novedad ni por utilidad
+(`vault/01_PROYECTO/veredicto-pugh-2016.md`).
+
 El árbol sigue decidiendo el nivel: una práctica solo descubre el siguiente
 escalón si sus prerrequisitos están activos, y como mucho nace **un nodo por
 tick**. En calma, la lítica, el fuego, el lenguaje y el símbolo se recorren
@@ -845,7 +858,7 @@ nada con lo que lo sostiene. El mecanismo está probado en
 
 ```bash
 uv run python -m tribal report culture             # legible
-uv run python -m tribal report culture --json      # nodos, activos/apagados y pct_fuera_seed
+uv run python -m tribal report culture --json      # nodos, pct_fuera_seed, novedad y efecto
 uv run python -m tribal report culture --seed 7 --ticks 900 --crisis
 ```
 

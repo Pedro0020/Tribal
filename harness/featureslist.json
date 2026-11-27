@@ -1312,13 +1312,16 @@
         "el veredicto (encaja/como o no encaja/motivo) queda en vault/01_PROYECTO y en docs/papers/manifest.json",
         "uv run pytest -q en verde y harness gate success=true"
       ],
-      "status": "pending",
+      "status": "done",
       "depends_on": [
         "RAMAS-EMERGENTES",
         "LLM-CONFIG",
         "HARNESS-UTF8",
         "TEST-COVERAGE"
-      ]
+      ],
+      "started": "2026-11-23",
+      "review_rounds": 1,
+      "closed": "2026-11-27"
     },
     {
       "id": "PAPER-013",
@@ -1673,6 +1676,20 @@
         "novedad estructural (graphlets contra el seed y grafos nulos) publica un numero reproducible",
         "la retencion publica cuantos nodos siguen vivos y con portador",
         "el efecto conductual se mide o se demuestra que no es medible con lo que hay"
+      ],
+      "status": "pending",
+      "depends_on": []
+    },
+    {
+      "id": "UPSTREAM-001",
+      "title": "Portar el guardrail de mutacion y el GATE-4 de certeza de MeshHarmes",
+      "description": "Actualizacion de la plantilla MeshHarmes (0.1.4, commit 7a0d8fa): mutation testing, CRAP, rubric y gate de certeza. Nuestro agents/ ha divergido (discard/edit/remove, rag fuentes, cli utf8): hay que adaptar, no copiar.",
+      "acceptance_criteria": [
+        "portar tools/mutate.py y tools/guardrail.py de MeshHarmes con sus tests",
+        "portar agents/rubric.py y agents/agents/mutation_agent.py + agents/prompts/mutation_agent.md, registrados en contracts y cli",
+        "adaptar GATE-4 de certeza a nuestro harness_agent (finish rechaza certeza por debajo de 0.6 y exige 'Certeza: X' en el informe del reviewer) sin romper discard/edit/remove",
+        "el reviewer registra su certeza y un informe sin ella no cierra",
+        "pytest -q y harness gate en verde"
       ],
       "status": "pending",
       "depends_on": []

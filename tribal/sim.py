@@ -30,6 +30,7 @@ from tribal.core.modelos import (
     TipoTile,
 )
 from tribal.culture import beneficios as modulo_beneficios
+from tribal.culture import efecto as modulo_efecto
 from tribal.culture import era as modulo_era
 from tribal.culture import lenguaje, novedad, ramas, social, tradiciones, transmision
 from tribal.culture import propuestas as modulo_propuestas
@@ -2318,6 +2319,11 @@ class Simulacion:
                 ultima=self._ultima_novedad,
                 aporta=self._ultimo_aporte,
             ),
+            #: Efecto conductual (Pugh, Soros & Stanley, 2016): el otro eje de la
+            #: calidad-diversidad, publicado aparte de la novedad y sin índice
+            #: que los funda. Utilidad media aplicada por nodo, portadores vivos
+            #: y su energía; es asociación, no atribución (ver `atribucion`).
+            "efecto": modulo_efecto.reporte(self.grafo, self.mundo, self._utilidad_media()),
             #: Era (RAMAS-EMERGENTES, F3): el resumen narrativo de lo que ya
             #: pasó y los clústeres de los que sale. Sin LLM, `texto` vacío.
             "era": {

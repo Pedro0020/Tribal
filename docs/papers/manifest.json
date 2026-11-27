@@ -247,6 +247,12 @@
     "veredicto_kpi_emergencia": {
       "veredicto": "encaja",
       "motivo": "Justifica separar novedad estructural de calidad/efecto conductual: son dimensiones distintas y no se deben fundir en una nota unica."
+    },
+    "veredicto_qd": {
+      "veredicto": "encaja",
+      "motivo": "Es la fuente de la separacion: los algoritmos quality-diversity reportan diversidad (que region del espacio se ocupa) y calidad (como de bien se hace dentro de ella) a la vez y sin fundirlas. Una cultura puede ser novedosa y no servir para nada, o util y vieja; el motor no debe premiar ninguna de las dos por si misma.",
+      "como_encaja": "tribal/culture/efecto.py publica el eje de calidad medido en la partida (utilidad media aplicada por nodo, portadores vivos y su energia media) con una nota de atribucion; tribal/culture/novedad.py sigue publicando el eje estructural (archivo de formas y distancia Jaccard). resumen() y report culture exponen `novedad` y `efecto` en secciones separadas, sin indice combinado. Tests: tests/test_paper_pugh_2016.py.",
+      "no_sostiene": "No se copian MAP-Elites ni NSLC ni sus experimentos de laberintos, y el efecto medido es asociacion (portadores y su energia), no atribucion causal por nodo: no hay contrafactual ni replicas. No se presenta como metrica validada de emergencia cultural."
     }
   },
   {

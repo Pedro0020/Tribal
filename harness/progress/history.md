@@ -2441,3 +2441,28 @@ EFECTO DEMOSTRADO (capacidad nueva + estabilidad):
 ```
 
 </details>
+
+## PAPER-012 — Pugh, Soros y Stanley (2016) - quality-diversity
+
+- **Cerrada:** 2026-11-27
+- **Verificación:** ./init.sh en verde · 645 passed in 785.54s (0:13:05)
+- **Cambios:** tribal/culture/efecto.py (nuevo: eje conductual), tribal/sim.py (resumen efecto), tribal/cli.py (report culture), tests/test_paper_pugh_2016.py (nuevo, 7 tests), vault/01_PROYECTO/veredicto-pugh-2016.md (nuevo), docs/papers/manifest.json, README, tests/test_cli_run.py
+- **Decisiones:** Quality-diversity se aplica como dos ejes hermanos y nunca como una puntuacion: novedad (huella de PAPER-011 contra el archivo) y efecto (utilidad aplicada, portadores y su energia). El efecto es asociacion medida en la partida, no atribucion causal, y se dice en la propia clave. Con cero portadores el efecto va vacio y no 0.0. Los tests de incentivos se arreglaron para morder de verdad: el de utilidad avanzaba 0 ticks y no detectaba el premio; ahora avanza 200 y cae con la mutacion.
+- **Pendiente:** _(nada)_
+
+<details><summary>Evidencia</summary>
+
+```
+$ uv run python -m agents --json run harness gate
+success: true | ready: true | errors: 0 | warnings: 0 | ENTORNO LISTO
+pytest: 645 passed in 809.60s (0:13:29)
+$ uv run pytest -q -> 1238 passed, 15 skipped
+
+EFECTO DEMOSTRADO (capacidad nueva + estabilidad):
+$ uv run python -m tribal report culture --seed 7 --ticks 600 --json
+  novedad: {distancia_min: 0.0, aporta_estructura: false, archivo: 5,
+              estructura: [arista:lenguaje->simbolico, rama:fuego, ...]}
+  efecto:  {por_nodo: {}, atribucion: asociacion
+```
+
+</details>
