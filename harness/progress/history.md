@@ -2687,3 +2687,35 @@ candidatas; sin restos literales de hominao
 ```
 
 </details>
+
+## PAPER-021 — Wu et al. (2025) - benchmark de memoria a largo plazo
+
+- **Cerrada:** 2026-11-28
+- **Verificación:** ./init.sh en verde · 713 passed in 542.98s (0:09:02)
+- **Certeza del reviewer:** 0.86
+- **Cambios:** tribal/culture/memoria.py (nuevo: benchmark con distractores, top-1/top-k, contradiccion), tribal/cli.py (report memoria), tests/test_paper_wu_2025.py (nuevo, 13 tests), vault/01_PROYECTO/veredicto-wu-2025.md (nuevo), docs/papers/manifest.json, README
+- **Decisiones:** El benchmark de memoria se rediseno tras un rechazo que demostro que era tautologico: 121 de 122 consultas eran subcadena literal y creer al recuerdo tribal no rompia nada. Ahora las preguntas son parafrasis con distractores, se publican top-1 y top-k por separado (85/98 y 98/98) y una mutacion de la guardia rompe el caso de tribu falsa. Se documenta que 12 de los 13 fallos de top-1 son artefacto de la normalizacion por longitud y 1 es ambiguedad real.
+- **Pendiente:** _(nada)_
+
+<details><summary>Evidencia</summary>
+
+```
+VEREDICTO REVIEWER (ronda 2): aprobado | Certeza: 0.86
+$ harness gate -> success=true, ready=true, 0 errors | pytest 713 passed in 547.53s
+$ uv run pytest -q -> 1369 passed, 15 skipped in 630.38s
+
+BLOQUEANTES CERRADOS:
+1. ya no es tautologico: 0/100 consultas son subcadena literal (antes 121/122); 7 distractores con la
+   misma etiqueta que un reclamo real; preguntas parafraseadas.
+2. muerde: parchear leer_detalle para devolver el recuerdo tribal baja el benchmark de 7/7 a 6/7 y
+   falla contradiccion:tribu-falsa:sonda:tribu:desfasada.
+3. publicado top-1 vs top-k: recuperacion 50/59 y 59/59 ; atribucion 35/39 y 39/39 ; total 85/98 y 98/98.
+
+RESTO: sustitucion ejecutada (tradicion_roles_1 apagado en 1711) ; duplicados del diario detectados
+([10, 20]) ; 106 casos (60/39/7), 82 reclamos, 98 consultas.
+
+PRECISION: de 13 fallos de top-1, 12 son artefacto de coincidencias/sqrt(len) y 1 es ambiguedad real
+del diario; el top-k no los sufre. Escrito en README, vault y manifiesto.
+```
+
+</details>

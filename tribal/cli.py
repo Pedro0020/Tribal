@@ -38,6 +38,8 @@ from tribal.culture import graphlets
 from tribal.culture.consulta import consultar
 from tribal.culture.kpi import KPI
 from tribal.culture.kpi import evaluar as evaluar_kpi
+from tribal.culture.memoria import CATEGORIAS as CATEGORIAS_MEMORIA
+from tribal.culture.memoria import evaluar as evaluar_memoria
 from tribal.gate_f1 import (
     MAX_INDIVIDUOS_BARRIDO,
     SEMILLAS_PUERTA,
@@ -80,6 +82,10 @@ from tribal.store.repositorio import BaseInvalida, Repositorio
 #: Ticks por defecto de `report culture`: con 600 la tribu ya comió y el árbol
 #: tiene nodos. La corrida es headless, corta y determinista — ver `_report`.
 TICKS_INFORME = 600
+#: `report memoria` necesita una partida larga: con 600 ticks ningún nodo se
+#: apaga y la rama de sustitución no se ejecuta. A 2000 la semilla 42 pierde
+#: `tradicion_roles_1` en el tick 1711 y el caso existe.
+TICKS_MEMORIA = 2000
 #: Cada cuántos ticks muestrea `report telemetry`: 10 filas para 600 ticks.
 INTERVALO_TELEMETRIA = 60
 #: Columnas del CSV de telemetría, en el orden en que se escriben.
@@ -394,6 +400,44 @@ def build_parser() -> argparse.ArgumentParser:
         help="Sin hilo: la frase se resuelve en el tick. Determinista; para tests.",
     )
     diario.add_argument("--json", action="store_true", help="Diario como un único objeto JSON.")
+
+    memoria = informes.add_parser(
+        "memoria",
+        help="Memoria cultural: recuperación, atribución de origen y contradicciones.",
+        description=(
+            "Corre una partida headless (--ticks, 2000 por defecto) y mide la memoria "
+            "cultural sobre el grafo y el diario: quién descubrió cada nodo y cuándo, "
+            "de quién se aprendió cada rasgo y si dos recuerdos se contradicen. "
+            "Publica top1 (el reclamo bueno es el primero) y topk (está en los tres "
+            "recuperados) por separado. Una sonda tribal que contradice al diario se "
+            "marca; no se elige un valor."
+        ),
+    )
+    memoria.add_argument(
+        "--seed",
+        type=int,
+        default=None,
+        help="Semilla del mundo; manda sobre la del --config (default 42).",
+    )
+    memoria.add_argument(
+        "--ticks",
+        type=int,
+        default=TICKS_MEMORIA,
+        help=f"Ticks a simular (default {TICKS_MEMORIA}: hace falta una partida larga "
+        "para que existan nodos apagados).",
+    )
+    memoria.add_argument(
+        "--config",
+        type=Path,
+        default=None,
+        help="Fichero JSON con los parámetros de la partida (ver docs/config-ejemplo.json).",
+    )
+    memoria.add_argument(
+        "--crisis",
+        action="store_true",
+        help="Simula la crisis (sequía) antes de medir la memoria.",
+    )
+    memoria.add_argument("--json", action="store_true", help="Benchmark como un único objeto JSON.")
 
     base_datos = informes.add_parser(
         "db",
@@ -839,6 +883,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             return _report_telemetry(args)
         if args.report == "diary":
             return _report_diary(args)
+        if args.report == "memoria":
+            return _report_memoria(args)
         if args.report == "db":
             return _report_db(args)
         if args.report == "kpi":
@@ -1328,6 +1374,41 @@ def _report_diary(args: argparse.Namespace) -> int:
     return 0
 
 
+def _report_memoria(args: argparse.Namespace) -> int:
+    """`report memoria`: benchmark de memoria cultural sobre el grafo y el diario.
+
+    La corrida es headless y determinista. El informe no mide reloj de pared:
+    publica ticks, reclamos, consultas y el tope de eventos de transmisión, que
+    es el coste que el benchmark puede reproducir.
+    """
+    try:
+        base = SimConfig.desde_json(args.config) if args.config else SimConfig()
+    except (OSError, ValueError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+
+    seed = base.seed if args.seed is None else args.seed
+    if args.ticks <= 0:
+        print("error: --ticks debe ser mayor que 0", file=sys.stderr)
+        return 2
+
+    config = replace(base, seed=seed, crisis=base.crisis or args.crisis)
+    simulacion = run_sim(
+        args.ticks, seed, headless=True, individuos=config.individuos, config=config
+    )
+    informe: dict[str, Any] = {
+        "seed": seed,
+        "ticks": args.ticks,
+        "crisis": config.crisis,
+        **evaluar_memoria(simulacion.grafo, simulacion.diario, simulacion.transmision),
+    }
+    if args.json:
+        print(json.dumps(informe, ensure_ascii=True))
+    else:
+        print(_texto_memoria(informe))
+    return 0
+
+
 def _report_db(args: argparse.Namespace) -> int:
     """`report db`: recuentos de una partida escrita con `run --db`.
 
@@ -1698,6 +1779,37 @@ def _texto_diario(informe: dict[str, Any]) -> str:
         quien = entrada["individuo_id"] if entrada["individuo_id"] is not None else "-"
         texto = entrada["texto"] or "(sin narracion)"
         lineas.append(f"  {entrada['tick']:>5}  {entrada['tipo']:<18} ind {quien:<3} {texto}")
+    return "\n".join(lineas)
+
+
+def _texto_memoria(informe: dict[str, Any]) -> str:
+    lineas = [f"memoria cultural  seed {informe['seed']}  ticks {informe['ticks']}"]
+
+    def linea(nombre: str, metricas: dict[str, Any]) -> str:
+        tasa = "None" if metricas["tasa"] is None else f"{metricas['tasa'] * 100:.1f}%"
+        texto = f"  {nombre:<14}{metricas['aciertos']}/{metricas['casos']}  {tasa}"
+        if metricas["consultadas"]:
+            texto += (
+                f"  top1 {metricas['top1']}/{metricas['consultadas']}"
+                f"  topk {metricas['topk']}/{metricas['consultadas']}"
+            )
+        if metricas["abstenciones"]:
+            texto += f"  abst {metricas['abstenciones']}"
+        return texto
+
+    for categoria in CATEGORIAS_MEMORIA:
+        lineas.append(linea(categoria, informe["categorias"][categoria]))
+    lineas.append(linea("total", informe["total"]))
+    lineas.append(
+        f"  reclamos {informe['reclamos']}  consultas {informe['consultas']}  "
+        f"coste {informe['coste']['casos']} casos / "
+        f"{informe['coste']['max_atribucion']} eventos de transmision"
+    )
+    for contradiccion in informe["contradicciones"]:
+        detalles = ", ".join(
+            f"{reclamo['fuente']} tick {reclamo['tick']}" for reclamo in contradiccion["reclamos"]
+        )
+        lineas.append(f"  contradiccion {contradiccion['clave']}: {detalles}")
     return "\n".join(lineas)
 
 

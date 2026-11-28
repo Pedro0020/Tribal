@@ -474,7 +474,22 @@
     "status": "descargado",
     "path": "docs\\papers\\pdf\\wu-2025.pdf",
     "url_used": "https://arxiv.org/pdf/2410.10813",
-    "motivo": "749169 bytes"
+    "motivo": "749169 bytes",
+    "metadata_verificados": {
+      "titulo": true,
+      "autores": true,
+      "anio": true,
+      "doi": false,
+      "fuente": "docs/papers/md/wu-2025.md L39 ('Published as a conference paper at ICLR 2025'), L41-42 (titulo: 'LONGMEMEVAL: BENCHMARKING CHAT ASSIST- / ANTS ON LONG-TERM INTERACTIVE MEMORY'), L44 (autores: Di Wu, Hongwei Wang, Wenhao Yu, Yuwei Zhang, Kai-Wei Chang y Dong Yu) y L1-38 (sello lateral del PDF: arXiv:2410.10813v2 [cs.CL] 4 Mar 2025). La copia no imprime DOI: doi=false.",
+      "arxiv": "2410.10813",
+      "anio_copia": "2025 (ICLR 2025)"
+    },
+    "veredicto_memoria": {
+      "veredicto": "encaja_parcial",
+      "motivo": "LongMemEval mide la memoria a largo plazo con preguntas y respuesta esperada, separando extraccion de informacion, razonamiento temporal y actualizacion de conocimiento, y encuentra que recuperar un recuerdo no demuestra que sea cierto. Eso justifica un benchmark interno de memoria cultural sobre el grafo, el diario y la transmision: quien descubrio cada nodo y cuando, de quien se aprendio cada rasgo y cuando dos recuerdos se contradicen. Se adopta la forma (casos con respuesta esperada y metrica por categoria), no sus cifras ni sus 500 preguntas.",
+      "como_encaja": "tribal/culture/memoria.py convierte grafo, diario y ultimos eventos de transmision en `Reclamo`s con fuente y tick, y los recupera con solapamiento de terminos ponderado por IDF (coseno como desempate) sobre el mismo `IndiceRecuerdos` del contexto. `BenchmarkMemoria` genera preguntas reformuladas con distractores y publica `top1` (el reclamo bueno es el primero), `topk` (esta en los tres recuperados), abstenciones y tasa por categoria (`None` sin casos). La partida por defecto es la semilla 42 a 2000 ticks para que exista un nodo apagado y se ejecute la sustitucion. La sonda tribal que desfasa un hito se marca con sus dos fuentes y `resolver()`/`leer()` devuelven `None`; una sonda que coincide no se marca. El test `test_un_leer_que_cree_a_la_tribu_rompe_el_benchmark` muta `leer()` para creer a la tribu y comprueba que el caso falla. Tests: tests/test_paper_wu_2025.py.",
+      "no_sostiene": "No se copian las 500 preguntas, las cinco habilidades ni las cifras de caida del 30-60 %: esas miden asistentes de chat sobre historiales de usuario. Tribal genera los casos desde una partida sintetica con semilla fija (grafo y diario del motor), sin ground truth humano, y no presenta la tasa como validacion del paper. La sonda de contradiccion y los distractores son controles declarados, no observaciones de la partida. De los 13 fallos de top1 sobre 98 recuperaciones, 12 son artefacto de la normalizacion por longitud del puntuador y 1 es ambiguedad real del diario (muerte_ancestro repetido); el topk no los sufre."
+    }
   },
   {
     "id": "willard-louf-2023",

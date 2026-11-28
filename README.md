@@ -1,10 +1,10 @@
 # 🏹 Tribal
 
 ![Python](https://img.shields.io/badge/Python-3.12+-blue?logo=python&logoColor=white)
-![Version](https://img.shields.io/badge/Version-0.1.66-green)
+![Version](https://img.shields.io/badge/Version-0.1.67-green)
 ![Author](https://img.shields.io/badge/Author-Pedro0020-blueviolet)
 
-**Versión:** 0.1.66
+**Versión:** 0.1.67
 
 > Una banda de homínidos despierta en un mundo hostil sin nada y, generación tras generación, **la civilización aparece sola**.
 
@@ -582,6 +582,55 @@ seed 42  ticks 600  llm stub  entradas 5  narradas 5  dialogos 0
 `--last`, `--config`, `--crisis`, `--llm` y `--llm-sincrono`) y publica las
 últimas `--last` entradas (5 por defecto). Todavía no lee una partida
 persistida: cuando exista `tribu.db` leerá la tabla `diario`.
+
+## Memoria cultural: recuperación, origen y contradicciones
+
+`report memoria` mide la memoria cultural sobre el grafo, el diario y los
+últimos eventos de transmisión (`tribal/culture/memoria.py`). Genera casos con
+respuesta esperada en tres categorías: **recuperación** (quién descubrió cada
+nodo, cuándo nació y si sigue vigente), **atribución** (de qué nodos nace una
+combinación, de qué fuente viene un recuerdo y de quién se aprendió un rasgo) y
+**contradicción temporal** (dos recuerdos de la misma clave con ticks
+distintos). Publica aciertos, fallos y tasa por categoría; sin casos, la tasa es
+`None`, no `0.0`.
+
+La consulta no copia el registro: reformula («¿Quién fue el autor de Fricción?»)
+y compite contra **distractores** con título y clave parecidos. Por eso el
+informe separa `top1` (el reclamo esperado es el primero) de `topk` (está entre
+los tres recuperados). `acierto` significa que el reclamo esperado apareció en
+el top-3 y que `leer()` filtró por su clave exacta; no se presenta como si
+fuera un top-1. De los 13 fallos de top-1, 12 son artefacto de la normalización
+por longitud del puntuador (`coincidencias / sqrt(len(tokens))`: el reclamo
+real, más largo, pierde contra el distractor aunque comparta los términos) y 1
+es ambigüedad real del diario (`muerte_ancestro` repetido); el top-k no los
+sufre.
+
+La regla es la de Wu et al. (2025, LongMemEval): recuperar un recuerdo no
+demuestra que sea cierto. Una sonda tribal que contradice al diario se publica
+con sus dos fuentes y `resolver()`/`leer()` devuelven `None`; una sonda que
+coincide no se marca solo por venir de la tribu. El test
+`test_un_leer_que_cree_a_la_tribu_rompe_el_benchmark` sustituye `leer()` por uno
+que devuelve el recuerdo tribal y comprueba que el caso falla. El detalle y lo
+que no sostiene el paper están en
+[`veredicto-wu-2025.md`](vault/01_PROYECTO/veredicto-wu-2025.md).
+
+```bash
+uv run python -m tribal report memoria --json
+uv run python -m tribal report memoria --seed 42 --ticks 2000
+```
+
+Salida real (semilla 42, 2000 ticks; a 600 no hay nodos apagados y la rama de
+sustitución no se ejecuta):
+
+```
+memoria cultural  seed 42  ticks 2000
+  recuperacion  60/60  100.0%  top1 50/59  topk 59/59  abst 1
+  atribucion    39/39  100.0%  top1 35/39  topk 39/39
+  contradiccion 7/7  100.0%  abst 1
+  total         106/106  100.0%  top1 85/98  topk 98/98  abst 2
+  reclamos 82  consultas 98  coste 106 casos / 10 eventos de transmision
+  contradiccion hito:primer_fuego: diario tick 2, tribu tick 52
+```
 
 El contrato sale de [`viabilidad-modelo.md`](vault/01_PROYECTO/viabilidad-modelo.md)
 y está implementado en `tribal/llm/candidatas.py` + `decision.py`: el modelo

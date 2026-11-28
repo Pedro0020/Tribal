@@ -180,6 +180,10 @@ class Registro:
     def eventos(self, canal: Canal) -> int:
         return sum(self.cuenta[canal].values())
 
+    def recientes(self) -> tuple[Evento, ...]:
+        """Copia de los últimos eventos, para leerlos sin tocar los agregados."""
+        return tuple(self._ultimos)
+
     def fidelidad(self, canal: Canal) -> float:
         """Fracción de eventos en que el rasgo llegó íntegro (0.0 sin eventos)."""
         total = self.eventos(canal)
