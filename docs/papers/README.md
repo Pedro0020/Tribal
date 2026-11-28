@@ -13,13 +13,14 @@ Directorio de trabajo para la adopción de literatura científica del documento
 | `manifest.json` | Estado por paper: id, DOI, descargado/no_disponible, ruta, motivo | Sí |
 | `README.md` | Este fichero | Sí |
 
-## Estado (2026-11-21)
+## Estado (2026-11-28)
 
-- **19/25** papers con PDF + Markdown.
-- **1 descartado por copia equivocada** — `Dolson et al. (2019) MODES`
-  (`dolson-2019`): el PDF descargado desde arXiv:1908.09890 es «Multi-Granularity
-  Representations of Dialog» (Mehri & Eskenazi), no el paper de MODES. Está en
-  `descartados/` con el motivo en `manifest.json`.
+- **20/25** papers con PDF + Markdown.
+- **1 copia equivocada sustituida** — `Dolson et al. (2019) MODES`
+  (`dolson-2019`): el PDF de arXiv:1908.09890 era «Multi-Granularity
+  Representations of Dialog» (Mehri & Eskenazi) y sigue en `descartados/` con
+  su motivo. La copia buena es el manuscrito aceptado (NSF PAR 10104628,
+  `pdf/dolson-2019-modes.pdf`), con título, autores, año y DOI verificados.
 - **5 sin copia legal automatizable** — `Grimm 2005`, `Henrich & Boyd 1998`,
   `Bedau 1997`, `Grimm 2006`, `Kennedy 2019`. Sus features
   `PAPER-002/006/010/015/018` se han **descartado del backlog** (`harness discard`)

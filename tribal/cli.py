@@ -973,6 +973,9 @@ def _report(args: argparse.Namespace) -> int:
         #: conductual medida. No hay índice que los funda.
         "novedad": resumen["novedad"],
         "efecto": resumen["efecto"],
+        #: Trayectoria (Dolson et al., 2019): la serie temporal y su pendiente.
+        #: La foto del último tick no dice si el sistema dejó de producir.
+        "trayectoria": resumen["trayectoria"],
     }
     if args.json:
         print(json.dumps(informe, ensure_ascii=True))
@@ -1437,6 +1440,7 @@ def _llm_eval(args: argparse.Namespace) -> int:
 def _texto_cultura(informe: dict[str, Any]) -> str:
     novedad = informe["novedad"]
     efecto = informe["efecto"]
+    trayectoria = informe["trayectoria"]
     lineas = [
         f"seed {informe['seed']}  ticks {informe['ticks']}",
         f"nodos {len(informe['nodos'])}  aristas {len(informe['aristas'])}  "
@@ -1446,6 +1450,10 @@ def _texto_cultura(informe: dict[str, Any]) -> str:
         #: conductual; no se suman ni se promedian.
         f"novedad  distancia_min {novedad['distancia_min']}  archivo {novedad['archivo']}",
         f"efecto   nodos_con_efecto {len(efecto['por_nodo'])}",
+        #: La trayectoria responde a «¿sigue produciendo?»: pendiente del
+        #: acumulado de patrones no redundantes por 100 ticks.
+        f"trayectoria  estructuras {trayectoria['estructuras']}  "
+        f"pendiente {trayectoria['pendiente']}  veredicto {trayectoria['veredicto']}",
     ]
     lineas.extend(
         f"  {nodo['rama']:<9} {nodo['nivel']}  {nodo['titulo']:<20} "

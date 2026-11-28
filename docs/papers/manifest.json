@@ -260,21 +260,23 @@
     "title": "Dolson et al. (2019) MODES",
     "doi": "10.1162/artl_a_00280",
     "arxiv": null,
-    "status": "descartado",
-    "path": "docs\\papers\\descartados\\dolson-2019.pdf",
-    "url_used": "https://arxiv.org/pdf/1908.09890",
-    "motivo": "El fichero descargado no es MODES: el Markdown de la copia es 'Multi-Granularity Representations of Dialog' (Shikib Mehri y Maxine Eskenazi, arXiv:1908.09890), no 'The MODES Toolbox'. Movido a descartados/ el 2026-11-21; no se puede evaluar el paper con esta copia.",
+    "status": "descargado",
+    "path": "docs\\papers\\pdf\\dolson-2019-modes.pdf",
+    "url_used": "https://par.nsf.gov/servlets/purl/10104628",
+    "motivo": "manuscrito aceptado (NSF PAR 10104628, 817101 bytes). La copia anterior (arXiv:1908.09890) era otro paper y sigue en descartados/dolson-2019.pdf con su motivo; esta copia si es MODES y sustituye a aquella.",
     "doi_link": "https://doi.org/10.1162/artl_a_00280",
     "metadata_verificados": {
-      "titulo": false,
-      "autores": false,
-      "anio": false,
-      "doi": false,
-      "fuente": "docs/papers/descartados/dolson-2019.md L1-4: el contenido es otro trabajo; no coincide con el titulo, autores ni DOI de MODES"
+      "titulo": true,
+      "autores": true,
+      "anio": true,
+      "doi": true,
+      "fuente": "docs/papers/md/dolson-2019.md L1-65: 'The MODES Toolbox: Measurements of Open-Ended Dynamics in Evolving Systems', Emily L. Dolson, Anya E. Vostinar, Michael J. Wiser y Charles Ofria, Artificial Life 25:50-73 (2019), doi:10.1162/artl_a_00280 (L65). El titulo consta tambien en los metadatos del PDF."
     },
     "veredicto_kpi_emergencia": {
-      "veredicto": "no_encaja",
-      "motivo": "Fichero equivocado: no es el paper de MODES, asi que no se puede usar como fuente de novedad/complejidad. Se descarta por la copia, no por el contenido del paper."
+      "veredicto": "encaja",
+      "motivo": "MODES propone medir la dinamica abierta con series temporales (cambio, novedad, complejidad, potencial ecologico) en lugar de una foto del estado final: un sistema puede tener mucha cultura acumulada y haber dejado de producir formas nuevas. Esa es la pregunta que el KPI de emergencia no respondia.",
+      "como_encaja": "tribal/culture/trayectoria.py anota cada 10 ticks novedad (archivo de PAPER-011), complejidad (tamano de la huella de clusters y aristas) y potencial ecologico (clusters con un portador vivo de la tecnica); publica la pendiente del acumulado de patrones no redundantes por 100 ticks, que vale 0 cuando la produccion se estanca. La serie viaja con la partida y sale en resumen() y report culture.",
+      "no_sostiene": "Las metricas concretas de MODES (actividad evolutiva, entropia de componentes, comparacion con shadow runs) no se copian: Tribal no tiene genomas comparables en el grafo cultural ni corrida sombra. La adaptacion mide forma del grafo y nichos ocupados, no emergencia cultural validada."
     }
   },
   {

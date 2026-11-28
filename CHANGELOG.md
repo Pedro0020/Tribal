@@ -12,6 +12,7 @@ añade aquí una entrada por cada feature cerrada del arnés.
 
 ### Añadido
 
+- trayectorias de novedad y deteccion de estancamiento (PAPER-013)
 - guardrail de mutacion y gate de certeza (UPSTREAM-001)
 
 ## [Unreleased] — 2026-11-27

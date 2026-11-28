@@ -1,10 +1,10 @@
 # 🏹 Tribal
 
 ![Python](https://img.shields.io/badge/Python-3.12+-blue?logo=python&logoColor=white)
-![Version](https://img.shields.io/badge/Version-0.1.60-green)
+![Version](https://img.shields.io/badge/Version-0.1.61-green)
 ![Author](https://img.shields.io/badge/Author-Pedro0020-blueviolet)
 
-**Versión:** 0.1.60
+**Versión:** 0.1.61
 
 > Una banda de homínidos despierta en un mundo hostil sin nada y, generación tras generación, **la civilización aparece sola**.
 
@@ -839,6 +839,21 @@ ya existía). El motor no premia ninguna de las dos: la saliencia solo sube por
 hitos narrativos, no por novedad ni por utilidad
 (`vault/01_PROYECTO/veredicto-pugh-2016.md`).
 
+La **trayectoria** responde a la pregunta que ninguna foto responde: ¿sigue
+produciendo el sistema formas nuevas o se quedó quieto? Dolson, Vostinar, Wiser
+& Ofria (2019) proponen sus medidas como series temporales, y
+`tribal/culture/trayectoria.py` anota cada 10 ticks la novedad del archivo, la
+complejidad (tamaño de la huella: clústeres más aristas entre clústeres) y los
+nichos ocupados (clústeres con una técnica con efecto cuyo portador sigue vivo).
+Publica el acumulado de patrones no redundantes y su **pendiente en la última
+ventana, por 100 ticks**: 0 = dejó de producir formas, positiva = sigue
+produciendo, y `None` mientras no haya dos ventanas. Con semilla 42, 12
+individuos y crisis durante 1200 ticks la tribu produce sus 7 formas distintas
+en los primeros ~50 ticks y pasa los 1150 restantes sin ninguna:
+`pendiente 0.0`, `veredicto estanca`, aunque la complejidad suba de 3 a 9
+(`vault/01_PROYECTO/veredicto-dolson-2019.md`). La serie está acotada a 300
+muestras y viaja con la partida guardada.
+
 El árbol sigue decidiendo el nivel: una práctica solo descubre el siguiente
 escalón si sus prerrequisitos están activos, y como mucho nace **un nodo por
 tick**. En calma, la lítica, el fuego, el lenguaje y el símbolo se recorren
@@ -882,7 +897,7 @@ nada con lo que lo sostiene. El mecanismo está probado en
 
 ```bash
 uv run python -m tribal report culture             # legible
-uv run python -m tribal report culture --json      # nodos, pct_fuera_seed, novedad y efecto
+uv run python -m tribal report culture --json      # nodos, pct_fuera_seed, novedad, efecto y trayectoria
 uv run python -m tribal report culture --seed 7 --ticks 900 --crisis
 ```
 

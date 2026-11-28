@@ -76,6 +76,7 @@ CLAVES = {
     "nivel_max",
     "novedad",
     "efecto",
+    "trayectoria",
     "memoria",
     "saliencia",
     "diario",

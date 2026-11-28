@@ -2499,3 +2499,37 @@ MUTACION REAL: era.py -> 1 killed, 0 survived, 100.0% ; hash identico antes/desp
 ```
 
 </details>
+
+## PAPER-013 — Dolson et al. (2019) - MODES: medidas de dinamica abierta
+
+- **Cerrada:** 2026-11-28
+- **Verificación:** ./init.sh en verde · 657 passed in 499.04s (0:08:19)
+- **Certeza del reviewer:** 0.9
+- **Cambios:** tribal/culture/trayectoria.py (nuevo: serie acotada, pendiente de formas nuevas), tribal/sim.py (registro por tick y persistencia), tribal/cli.py (report culture), tests/test_paper_dolson_2019.py (nuevo), vault/01_PROYECTO/veredicto-dolson-2019.md (nuevo), docs/papers/manifest.json (copia correcta), README
+- **Decisiones:** La trayectoria se muestrea cada 10 ticks con tope 300 y guarda novedad, complejidad (tamano de la huella, no numero de nodos), potencial ecologico (clusteres con nodo con efecto y portador vivo) y formas acumuladas. El estancamiento se mide como pendiente de formas nuevas por 100 ticks en la ultima ventana, y sin dos ventanas es None. La copia anterior del paper era otro articulo y se sustituyo por el manuscrito aceptado del NSF PAR, verificando metadatos en el PDF. Hallazgo: 7 formas en 1200 ticks, todas en los primeros ~50, con complejidad y nichos subiendo: el grafo crece, la cultura no.
+- **Pendiente:** _(nada)_
+
+<details><summary>Evidencia</summary>
+
+```
+VEREDICTO REVIEWER (ronda 2): aprobado  |  Certeza: 0.9
+$ harness gate -> success=true, ready=true, 0 errors | pytest 657 passed in 488.17s
+$ uv run pytest -q -> 1313 passed, 15 skipped
+
+BLOQUEANTES CERRADOS (mutacion -> test que cae, restaurado con hash identico):
+- complejidad = len(nodos) -> test_la_complejidad_del_motor_es_la_huella_no_el_numero_de_nodos (assert 3 == 2)
+- contar(True) -> test_el_acumulado_solo_cuenta_formas_nuevas (4 != 1)
+- datos[trayectoria] -> test_un_volcado_viejo_sin_trayectoria_reanuda_con_defecto (KeyError)
+- contador viejo (_ultimo_aporte is True) -> pierde la primera forma
+
+CIFRA CORREGIDA: archivo de novedad 7 huellas = estructuras 7 (antes se publicaba 6)
+HALLAZGO INTACTO (seed 42, 12 individuos, crisis, 1200 ticks):
+  serie[0] = [10, 0.0, 3, 0, 3] ; serie[-1] = [1200, 0.0, 9, 3, 7]
+  primera ventana 4.0/100 ; ultima 0.0/100 ; pendiente 0.0 ; cambio -4.0
+  complejidad 3 -> 9 ; nichos 0 -> 3 -> la cultura engorda sin producir formas nuevas
+
+METADATOS del PDF real (MODES, 25 paginas, Artificial Life 25:50-73, 2019, doi 10.1162/artl_a_00280)
+DETERMINISMO: dos report culture --json --ticks 300 con hash identico
+```
+
+</details>

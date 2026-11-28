@@ -32,7 +32,7 @@ from tribal.core.modelos import (
 from tribal.culture import beneficios as modulo_beneficios
 from tribal.culture import efecto as modulo_efecto
 from tribal.culture import era as modulo_era
-from tribal.culture import lenguaje, novedad, ramas, social, tradiciones, transmision
+from tribal.culture import lenguaje, novedad, ramas, social, tradiciones, transmision, trayectoria
 from tribal.culture import propuestas as modulo_propuestas
 from tribal.culture import relato as modulo_relato
 from tribal.culture.arbol import Nodo
@@ -225,6 +225,12 @@ class Simulacion:
         self.novedad = novedad.ArchivoNovedad()
         self._ultima_novedad: float | None = None
         self._ultimo_aporte: bool | None = None
+        #: Trayectoria (Dolson et al., 2019): serie acotada de novedad,
+        #: complejidad y nichos ocupados, más el acumulado de patrones no
+        #: redundantes. Sin ella solo se vería una foto del último tick, y un
+        #: sistema que dejó de producir novedad puede seguir teniendo un grafo
+        #: grande.
+        self.trayectoria = trayectoria.Trayectoria()
         #: Fidelidad de la transmisión por evento y canal (Lewis & Laland, 2012):
         #: cada intento de enseñar o imitar deja su resultado. Viaja con la
         #: partida guardada para que reanudar no reinicie la cuenta.
@@ -680,6 +686,10 @@ class Simulacion:
             "novedad_archivo": self.novedad.a_contadores(),
             "novedad_ultima": self._ultima_novedad,
             "novedad_aporta": self._ultimo_aporte,
+            # Claves nuevas desde PAPER-013: la serie temporal viaja con la
+            # partida para que reanudar 300 + 300 dé la misma trayectoria que
+            # 600 seguidos, incluido el acumulado de patrones nuevos.
+            "trayectoria": self.trayectoria.a_contadores(),
         }
 
     def _aplicar_contadores(self, datos: dict[str, Any]) -> None:
@@ -828,6 +838,9 @@ class Simulacion:
         self.novedad = novedad.ArchivoNovedad.desde_contadores(datos.get("novedad_archivo"))
         self._ultima_novedad = datos.get("novedad_ultima")
         self._ultimo_aporte = datos.get("novedad_aporta")
+        # Clave nueva desde PAPER-013: una partida guardada antes arranca con la
+        # serie vacía y su primer tramo sin datos, como una partida nueva.
+        self.trayectoria = trayectoria.Trayectoria.desde_contadores(datos.get("trayectoria"))
 
     @classmethod
     def reanudar(
@@ -1629,12 +1642,34 @@ class Simulacion:
         y antes de guardar. La distancia se toma contra el archivo previo: el
         primer tick no tiene denominador (`None`); a partir de ahí, `aporta`
         solo es True si la huella cambió (más de lo mismo no es estructura
-        nueva). Después se archiva la huella si no estaba ya.
+        nueva). Después se archiva la huella si no estaba ya: el retorno de
+        `registrar` —que incluye la primera forma, cuyo `aporta` es `None`— es
+        lo que cuenta la trayectoria.
         """
         actual = novedad.descriptor(self.grafo)
         self._ultima_novedad = self.novedad.novedad(actual)
         self._ultimo_aporte = None if self._ultima_novedad is None else self._ultima_novedad > 0.0
-        self.novedad.registrar(actual)
+        registrada = self.novedad.registrar(actual)
+        self._medir_trayectoria(actual, registrada)
+
+    def _medir_trayectoria(self, actual: frozenset[str], registrada: bool) -> None:
+        """Suma la forma registrada y, cada `trayectoria.TICKS_MUESTREO`, la anota.
+
+        El acumulado se lleva en todos los ticks y solo sube cuando el archivo
+        ganó una forma nueva: archivar una huella repetida devuelve `False` y no
+        cuenta. Los nichos ocupados solo se calculan cuando el tick entra en la
+        serie, porque recorrer nodos y portadores no hace falta para saber si la
+        huella cambió.
+        """
+        self.trayectoria.contar(registrada)
+        if not self.trayectoria.toca(self.mundo.tick):
+            return
+        self.trayectoria.observar(
+            self.mundo.tick,
+            novedad=self._ultima_novedad,
+            complejidad=len(actual),
+            potencial_ecologico=trayectoria.potencial_ecologico(self.grafo, self.mundo),
+        )
 
     def _en_crisis(self) -> bool:
         """True mientras dure la sequía: sin límite (`sequia_ticks=0`) o hasta su tick."""
@@ -2319,6 +2354,12 @@ class Simulacion:
                 ultima=self._ultima_novedad,
                 aporta=self._ultimo_aporte,
             ),
+            #: Trayectoria (Dolson et al., 2019): la serie temporal de novedad,
+            #: complejidad y nichos ocupados, con la pendiente del acumulado de
+            #: patrones no redundantes. `pendiente` en estructuras nuevas por
+            #: 100 ticks: 0 significa que la cultura dejó de producir formas
+            #: distintas; `None`, que la partida aún no tiene dos ventanas.
+            "trayectoria": self.trayectoria.a_json(),
             #: Efecto conductual (Pugh, Soros & Stanley, 2016): el otro eje de la
             #: calidad-diversidad, publicado aparte de la novedad y sin índice
             #: que los funda. Utilidad media aplicada por nodo, portadores vivos
