@@ -25,6 +25,14 @@ from typing import Any
 
 from tribal import __version__
 from tribal import reset as modulo_reset
+from tribal.calibracion import (
+    CANDIDATAS_CALIBRACION,
+    MUESTREO_SEMILLA,
+    SEMILLAS_CALIBRACION,
+    TICKS_F1_CALIBRACION,
+    TICKS_F2_CALIBRACION,
+)
+from tribal.calibracion import calibrar as calibrar_abc
 from tribal.config import MAX_INDIVIDUOS, MIN_INDIVIDUOS, SimConfig
 from tribal.culture import graphlets
 from tribal.culture.consulta import consultar
@@ -646,6 +654,61 @@ def build_parser() -> argparse.ArgumentParser:
         "--json", action="store_true", help="Cribado y factorial como un único objeto JSON."
     )
 
+    calibracion = informes.add_parser(
+        "calibracion",
+        help="ABC por rechazo contra varios patrones simultáneos (De Visscher et al.).",
+        description=(
+            "Muestrea un prior acotado de N, movilidad y familias y puntúa cada "
+            "candidata contra seis patrones a la vez: población final, muertes, "
+            "pct_fuera_seed, pct_emergentes, div% y nodos activos. Una candidata "
+            "que solo reproduce el porcentaje de nodos no previstos se rechaza "
+            "aunque su distancia salga buena. No es ABC completo: no hay "
+            "posterior ni verificación predictiva, y la referencia es "
+            "pseudo-observada por el propio motor."
+        ),
+    )
+    calibracion.add_argument(
+        "--seeds",
+        default=f"{SEMILLAS_CALIBRACION[0]}-{SEMILLAS_CALIBRACION[-1]}",
+        help=(
+            "Semillas a correr: `1-2`, `1,3,5` o una mezcla "
+            f"(default {SEMILLAS_CALIBRACION[0]}-{SEMILLAS_CALIBRACION[-1]})."
+        ),
+    )
+    calibracion.add_argument(
+        "--candidatas",
+        type=int,
+        default=CANDIDATAS_CALIBRACION,
+        help=f"Candidatas a muestrear del prior, 1-100 (default {CANDIDATAS_CALIBRACION}).",
+    )
+    calibracion.add_argument(
+        "--muestreo-semilla",
+        type=int,
+        default=MUESTREO_SEMILLA,
+        help=f"Semilla del muestreo del prior (default {MUESTREO_SEMILLA}).",
+    )
+    calibracion.add_argument(
+        "--ticks-f1",
+        type=int,
+        default=TICKS_F1_CALIBRACION,
+        help=f"Ticks del barrido F1 por corrida (default {TICKS_F1_CALIBRACION}).",
+    )
+    calibracion.add_argument(
+        "--ticks-f2",
+        type=int,
+        default=TICKS_F2_CALIBRACION,
+        help=f"Ticks de la puerta F2 por corrida (default {TICKS_F2_CALIBRACION}).",
+    )
+    calibracion.add_argument(
+        "--llm",
+        choices=("off", "stub", "script"),
+        default="script",
+        help="Capa LLM de la puerta F2: `script` (guion determinista, default), `stub` u `off`.",
+    )
+    calibracion.add_argument(
+        "--json", action="store_true", help="Calibración como un único objeto JSON."
+    )
+
     export = sub.add_parser("export", help="Exporta el grafo a Markdown para Obsidian.")
     export_sub = export.add_subparsers(dest="export", required=True)
     obsidian = export_sub.add_parser(
@@ -769,6 +832,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             return _report_sensibilidad(args)
         if args.report == "cribado":
             return _report_cribado(args)
+        if args.report == "calibracion":
+            return _report_calibracion(args)
         if args.report == "telemetry":
             return _report_telemetry(args)
         if args.report == "diary":
@@ -1443,6 +1508,34 @@ def _report_cribado(args: argparse.Namespace) -> int:
             ticks_f1=args.ticks_f1,
             ticks_f2=args.ticks_f2,
             ticks_factorial=args.ticks_factorial,
+            llm=args.llm,
+        )
+    except (ValueError, OSError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+
+    if args.json:
+        print(json.dumps(tabla.a_json(), ensure_ascii=True))
+    else:
+        print(tabla.texto())
+    return 0
+
+
+def _report_calibracion(args: argparse.Namespace) -> int:
+    """`report calibracion`: ABC por rechazo contra seis patrones a la vez.
+
+    La referencia es pseudo-observada por el propio motor; el informe lo dice.
+    El JSON no lleva el tiempo real, para que dos ejecuciones con los mismos
+    flags coincidan byte a byte.
+    """
+    try:
+        semillas = parsear_semillas(args.seeds)
+        tabla = calibrar_abc(
+            semillas,
+            candidatas=args.candidatas,
+            muestreo_semilla=args.muestreo_semilla,
+            ticks_f1=args.ticks_f1,
+            ticks_f2=args.ticks_f2,
             llm=args.llm,
         )
     except (ValueError, OSError) as exc:

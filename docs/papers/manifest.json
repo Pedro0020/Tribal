@@ -398,7 +398,20 @@
     "path": "docs\\papers\\pdf\\de-visscher-2024.pdf",
     "url_used": "https://biblio.ugent.be/publication/01HKMGBXPGYQP39C9JWRZ3K7WX/file/01HKQ1CW4QHYWKJJ6FPWW57ZNH.pdf",
     "motivo": "2490033 bytes (openalex/directo)",
-    "doi_link": "https://doi.org/10.1016/j.envsoft.2023.105905"
+    "doi_link": "https://doi.org/10.1016/j.envsoft.2023.105905",
+    "metadata_verificados": {
+      "titulo": true,
+      "autores": true,
+      "anio": true,
+      "doi": true,
+      "fuente": "docs/papers/md/de-visscher-2024.md L1-3 (título: 'A critical review of common pitfalls and guidelines to effectively infer parameters of agent-based models using Approximate Bayesian Computation') y L5 (autores: Lander De Visscher, Bernard De Baets y Jan M. Baetens). La copia es el preprint aceptado: no imprime año ni DOI, así que el año 2024 se verificó en el CreationDate del PDF (D:20240109) y el DOI 10.1016/j.envsoft.2023.105905 en la ficha Crossref del editor (Environmental Modelling & Software 172, 105905)."
+    },
+    "veredicto_abc": {
+      "veredicto": "encaja",
+      "motivo": "El paper revisa el uso de ABC con ABM y exige calcular la distancia sobre un vector de estadísticas resumen, no sobre un solo número, porque las estadísticas poco informativas sesgan la inferencia. Tribal no tiene datos empíricos de una tribu paleolítica, así que no infiere el mundo real: implementa ABC por rechazo sobre un conjunto pseudo-observado por el propio motor y puntúa cada candidata contra seis patrones simultáneos (población final, muertes, pct_fuera_seed, pct_emergentes, div% y nodos activos).",
+      "como_encaja": "tribal/calibracion.py muestrea un prior acotado de N, movilidad y familias, mide cada candidata con las dos puertas y calcula una distancia media normalizada por tolerancia. Una candidata solo se acepta si cumple al menos 3 de 6 patrones, no se apoya únicamente en pct_fuera_seed y su distancia conjunta no supera 1. `report calibracion` publica candidatas, aceptadas, motivos y coste real.",
+      "no_sostiene": "No es ABC completo: no hay posterior, muestreo secuencial, regresión ni verificación predictiva. La referencia es sintética, no una observación arqueológica, y por eso el resultado se presenta como demostración del método, no como calibración del mundo real."
+    }
   },
   {
     "id": "larooij-tornberg-2025",

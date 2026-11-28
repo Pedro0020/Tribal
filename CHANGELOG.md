@@ -12,6 +12,7 @@ añade aquí una entrada por cada feature cerrada del arnés.
 
 ### Añadido
 
+- calibracion multi-patron sin ajuste tramposo (PAPER-019)
 - cribado y factorial encadenados (PAPER-017)
 - ODD de Tribal y discrepancias documentadas (PAPER-016)
 - graphlets tipados contra arbol inicial y nulo (PAPER-014)

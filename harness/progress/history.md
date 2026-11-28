@@ -2631,3 +2631,31 @@ Sin Sobol ni varianza explicada: declarado.
 ```
 
 </details>
+
+## PAPER-019 — De Visscher et al. (2024) - ABC para ABM
+
+- **Cerrada:** 2026-11-28
+- **Verificación:** ./init.sh en verde · 690 passed in 563.19s (0:09:23)
+- **Certeza del reviewer:** 0.87
+- **Cambios:** tribal/calibracion.py (nuevo: 6 patrones, distancia conjunta, ABC por rechazo, prohibicion), tribal/cli.py (report calibracion), tests/test_paper_de_visscher_2024.py (nuevo, 13 tests), vault/01_PROYECTO/veredicto-de-visscher-2024.md (nuevo), docs/papers/manifest.json, README
+- **Decisiones:** Se calibra contra seis patrones simultaneos (poblacion, muertes, pct_fuera_seed, pct_emergentes, div_pct, nodos activos) con tolerancias declaradas y distancia media normalizada, umbral 1.0 y minimo 3/6. Es ABC por rechazo, no ABC completo: no hay posterior ni verosimilitud y la referencia es sintetica del propio motor, y asi se publica. La prohibicion del criterio 3 exige al menos un patron estructural: una candidata que solo acierta el porcentaje de nodos no previstos se rechaza aunque su distancia sea baja.
+- **Pendiente:** _(nada)_
+
+<details><summary>Evidencia</summary>
+
+```
+VEREDICTO REVIEWER (ronda 2): aprobado | Certeza: 0.87
+$ harness gate -> success=true, 689 passed in 525.53s
+$ uv run pytest -q -> 1345 passed, 15 skipped
+
+SEIS MUTACIONES CAEN, cada una en su test:
+- umbral 1.0->2.0 -> test_el_umbral_conjunto_es_uno ; 1.0->1.2 y 1.0->0.5 -> test_el_umbral_esta_clavado_en_uno
+- fmean->max -> test_la_distancia_es_la_media_no_el_maximo (+ minimo)
+- minimo 3->2 -> test_el_minimo_son_tres_de_seis
+- tolerancias (poblacion 0.15->0.5, pct 8->20, nodos 0.20->0.5) -> test_el_diccionario_exacto_de_tolerancias
+Restauracion byte a byte (sha 9a4fe74d..., 16302 bytes) y calibracion.py intacto desde ronda 1.
+
+VALORES AL BORDE: nodos 107 -> 0.95 aceptada ; nodos 113 -> 1.05 rechazada (distancia
+```
+
+</details>

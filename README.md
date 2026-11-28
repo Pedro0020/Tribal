@@ -1,10 +1,10 @@
 # 🏹 Tribal
 
 ![Python](https://img.shields.io/badge/Python-3.12+-blue?logo=python&logoColor=white)
-![Version](https://img.shields.io/badge/Version-0.1.64-green)
+![Version](https://img.shields.io/badge/Version-0.1.65-green)
 ![Author](https://img.shields.io/badge/Author-Pedro0020-blueviolet)
 
-**Versión:** 0.1.64
+**Versión:** 0.1.65
 
 > Una banda de homínidos despierta en un mundo hostil sin nada y, generación tras generación, **la civilización aparece sola**.
 
@@ -323,6 +323,15 @@ reglas y del azar de la semilla.
   sobre `div%`. Los supervivientes que no son eje se declaran; si no queda
   ninguno, el factorial no corre. No es Sobol: no publica varianza explicada por
   factor.
+- **Calibración ABC contra varios patrones (De Visscher et al., 2024)**:
+  `report calibracion` muestrea un prior acotado de N, movilidad y familias y
+  puntúa cada candidata contra **seis patrones a la vez** (población final,
+  muertes, `pct_fuera_seed`, `pct_emergentes`, `div%` y nodos activos), cada uno
+  con su tolerancia. Una candidata que solo reproduce el porcentaje final de
+  nodos no previstos se rechaza aunque su distancia salga buena: el ajuste
+  necesita al menos un patrón estructural (población, muertes o `div%`). Es ABC
+  por rechazo, no ABC completo (sin posterior ni verificación predictiva), y la
+  referencia es pseudo-observada por el propio motor, no un dato arqueológico.
 - **Telemetría**: `report telemetry` muestrea por intervalo, no por tick; con
   `--db` lee la tabla `telemetria` de una partida guardada y `--csv` la vuelca.
 
