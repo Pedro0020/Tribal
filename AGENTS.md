@@ -92,6 +92,31 @@ cuenta.
 uv run python -m agents --json run harness gate    # lo mismo, vía agente
 ```
 
+### Una corrida completa por estado del árbol
+
+La suite `tests/` tarda ~9 min y el gate entero ~13. Correrla **tres veces por
+feature** (implementer, reviewer, líder) sobre los mismos bytes no añade
+detección: añade trece minutos.
+
+La regla, que no recorta la puerta, recorta la repetición:
+
+1. El **implementer** itera con un subconjunto (`pytest tests/test_x.py` y los
+   cuatro invariantes: `test_divergencia`, `test_final`, `test_cli_run`,
+   `test_kpi`). Antes de reportar, **una** suite completa.
+2. El **reviewer** corre la suite completa y el gate. Es su trabajo y su
+   corrida es la **autoritativa**.
+3. El **líder no corre un gate manual antes de `harness finish`**: `finish` ya
+   ejecuta la puerta (es código, línea 535 de `harness_agent.py`). Añadir una
+   pasada más delante sólo suma trece minutos sobre los mismos bytes.
+   La medición de efecto y las comprobaciones de honestidad se hacen sobre la
+   salida del reviewer y los comandos concretos, no repitiendo la suite.
+4. Si el líder toca un byte después de la corrida del reviewer (una cifra en el
+   README, un informe), lo dice y `finish` vuelve a correr la puerta: eso es lo
+   que la hace fiable.
+
+La suite acotada sirve para **iterar**; nunca para declarar terminado. Un
+informe que diga «pasa» sin la corrida completa se rechaza sin leerlo.
+
 ## Cierre de una feature: versión + commit
 
 Al marcar una feature `done`, el líder cierra el ciclo con `git commit_feature`:
@@ -421,7 +446,7 @@ información, hazlo.
 
 ## Referencia (bajo demanda)
 
-El catálogo — los 24 agentes con su responsabilidad, los workflows por
+El catálogo — los 25 agentes con su responsabilidad, los workflows por
 dominio, GStack, la arquitectura y el vault — vive aparte para no ocupar
 contexto en cada sesión:
 

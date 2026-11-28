@@ -8,6 +8,12 @@ añade aquí una entrada por cada feature cerrada del arnés.
 
 ---
 
+## [Unreleased] — 2026-11-28
+
+### Añadido
+
+- guardrail de mutacion y gate de certeza (UPSTREAM-001)
+
 ## [Unreleased] — 2026-11-27
 
 ### Añadido

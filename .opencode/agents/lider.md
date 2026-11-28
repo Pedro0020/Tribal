@@ -26,7 +26,8 @@ uv run python -m agents --json run harness start --id <FEATURE-ID>
 
 # 4. Delegar → ver tabla abajo
 
-# 5. Cerrar. RECHAZA si init.sh no pasa o si no le das evidencia real.
+# 5. Cerrar. RECHAZA si init.sh no pasa, si no le das evidencia real o si el
+#    informe del reviewer no declara `Certeza: X` >= 0.6 (GATE-4).
 uv run python -m agents --json run harness finish --id <FEATURE-ID> \
   --evidence "<salida literal de make test / init.sh>" \
   --changes "<rutas tocadas>" --decisions "<lo no obvio>"
@@ -148,9 +149,10 @@ success=true                → hecho. Si `data` es dict o lista, formatéalo.
 ```
 
 El caso que más te va a tocar: `harness finish` devuelve `success=false` con
-`needs` cuando no le has dado evidencia, y con `warnings` cuando la puerta está
-en rojo. Ninguno de los dos significa «reintenta con otros argumentos» —
-significa que falta información o que el proyecto no está listo.
+`needs` cuando no le has dado evidencia —o cuando el reviewer no dejó su
+`Certeza: X` ≥ 0.6—, y con `warnings` cuando la puerta está en rojo. Ninguno de
+los dos significa «reintenta con otros argumentos» — significa que falta
+información o que el proyecto no está listo.
 
 El catálogo completo está en `.opencode/agents/orquestador.md`; el ciclo
 detallado, en `skill harness_workflow`.

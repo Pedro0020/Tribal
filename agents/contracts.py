@@ -64,13 +64,18 @@ capas y la división es estricta:
   un LLM editando JSON a mano se equivoca.
 
 Por eso la regla del arnés no es una instrucción sino código:
-`harness.finish()` rechaza cerrar una feature si `./init.sh` no pasa o si no
-se aporta evidencia. No hay forma de saltársela pidiéndoselo al modelo.
+`harness.finish()` rechaza cerrar una feature si `./init.sh` no pasa, si no se
+aporta evidencia o si el informe del reviewer no declara una certeza suficiente
+(GATE-3/GATE-4 de `agents/rubric.py`). No hay forma de saltársela pidiéndoselo
+al modelo.
 
 Recursos del arnés que no tienen dueño en `CONTRACTS`:
 
 - `init.sh` — dueño: el humano; `reviewer` puede endurecerlo (añadir checks).
 - `.opencode/agents/*.md` — cada agente es dueño de su propia definición.
+- `tools/` — herramientas de verificación (mutador, guardrail): código fuente
+  como cualquier otro, lo toca el implementer de la feature que las cambia. El
+  agente `mutation` las EJECUTA y las lee; no las escribe, así que no las posee.
 
 Las tres memorias del proyecto no se solapan, cada una tiene su plazo:
 
@@ -263,6 +268,20 @@ CONTRACTS: dict[str, Contract] = {
         ),
         collaborates=(),
     ),
+    "mutation": Contract(
+        role="Mutation testing y métrica CRAP: ejecuta el mutador y calcula complejidad-cubierta.",
+        can=(
+            "ejecutar tools/mutate.py (mutantes acotados y deterministas) y resumir "
+            "los supervivientes",
+            "calcular CRAP por función con radon y la cobertura de pytest-cov",
+        ),
+        cannot=(
+            "arreglar código o tests — solo reporta",
+            "decidir qué supervivientes son aceptables → reviewer/humano",
+        ),
+        needs=("el módulo objetivo y la suite de tests",),
+        collaborates=("review", "test"),
+    ),
 
     # ── Entrega y entorno ────────────────────────────────────────────────
     "git": Contract(
@@ -448,7 +467,9 @@ CONTRACTS: dict[str, Contract] = {
             "escribir harness/progress/current.md y añadir entradas a harness/progress/history.md",
             "guardar los informes de los subagentes en harness/progress/<agente>-<FEATURE-ID>.md",
             "ejecutar ./init.sh y devolver el veredicto estructurado",
-            "rechazar el cierre de una feature si la puerta no pasa o si no hay evidencia",
+            "rechazar el cierre de una feature si la puerta no pasa, si no hay evidencia, "
+            "si el reviewer la rechazó o si no declara una certeza suficiente "
+            "(GATE-3/GATE-4 de agents/rubric.py)",
         ),
         cannot=(
             "decidir QUÉ feature toca ni cómo implementarla → eso lo razonan los agentes "
@@ -456,6 +477,8 @@ CONTRACTS: dict[str, Contract] = {
             "escribir código del producto → 'refactor' y el implementer",
             "ejecutar los tests por su cuenta → los ejecuta init.sh, o el agente 'test'",
             "cerrar una feature sin evidencia → devuelve needs, nunca la da por buena",
+            "cerrar con certeza por debajo del umbral o sin la línea `Certeza: X` del "
+            "reviewer → devuelve needs; bajar el umbral no es cosa suya",
             "borrar una feature que no está pending o de la que otra depende → discard conserva "
             "el motivo; el grafo se corrige con edit",
         ),

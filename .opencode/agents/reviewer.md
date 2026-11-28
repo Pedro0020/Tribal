@@ -53,6 +53,10 @@ El dueño de `harness/progress/` es el agente `harness`, así que registra así 
    ## Criterios
    (uno por uno: cumplido / no cumplido + evidencia)
 
+   ## Certeza
+   Certeza: 0.9
+   (qué te hace confiar — y qué te haría bajar)
+
    ## Bloqueantes
    (lo que impide aprobar — vacío si aprobado)
 
@@ -60,7 +64,16 @@ El dueño de `harness/progress/` es el agente `harness`, así que registra así 
    (observaciones que no justifican rechazo)
    ```
 
-2. Regístralo con `--content-file`, **nunca** con `--content`: las comillas y
+2. **La línea `Certeza: X` no es decorativa.** `harness finish` la lee (GATE-4
+   de `agents/rubric.py`): sin ella el cierre se rechaza, y con `X < 0.6`
+   también. `X` va en 0-1 (`Certeza: 0.85`, no `85%`) y debe ser tu confianza
+   real, no una nota de cortesía: una feature que se cierra con certeza baja es
+   una ronda que iba a fallar.
+
+   Y si rechazas, dilo en `--verdict rechazado`: `finish` lo lee (GATE-3) y no
+   cierra un informe de rechazo aunque su certeza sea alta.
+
+3. Regístralo con `--content-file`, **nunca** con `--content`: las comillas y
    el no-ASCII se truncan al pasar por PowerShell y el informe llega cortado a
    media frase.
 
@@ -70,7 +83,7 @@ El dueño de `harness/progress/` es el agente `harness`, así que registra así 
      --content-file "$env:TEMP/reviewer-<FEATURE-ID>.md"
    ```
 
-3. Comprueba que `harness/progress/reviewer-<FEATURE-ID>.md` contiene el
+4. Comprueba que `harness/progress/reviewer-<FEATURE-ID>.md` contiene el
    informe **entero**: la última sección («No bloqueante») está y no termina a
    media frase. Si no, se truncó: reescribe el fichero y repite.
 
@@ -95,6 +108,8 @@ entera: añade la regla concreta y sigue.
 
 - Aprobar sin haber ejecutado `harness gate` en esta sesión.
 - Aprobar con tests fallando, aunque el fallo «no tenga que ver».
+- Dejar el informe sin la línea `Certeza: X` o inflar la certeza para que la
+  feature se cierre: `finish` la lee, y mentir ahí es falsear la puerta.
 - Marcar la feature como `done` — eso lo hace el líder con tu aprobación.
   (`harness finish` tampoco te dejaría: rechaza si la puerta está en rojo.)
 - Arreglar tú el código que rechazas. Devuelve el feedback al implementer.

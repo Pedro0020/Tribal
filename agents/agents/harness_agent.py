@@ -16,12 +16,14 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from datetime import date
 from pathlib import Path
 from typing import Any
 
 from agents.core.base_agent import AgentResult, BaseAgent
 from agents.core.registry import register_agent
+from agents.rubric import UMBRAL_CERTEZA
 from agents.tools.process_tool import run_command
 
 VALID_STATUS = ("pending", "in_progress", "done", "blocked", "discarded")
@@ -61,6 +63,15 @@ _RECHAZOS = ("rechazado", "rechaza", "rejected", "fail", "ko")
 
 def _es_rechazo(verdict: str) -> bool:
     return verdict.strip().lower() in _RECHAZOS
+
+
+#: La línea que el reviewer deja en su informe y que GATE-4 lee. Se acepta coma
+#: decimal porque el informe lo escribe un humano, no el programa.
+_CERTEZA_RE = re.compile(r"Certeza\s*:\s*([01](?:[.,]\d+)?)", re.IGNORECASE)
+
+#: `- **Veredicto:** rechazado`, la cabecera que escribe `record`. GATE-3: un
+#: rechazo no se cierra aunque el informe traiga una certeza alta.
+_VEREDICTO_RE = re.compile(r"Veredicto\s*:?\*{0,2}\s*([^\s*]+)", re.IGNORECASE)
 
 
 CURRENT_TEMPLATE = """# Tarea actual
@@ -507,6 +518,8 @@ class HarnessAgent(BaseAgent):
         """
         Cierra una feature. REHÚSA si ./init.sh no pasa en verde: es la regla
         del arnés, y aquí es código, no una instrucción que se pueda ignorar.
+        También rehúsa sin evidencia y sin la certeza del reviewer (GATE-3 y
+        GATE-4 de `agents/rubric.py`).
         """
         if not id:
             return self._fail(
@@ -551,6 +564,48 @@ class HarnessAgent(BaseAgent):
                 ],
             )
 
+        # GATE-3 y GATE-4 (agents/rubric.py): sin informe del reviewer no hay
+        # «aprobado» que valga, un rechazo no se cierra aunque la certeza sea
+        # alta, y una certeza por debajo del umbral es una revisión que iba a
+        # fallar. Se comprueba DESPUÉS de la puerta y de la evidencia para que
+        # el rechazo llegue con el motivo que de verdad frena.
+        certeza, veredicto, motivo = self._informe_reviewer(id)
+        if certeza is None:
+            return self._fail(
+                "finish",
+                f"NO se cierra '{id}': {motivo} (GATE-3/GATE-4).",
+                data={"id": id, "umbral": UMBRAL_CERTEZA},
+                needs=[
+                    "El reviewer deja su informe con `harness record --agent reviewer` y "
+                    f"declara su certeza en una línea `Certeza: X` (0-1). GATE-4 exige "
+                    f"≥ {UMBRAL_CERTEZA}: sin esa línea no hay cierre.",
+                ],
+            )
+        if _es_rechazo(veredicto):
+            return self._fail(
+                "finish",
+                f"NO se cierra '{id}': el reviewer lo cerró con veredicto "
+                f"'{veredicto}' (GATE-3).",
+                data={"id": id, "veredicto": veredicto, "certeza": certeza},
+                needs=[
+                    "Un informe de rechazo no se cierra: devuelve el feedback al "
+                    "implementer y pide una revisión nueva. La certeza alta no anula "
+                    "el rechazo.",
+                ],
+            )
+        if certeza < UMBRAL_CERTEZA:
+            return self._fail(
+                "finish",
+                f"NO se cierra '{id}': el reviewer declara certeza {certeza} "
+                f"< {UMBRAL_CERTEZA} (GATE-4).",
+                data={"id": id, "certeza": certeza, "umbral": UMBRAL_CERTEZA},
+                needs=[
+                    "Certeza por debajo del umbral significa que el reviewer duda: "
+                    "cierra el hueco que le hace dudar o pide otra ronda de revisión. "
+                    "El umbral no se baja desde aquí.",
+                ],
+            )
+
         feat["status"] = "done"
         feat["closed"] = date.today().isoformat()
         self._save(doc)
@@ -564,6 +619,7 @@ class HarnessAgent(BaseAgent):
             f"\n## {id} — {feat.get('title', '')}\n\n"
             f"- **Cerrada:** {feat['closed']}\n"
             f"- **Verificación:** ./init.sh en verde · {pytest_line}\n"
+            f"- **Certeza del reviewer:** {certeza}\n"
             f"- **Cambios:** {changes or '_(no indicados)_'}\n"
             f"- **Decisiones:** {decisions or '_(ninguna reseñable)_'}\n"
             f"- **Pendiente:** {pending or '_(nada)_'}\n\n"
@@ -580,8 +636,31 @@ class HarnessAgent(BaseAgent):
             agent=self.name,
             action="finish",
             message=f"{id} cerrada. Histórico actualizado y current.md en idle.",
-            data={"id": id, "closed": feat["closed"]},
+            data={"id": id, "closed": feat["closed"], "certeza": certeza},
         )
+
+    def _informe_reviewer(self, feat_id: str) -> tuple[float | None, str, str]:
+        """Certeza y veredicto que el reviewer dejó en su informe, o el motivo.
+
+        GATE-3/GATE-4 no adivinan: un informe mudo no es «confianza plena». Si
+        existe el informe pero no la línea `Certeza: X`, se trata como ausente —
+        si no, la regla se esquivaría escribiendo cualquier cosa. El veredicto
+        se lee de la cabecera que escribe `record`; si no hay ninguno, no hay
+        rechazo que bloquear.
+        """
+        path = self._progress_dir / f"reviewer-{feat_id}.md"
+        if not path.exists():
+            return None, "", f"no hay informe del reviewer (harness/progress/{path.name})"
+        texto = path.read_text(encoding="utf-8")
+        veredicto_match = _VEREDICTO_RE.search(texto)
+        veredicto = veredicto_match.group(1) if veredicto_match else ""
+        certeza_match = _CERTEZA_RE.search(texto)
+        if certeza_match is None:
+            return None, veredicto, (
+                f"el informe del reviewer (harness/progress/{path.name}) no declara "
+                f"la certeza en una línea `Certeza: X` (0-1)"
+            )
+        return float(certeza_match.group(1).replace(",", ".")), veredicto, ""
 
     def block(self, *, id: str = "", reason: str = "") -> AgentResult:
         """Marca una feature como bloqueada, con el motivo."""

@@ -2466,3 +2466,36 @@ $ uv run python -m tribal report culture --seed 7 --ticks 600 --json
 ```
 
 </details>
+
+## UPSTREAM-001 — Portar el guardrail de mutacion y el GATE-4 de certeza de MeshHarmes
+
+- **Cerrada:** 2026-11-28
+- **Verificación:** ./init.sh en verde · 645 passed in 491.72s (0:08:11)
+- **Certeza del reviewer:** 0.9
+- **Cambios:** tools/mutate.py (nuevo), tools/guardrail.py (nuevo), agents/rubric.py (nuevo), agents/agents/mutation_agent.py (nuevo), agents/prompts/mutation_agent.md (nuevo), agents/agents/harness_agent.py (GATE-3 veredicto y GATE-4 certeza), agents/contracts.py, agents/tests/test_mutate.py y test_mutation_agent.py y test_harness_agent.py, Makefile (tools/ en lint/format/typecheck), .opencode/agents/reviewer.md y espejos, AGENTS.md, agents/prompts/harness_workflow.md
+- **Decisiones:** Se porta el guardrail de MeshHarmes adaptado a un agents/ que habia divergido: mutation testing con tope y orden fijo, guardrail con tribal+agents, rubric como referencia y GATE-3/GATE-4 en finish (rechazado no cierra aunque la certeza sea alta; sin Certeza o por debajo de 0.6 tampoco). No se aplica GATE-5/R-7 (no hay Brier/CLV) ni --packet: queda escrito como referencia, sin codigo que finja medir. Se corrigieron cuatro mentiras de salida encontradas al portar: fila fantasma del parser, error impreso como survived, 100 % con 0 evaluados y success sin haber evaluado. Ahora sin denominador es n/a/None y sin mutante evaluado no hay veredicto.
+- **Pendiente:** _(nada)_
+
+<details><summary>Evidencia</summary>
+
+```
+VEREDICTO REVIEWER (ronda 2): aprobado  |  Certeza: 0.9
+$ harness gate -> success=true, ready=true, 0 errors | pytest 645 passed in 496.75s
+$ uv run pytest -q -> 1301 passed, 15 skipped in 573.34s
+
+POR CADA BLOQUEANTE, la mutacion que cae:
+- parser: kpi.py con --max_mutants 2 -> detail [GtE killed, Gt survived], sin fila fantasma;
+  revertir el parser -> 6 tests caen
+- tope: DEFAULT_MAX_MUTANTS=21 o MAX_MUTANTS=21 -> cae test_el_tope_por_defecto_es_20
+- GATE-3: desactivar la comprobacion del veredicto -> cae el test del rechazo
+- 0 evaluados: quitar evaluados>0 -> caen los 2 tests; traducir n/a a 0.0 -> caen 3
+
+GATE-3/GATE-4 EN SANDBOX (record real):
+  sin informe -> rechaza ; sin Certeza -> rechaza ; 0.4 -> rechaza ; 0.6 -> acepta ;
+  rechazado + 0.8 -> rechaza (GATE-3) ; aprobado + 0.8 -> acepta ; discard/edit/remove -> True/True/True
+
+MUTACION REAL: era.py -> 1 killed, 0 survived, 100.0% ; hash identico antes/despues
+0 EVALUADOS: Score
+```
+
+</details>

@@ -57,6 +57,34 @@ def _write_gate(root: Path, body: str) -> None:
     script.chmod(script.stat().st_mode | stat.S_IEXEC)
 
 
+def _write_reviewer(
+    root: Path,
+    feat_id: str,
+    certeza: str = "Certeza: 0.9",
+    veredicto: str = "aprobado",
+) -> Path:
+    """El informe del reviewer tal como lo deja `record`, con su veredicto y certeza.
+
+    `certeza` es la línea entera para poder probar también el informe mudo.
+    """
+    progreso = root / "harness" / "progress"
+    progreso.mkdir(parents=True, exist_ok=True)
+    path = progreso / f"reviewer-{feat_id}.md"
+    path.write_text(
+        f"# reviewer · {feat_id}\n\n"
+        f"- **Fecha:** 2026-11-28\n"
+        f"- **Veredicto:** {veredicto}\n\n"
+        f"## Criterios\n\ncumplidos\n\n## Certeza\n\n{certeza}\n",
+        encoding="utf-8",
+    )
+    return path
+
+
+def _status(harness: HarnessAgent, feat_id: str = "A-001") -> str:
+    doc = json.loads((harness.ctx.root / "harness" / "featureslist.json").read_text(encoding="utf-8"))
+    return next(f["status"] for f in doc["features"] if f["id"] == feat_id)
+
+
 @pytest.fixture
 def harness(context) -> HarnessAgent:
     (context.root / "harness").mkdir(exist_ok=True)
@@ -205,6 +233,7 @@ def test_finish_rechaza_sin_evidencia(harness):
 
 def test_finish_cierra_y_escribe_historial(harness):
     _write_gate(harness.ctx.root, GATE_OK)
+    _write_reviewer(harness.ctx.root, "A-001", "Certeza: 0.9")
     harness.start(id="A-001")
     result = harness.finish(id="A-001", evidence="3 passed en 0.4s", changes="src/x.py")
     assert result.success
@@ -214,10 +243,12 @@ def test_finish_cierra_y_escribe_historial(harness):
     assert "A-001" in history
     assert "3 passed en 0.4s" in history
     assert "src/x.py" in history
+    assert "0.9" in history  # la certeza queda en la traza de auditoría
 
 
 def test_finish_deja_current_en_idle(harness):
     _write_gate(harness.ctx.root, GATE_OK)
+    _write_reviewer(harness.ctx.root, "A-001")
     harness.start(id="A-001")
     harness.finish(id="A-001", evidence="ok")
     current = (harness.ctx.root / "harness" / "progress" / "current.md").read_text(encoding="utf-8")
@@ -227,6 +258,7 @@ def test_finish_deja_current_en_idle(harness):
 
 def test_finish_desbloquea_la_dependiente(harness):
     _write_gate(harness.ctx.root, GATE_OK)
+    _write_reviewer(harness.ctx.root, "A-001")
     harness.start(id="A-001")
     harness.finish(id="A-001", evidence="ok")
     result = harness.next()
@@ -236,9 +268,85 @@ def test_finish_desbloquea_la_dependiente(harness):
 
 def test_finish_de_algo_ya_cerrado_falla(harness):
     _write_gate(harness.ctx.root, GATE_OK)
+    _write_reviewer(harness.ctx.root, "A-001")
     harness.start(id="A-001")
     harness.finish(id="A-001", evidence="ok")
     assert not harness.finish(id="A-001", evidence="ok").success
+
+
+# -- GATE-3/GATE-4: el informe del reviewer ------------------------------------
+# `agents/rubric.py`: sin la línea `Certeza: X` (0-1) en
+# harness/progress/reviewer-<ID>.md no hay cierre, por debajo de 0.6 tampoco, y
+# un informe de rechazo no se cierra aunque su certeza sea alta.
+def test_finish_rechaza_sin_informe_del_reviewer(harness):
+    _write_gate(harness.ctx.root, GATE_OK)
+    harness.start(id="A-001")
+
+    result = harness.finish(id="A-001", evidence="3 passed")
+
+    assert not result.success
+    assert "reviewer" in result.message
+    assert result.needs
+    assert _status(harness) == "in_progress"
+
+
+def test_finish_rechaza_un_informe_sin_certeza(harness):
+    _write_gate(harness.ctx.root, GATE_OK)
+    _write_reviewer(harness.ctx.root, "A-001", "sin línea de certeza")
+    harness.start(id="A-001")
+
+    result = harness.finish(id="A-001", evidence="3 passed")
+
+    assert not result.success
+    assert "Certeza" in result.message
+    assert _status(harness) == "in_progress"
+
+
+def test_finish_rechaza_un_veredicto_de_rechazo_aunque_la_certeza_sea_alta(harness):
+    """GATE-3: un rechazo no se cierra. Antes bastaba `Certeza: 0.8` para colarlo."""
+    _write_gate(harness.ctx.root, GATE_OK)
+    _write_reviewer(harness.ctx.root, "A-001", "Certeza: 0.8", veredicto="rechazado")
+    harness.start(id="A-001")
+
+    result = harness.finish(id="A-001", evidence="3 passed")
+
+    assert not result.success
+    assert "GATE-3" in result.message
+    assert "rechazado" in result.message
+    assert _status(harness) == "in_progress"
+
+
+def test_finish_acepta_aprobado_con_certeza_suficiente(harness):
+    _write_gate(harness.ctx.root, GATE_OK)
+    _write_reviewer(harness.ctx.root, "A-001", "Certeza: 0.8", veredicto="aprobado")
+    harness.start(id="A-001")
+
+    assert harness.finish(id="A-001", evidence="3 passed").success
+    assert _status(harness) == "done"
+
+
+@pytest.mark.parametrize("certeza", ["Certeza: 0.6", "Certeza: 1", "Certeza: 0,75"])
+def test_finish_acepta_certeza_en_el_umbral_o_mas(harness, certeza):
+    _write_gate(harness.ctx.root, GATE_OK)
+    _write_reviewer(harness.ctx.root, "A-001", certeza)
+    harness.start(id="A-001")
+
+    assert harness.finish(id="A-001", evidence="3 passed").success
+    assert _status(harness) == "done"
+
+
+@pytest.mark.parametrize("certeza", ["Certeza: 0.59", "Certeza: 0"])
+def test_finish_rechaza_certeza_por_debajo_del_umbral(harness, certeza):
+    _write_gate(harness.ctx.root, GATE_OK)
+    _write_reviewer(harness.ctx.root, "A-001", certeza)
+    harness.start(id="A-001")
+
+    result = harness.finish(id="A-001", evidence="3 passed")
+
+    assert not result.success
+    assert "GATE-4" in result.message
+    assert result.data["umbral"] == 0.6
+    assert _status(harness) == "in_progress"
 
 
 # -- bloquear y registrar -----------------------------------------------------

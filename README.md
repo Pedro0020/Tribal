@@ -1,10 +1,10 @@
 # 🏹 Tribal
 
 ![Python](https://img.shields.io/badge/Python-3.12+-blue?logo=python&logoColor=white)
-![Version](https://img.shields.io/badge/Version-0.1.59-green)
+![Version](https://img.shields.io/badge/Version-0.1.60-green)
 ![Author](https://img.shields.io/badge/Author-Pedro0020-blueviolet)
 
-**Versión:** 0.1.59
+**Versión:** 0.1.60
 
 > Una banda de homínidos despierta en un mundo hostil sin nada y, generación tras generación, **la civilización aparece sola**.
 
@@ -35,6 +35,30 @@ La tribu pasa de **cero** a **fuego + una herramienta compuesta + proto-lenguaje
 | **Tareas** | `CORE-001`, `QA-001`, … | `harness/featureslist.json` |
 
 Ninguna feature se cierra sin que `./init.sh` pase en verde. El protocolo completo está en [`AGENTS.md`](AGENTS.md).
+
+## Rúbrica de cierre y mutation testing
+
+`harness finish` no solo exige la puerta: aplica la rúbrica de `agents/rubric.py`.
+Sin evidencia real no cierra; sin informe del reviewer (`harness/progress/reviewer-<ID>.md`)
+tampoco; y el informe tiene que declarar su confianza en una línea `Certeza: X`
+(0-1). Por debajo de `0.6` el cierre se rechaza: una revisión que duda no es un
+`done`, y el umbral no se baja desde dentro.
+
+Dos herramientas quitan el «a ojo» al reviewer:
+
+```bash
+# ¿Los tests muerden? Muta un operador y corre la suite: un superviviente es un hueco.
+uv run python -m agents --json run mutation run_mutation_testing \
+  --target tribal/culture/era.py --tests tests/test_era.py
+# Complejidad x cobertura por función (CRAP > 30 = riesgo de cambio).
+uv run python -m agents --json run mutation crap_report --target tribal/culture/era.py
+python tools/guardrail.py    # eval/exec/os.system/shell=True; exención: `# guardrail: allow`
+```
+
+`tools/mutate.py` muta comparaciones, operadores booleanos y literales
+(`<` → `>=`, `and` → `or`, `True` → `False`) y restaura el fichero en un
+`finally`. Es determinista y está acotado (`--max-mutants`, 20 por defecto):
+mismos mutantes y mismo orden en cada pasada, con techo de tiempo.
 
 ## Inicio rápido
 
@@ -1995,7 +2019,8 @@ semilla.
 ```
 tribal/                 ← código de Tribal (motor, agentes, capa LLM)
 tests/                  ← tests
-agents/                 ← arnés de build (24 agentes Python)
+tools/                  ← mutation testing (mutate.py) y guardrail de patrones peligrosos
+agents/                 ← arnés de build (25 agentes Python)
 harness/                ← backlog y memoria del arnés
 vault/                  ← conocimiento del proyecto (Obsidian)
 AGENTS.md               ← protocolo del arnés

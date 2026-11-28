@@ -121,14 +121,14 @@ check: lint typecheck test harness-check
 	@echo "  ✅ check pasado: lint + typecheck + test + arnés OK"
 
 lint:
-	uv run ruff check $(MODULE)/ tests/ agents/
-	uv run ruff format --check $(MODULE)/ tests/
+	uv run ruff check $(MODULE)/ tests/ agents/ tools/
+	uv run ruff format --check $(MODULE)/ tests/ tools/
 
 format:
-	uv run ruff format $(MODULE)/ tests/
+	uv run ruff format $(MODULE)/ tests/ tools/
 
 typecheck:
-	uv run mypy $(MODULE)/ tests/
+	uv run mypy $(MODULE)/ tests/ tools/
 	@echo "  ✅ typecheck OK"
 
 security:

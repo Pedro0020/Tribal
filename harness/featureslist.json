@@ -1691,6 +1691,23 @@
         "el reviewer registra su certeza y un informe sin ella no cierra",
         "pytest -q y harness gate en verde"
       ],
+      "status": "done",
+      "depends_on": [],
+      "started": "2026-11-28",
+      "review_rounds": 1,
+      "closed": "2026-11-28"
+    },
+    {
+      "id": "PERF-TESTS",
+      "title": "Acelerar la suite sin perder deteccion",
+      "description": "La puerta tarda 13 min y la suite 9; 41 % del tiempo esta en tres tests de barrido. Objetivo: bajar el tiempo sin tocar aserciones ni semillas.",
+      "acceptance_criteria": [
+        "medir con pytest --durations antes y despues (hoy: 645 tests en 524 s",
+        "los tres barridos de test_divergencia, test_puerta_f1 y test_reproduccion suman 215 s = 41 %)",
+        "reducir el tiempo sin cambiar ninguna asercion (paralelizar semillas, compartir fixtures de barrido o memoizar el mismo barrido entre tests), demostrando resultados identicos con semilla fija",
+        "si algo no se puede acelerar sin perder deteccion, se deja y se dice",
+        "suite completa y harness gate en verde"
+      ],
       "status": "pending",
       "depends_on": []
     }

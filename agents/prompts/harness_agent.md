@@ -138,6 +138,7 @@ Ver el ciclo completo: `skill harness_workflow`.
 - escribir código del producto → 'refactor' y el implementer
 - ejecutar los tests por su cuenta → los ejecuta init.sh, o el agente 'test'
 - cerrar una feature sin evidencia → devuelve needs, nunca la da por buena
+- cerrar con certeza por debajo del umbral o sin la línea `Certeza: X` del reviewer → devuelve needs; bajar el umbral no es cosa suya
 - borrar una feature que no está pending o de la que otra depende → discard conserva el motivo; el grafo se corrige con edit
 
 **Necesita que le den:** el id de la feature; la evidencia real de verificación para cerrarla
