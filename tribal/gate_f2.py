@@ -148,6 +148,8 @@ class BarridoF2:
     individuos: int = 12
     movilidad: float = 1.0
     familias: int = 0
+    #: Reparto de excedente (Winterhalder, 1986), el mismo eje que acepta F1.
+    reparto: bool = False
 
     @property
     def success(self) -> bool:
@@ -178,6 +180,7 @@ class BarridoF2:
             "individuos": self.individuos,
             "movilidad": self.movilidad,
             "familias": self.familias,
+            "reparto": self.reparto,
             "filas": [fila.a_json() for fila in self.filas],
             "veredicto": self.veredicto(),
         }
@@ -239,6 +242,7 @@ def medir_semilla(
     individuos: int = 12,
     movilidad: float = 1.0,
     familias: int = 0,
+    reparto: bool = False,
 ) -> FilaF2:
     """Corre una partida y devuelve lo que la puerta publica de esa semilla."""
     if ticks <= 0:
@@ -248,6 +252,7 @@ def medir_semilla(
         crisis=crisis,
         movilidad=movilidad,
         familias=familias,
+        reparto=reparto,
     )
     cola = _crear_cola(llm, sincrono)
     simulacion = run(
@@ -271,6 +276,7 @@ def medir_puerta(
     individuos: int = 12,
     movilidad: float = 1.0,
     familias: int = 0,
+    reparto: bool = False,
 ) -> BarridoF2:
     """La puerta para cada semilla, con la misma configuración."""
     if not semillas:
@@ -296,6 +302,7 @@ def medir_puerta(
             individuos=individuos,
             movilidad=movilidad,
             familias=familias,
+            reparto=reparto,
         )
         for seed in semillas
     )
@@ -307,6 +314,7 @@ def medir_puerta(
         individuos=individuos,
         movilidad=movilidad,
         familias=familias,
+        reparto=reparto,
     )
 
 

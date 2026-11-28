@@ -57,6 +57,13 @@ from tribal.sensibilidad import (
     parsear_reales,
 )
 from tribal.sensibilidad import tabla as tabla_sensibilidad
+from tribal.sensibilidad_metodo import (
+    SEMILLAS_CRIBADO,
+    TICKS_CRIBADO_F1,
+    TICKS_CRIBADO_F2,
+    TICKS_FACTORIAL,
+)
+from tribal.sensibilidad_metodo import dos_etapas as sensibilidad_dos_etapas
 from tribal.sim import MS_FRAME, run_muestreado
 from tribal.sim import run as run_sim
 from tribal.store.export import ExportInvalido, exportar_obsidian
@@ -591,6 +598,54 @@ def build_parser() -> argparse.ArgumentParser:
         "--json", action="store_true", help="Tabla como un único objeto JSON."
     )
 
+    cribado = informes.add_parser(
+        "cribado",
+        help="Sensibilidad en dos etapas: cribado OFAT y factorial de interacciones.",
+        description=(
+            "Etapa 1: mueve un parámetro cada vez (N, movilidad, familias, reparto) "
+            "y mide el veredicto de F1, el ratio de F2 y la población/muertes. "
+            "Etapa 2: factorial 2^k acotado sobre los supervivientes (N, "
+            "movilidad) con crisis como contraste fijo, con tamaños de efecto "
+            "por factor e interacción. No es Sobol: no descompone la varianza."
+        ),
+    )
+    cribado.add_argument(
+        "--seeds",
+        default=f"{SEMILLAS_CRIBADO[0]}-{SEMILLAS_CRIBADO[-1]}",
+        help=(
+            "Semillas a correr: `1-6`, `1,3,5` o una mezcla "
+            f"(default {SEMILLAS_CRIBADO[0]}-{SEMILLAS_CRIBADO[-1]}; con menos de 6 "
+            "el veredicto de F1 sale n/d)."
+        ),
+    )
+    cribado.add_argument(
+        "--ticks-f1",
+        type=int,
+        default=TICKS_CRIBADO_F1,
+        help=f"Ticks del barrido F1 del cribado (default {TICKS_CRIBADO_F1}).",
+    )
+    cribado.add_argument(
+        "--ticks-f2",
+        type=int,
+        default=TICKS_CRIBADO_F2,
+        help=f"Ticks de la puerta F2 del cribado (default {TICKS_CRIBADO_F2}).",
+    )
+    cribado.add_argument(
+        "--ticks-factorial",
+        type=int,
+        default=TICKS_FACTORIAL,
+        help=f"Ticks de cada celda del factorial (default {TICKS_FACTORIAL}).",
+    )
+    cribado.add_argument(
+        "--llm",
+        choices=("off", "stub", "script"),
+        default="script",
+        help="Capa LLM de la puerta F2: `script` (guion determinista, default), `stub` u `off`.",
+    )
+    cribado.add_argument(
+        "--json", action="store_true", help="Cribado y factorial como un único objeto JSON."
+    )
+
     export = sub.add_parser("export", help="Exporta el grafo a Markdown para Obsidian.")
     export_sub = export.add_subparsers(dest="export", required=True)
     obsidian = export_sub.add_parser(
@@ -712,6 +767,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             return _report_gate_f2(args)
         if args.report == "sensibilidad":
             return _report_sensibilidad(args)
+        if args.report == "cribado":
+            return _report_cribado(args)
         if args.report == "telemetry":
             return _report_telemetry(args)
         if args.report == "diary":
@@ -1359,6 +1416,33 @@ def _report_sensibilidad(args: argparse.Namespace) -> int:
             familias=parsear_enteros(args.familias),
             ticks_f1=args.ticks_f1,
             ticks_f2=args.ticks_f2,
+            llm=args.llm,
+        )
+    except (ValueError, OSError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+
+    if args.json:
+        print(json.dumps(tabla.a_json(), ensure_ascii=True))
+    else:
+        print(tabla.texto())
+    return 0
+
+
+def _report_cribado(args: argparse.Namespace) -> int:
+    """`report cribado`: primero OFAT, después factorial 2^k sobre los supervivientes.
+
+    El JSON no lleva el tiempo real para que dos ejecuciones con los mismos
+    flags sean comparables byte a byte; el tiempo se publica en la tabla de
+    texto, que es donde se lee el alcance.
+    """
+    try:
+        semillas = parsear_semillas(args.seeds)
+        tabla = sensibilidad_dos_etapas(
+            semillas,
+            ticks_f1=args.ticks_f1,
+            ticks_f2=args.ticks_f2,
+            ticks_factorial=args.ticks_factorial,
             llm=args.llm,
         )
     except (ValueError, OSError) as exc:

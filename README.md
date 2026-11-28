@@ -1,10 +1,10 @@
 # 🏹 Tribal
 
 ![Python](https://img.shields.io/badge/Python-3.12+-blue?logo=python&logoColor=white)
-![Version](https://img.shields.io/badge/Version-0.1.63-green)
+![Version](https://img.shields.io/badge/Version-0.1.64-green)
 ![Author](https://img.shields.io/badge/Author-Pedro0020-blueviolet)
 
-**Versión:** 0.1.63
+**Versión:** 0.1.64
 
 > Una banda de homínidos despierta en un mundo hostil sin nada y, generación tras generación, **la civilización aparece sola**.
 
@@ -315,6 +315,14 @@ reglas y del azar de la semilla.
   por celda. En la corrida publicada (10 semillas, 2000 ticks de F1) el veredicto
   primario de F1 solo se sostiene con N=12: 12 es el escenario del juego, no una
   constante antropológica.
+- **Método de sensibilidad (ten Broeke et al., 2016)**: `report cribado` hace
+  primero un cribado OFAT (un parámetro cada vez sobre N, movilidad, familias y
+  reparto), descarta los ejes que no mueven el veredicto ni el censo, y después
+  un factorial 2^k acotado **construido desde los supervivientes** (N y
+  movilidad; crisis como contraste fijo), con tamaños de efecto e interacciones
+  sobre `div%`. Los supervivientes que no son eje se declaran; si no queda
+  ninguno, el factorial no corre. No es Sobol: no publica varianza explicada por
+  factor.
 - **Telemetría**: `report telemetry` muestrea por intervalo, no por tick; con
   `--db` lee la tabla `telemetria` de una partida guardada y `--csv` la vuelca.
 

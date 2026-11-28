@@ -2599,3 +2599,35 @@ ALCANCE: diff solo en vault/, docs/papers/manifest.json, README y arnes; cero co
 ```
 
 </details>
+
+## PAPER-017 — ten Broeke et al. (2016) - metodo de analisis de sensibilidad
+
+- **Cerrada:** 2026-11-28
+- **Verificación:** ./init.sh en verde · 677 passed in 524.34s (0:08:44)
+- **Certeza del reviewer:** 0.9
+- **Cambios:** tribal/sensibilidad_metodo.py (nuevo: cribado OFAT + factorial 2^k + seleccion de factores), tribal/cli.py (report cribado), tribal/gate_f2.py (reparto), tests/test_paper_ten_broeke.py (nuevo), vault/01_PROYECTO/veredicto-ten-broeke-2016.md (nuevo), docs/papers/manifest.json, README
+- **Decisiones:** Dos etapas encadenadas: cribado one-at-a-time sobre los parametros del modelo (N, movilidad, familias, reparto) y factorial 2^k sobre los supervivientes, con crisis fija por el contraste calma/crisis de F1. El factorial se construye desde los supervivientes y publica factores, no_factorizados y no_sobrevivientes; sin supervivientes no corre. Efectos como medio contraste (no Yates) y probados con celdas sinteticas donde el valor correcto es 8.0, no 16. No se implementa Sobol ni se publica varianza explicada: se declara. Resultado: reparto no mueve nada (0.000 con el mecanismo disparado), N -4.40 y N x movilidad +1.39 son los efectos mayores.
+- **Pendiente:** _(nada)_
+
+<details><summary>Evidencia</summary>
+
+```
+VEREDICTO REVIEWER (ronda 2): aprobado | Certeza: 0.9
+$ harness gate -> success=true, 0 errores/0 warnings | pytest 677 passed
+$ uv run pytest -q -> 1333 passed, 15 skipped in 605.93s
+
+BLOQUEANTES CERRADOS (mutacion -> test que cae):
+- _contraste con signo invertido -> test_los_efectos_usan_medio_contraste_y_respetan_el_signo
+- _contraste duplicado (Yates, +16) -> el mismo test
+- seleccion fija (bug de ronda 1) -> test_dos_etapas_factoriza_solo_los_supervivientes
+- aceptar ejes fuera del mapa -> test_el_metodo_rechaza_alcances_imposibles
+- factorial sin supervivientes -> test_sin_supervivientes_el_factorial_no_corre
+
+VERIFICADO A MANO: celdas sinteticas AB +8.0, AC -3.0, ABC +2.0 ; factorial real AB -0.5717 (abs > 0);
+cadena a 40 ticks: supervivientes ('individuos',) -> factores ('individuos','crisis'),
+no_sobrevivientes ('movilidad',) con aviso; cero supervivientes -> factorial None.
+Corrida publicada reproducida: 8 celdas, N -4.40, N x movilidad +1.39, 174 corridas (100.4 s con maquina cargada).
+Sin Sobol ni varianza explicada: declarado.
+```
+
+</details>

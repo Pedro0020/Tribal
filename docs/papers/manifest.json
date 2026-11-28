@@ -363,7 +363,20 @@
     "path": "docs\\papers\\pdf\\ten-broeke-2016.pdf",
     "url_used": "https://www.jasss.org/admin/get_pdf.php?source=https://jasss.org/19/1/5.html",
     "motivo": "527932 bytes",
-    "doi_link": "https://doi.org/10.18564/jasss.2857"
+    "doi_link": "https://doi.org/10.18564/jasss.2857",
+    "metadata_verificados": {
+      "titulo": true,
+      "autores": true,
+      "anio": true,
+      "doi": true,
+      "fuente": "docs/papers/md/ten-broeke-2016.md L3 (autores: 'Guus ten Broekea, George van Voorna and Arend Ligtenbergb (2016)'), L7 (título: 'Which Sensitivity Analysis Method Should I Use for My Agent-Based Model?'), L9 (revista: 'Journal of Artificial Societies and Social Simulation 19 (1) 5'), L11 (DOI: 10.18564/jasss.2857) y L13 ('Published: 31-Jan-2016'). Los cuatro campos se leen en la copia, no en una ficha externa."
+    },
+    "veredicto_sensibilidad": {
+      "veredicto": "encaja",
+      "motivo": "El paper compara OFAT extendido, regresión y Sobol sobre un ABM y recomienda OFAT como punto de partida porque revela la forma de la relación y los puntos de inflexión con un coste bajo; su límite es que no considera interacciones, así que hay que complementarlo con un método global (L988-995, L1045-1056). Sobol no es gratis: 17.000 corridas e intervalos anchos, algunos negativos (L1028-1044). Tribal adopta el orden de trabajo, no una cifra ni un modelo.",
+      "como_encaja": "tribal/sensibilidad_metodo.py implementa dos etapas y `report cribado` las publica: (1) cribado OFAT sobre individuos, movilidad, familias y reparto desde el nominal, midiendo veredicto de F1, recuentos S, ratio de F2, población y muertes; (2) factorial 2^k construido desde los supervivientes con `seleccionar_factores()` (mapa explícito: individuos→N, movilidad→movilidad; crisis entra fija porque es el contraste de la puerta). Los supervivientes sin eje se declaran en `no_factorizados` y los ejes que no sobrevivieron en `no_sobrevivientes`; si no queda ninguno factorizable, `dos_etapas()` deja `factorial=None` y lo dice. Se publican contrastes principales y de interacción sobre div%, población y muertes, y el veredicto de F1 en cada esquina. `medir_puerta` acepta también `reparto` para que las dos puertas midan el mismo eje. El veredicto completo vive en vault/01_PROYECTO/veredicto-ten-broeke-2016.md.",
+      "no_sostiene": "No se implementa Sobol ni se publica varianza explicada por factor: el factorial 2^3 estima contrastes, no índices de primer/total orden. La corrida publicada usa 6 semillas y 500 ticks de F1 (400 de F2), no el barrido oficial 10 × 8000; que F1 salga False en las cuatro esquinas es un resultado del presupuesto, no una refutación de la puerta. `familias` sobrevive al cribado pero queda fuera del factorial para mantener 2^3 = 8 celdas. No se copian los parámetros del caso de estudio del paper."
+    }
   },
   {
     "id": "kennedy-2019",
