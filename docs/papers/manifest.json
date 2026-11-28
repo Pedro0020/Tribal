@@ -524,7 +524,22 @@
     "status": "descargado",
     "path": "docs\\papers\\pdf\\geng-2025.pdf",
     "url_used": "https://arxiv.org/pdf/2501.10868",
-    "motivo": "3800079 bytes"
+    "motivo": "3800079 bytes",
+    "metadata_verificados": {
+      "titulo": true,
+      "autores": true,
+      "anio": true,
+      "doi": false,
+      "fuente": "docs/papers/md/geng-2025.md L1-2 (titulo: 'JSONSchemaBench: A Rigorous Benchmark / of Structured Outputs for Language Models'), L3-5 (autores: Saibo Geng, Hudson Cooper, Michal Moskal, Samuel Jenkins, Julian Berman, Nathan Ranchin, Robert West, Eric Horvitz y Harsha Nori), L39 ('Preprint. Underreview.') y L40-44 (sello lateral invertido: arXiv:2501.10868v3 [cs.CL] 27 Feb 2025). La copia no imprime DOI: los DOI que aparecen son de la bibliografia. El identificador verificable es el arXiv 2501.10868.",
+      "arxiv": "2501.10868",
+      "anio_copia": "2025 (preprint; v3 de arXiv del 27 de febrero)"
+    },
+    "veredicto_conformidad_esquema": {
+      "veredicto": "encaja",
+      "motivo": "El paper evalua la decodificacion restringida en tres dimensiones separadas -eficiencia, cobertura de las restricciones del JSON Schema y calidad de la salida- y publica una tabla de conformidad por esquema (declared, empirical y compliance rate) emparejada con la suite oficial de JSON Schema. Es el marco que le faltaba a Tribal para hablar de su propio contrato: el esquema de tribal/llm/esquema.py se puede probar con casos validos e invalidos por campo, medir que campos cubre y cuanto cuesta validar la respuesta. El paper distingue explicitamente conformidad de calidad (Q3), que es la separacion que Tribal mantiene entre el esquema y la viabilidad de la decision.",
+      "como_encaja": "tests/test_paper_geng_2025.py genera una tabla por cada esquema real (ESQUEMA_RESPUESTA, esquema_para(candidatas), ESQUEMA_NARRACION, ESQUEMA_DIALOGO, ESQUEMA_RELATO, ESQUEMA_ERA y ESQUEMA_PROPUESTA): instancia valida, campo faltante, tipo erroneo, valor fuera del enum, longitud fuera de minItems/maxItems y propiedad extra. Publica la cobertura de campos por esquema (16/16 campos, 100%, solo con casos dirigidos; test_un_campo_nuevo_sin_caso_rompe_la_cobertura demuestra la mutacion) y la latencia del validador real de cada canal (esquema.validar y _texto_de/_mensaje_json, 500 repeticiones, mediana y p95, sin LLM). Los mismos casos del esquema de decision pasan por esquema.validar para que la tabla no sea autorreferencial. La conformidad se mide aparte: un backend que devuelve JSON impecable pero siempre la misma candidata tiene sin_decision=0 y acierto<1.0 frente al baseline 20/20 del instinto.",
+      "no_sostiene": "No se implementa JSONSchemaBench ni se descargan sus 10K esquemas: se prueba el subconjunto de JSON Schema que Tribal usa con un validador de referencia en el test, sin anadir jsonschema. No se mide la latencia de Ollama ni del decodificador restringido, solo el coste de validar la respuesta en Python; el paper mide GCT/TTFT/TPOT con modelos y GPUs que aqui no existen. La tabla cubre 16 campos en 7 esquemas, no la cobertura de las 45 categorias de la suite oficial. Y no se usa la conformidad como proxy de calidad: que el JSON sea valido no dice que la eleccion sea buena; la viabilidad la sigue decidiendo el motor."
+    }
   },
   {
     "id": "patil-2025",

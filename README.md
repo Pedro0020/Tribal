@@ -1,10 +1,10 @@
 # 🏹 Tribal
 
 ![Python](https://img.shields.io/badge/Python-3.12+-blue?logo=python&logoColor=white)
-![Version](https://img.shields.io/badge/Version-0.1.68-green)
+![Version](https://img.shields.io/badge/Version-0.1.69-green)
 ![Author](https://img.shields.io/badge/Author-Pedro0020-blueviolet)
 
-**Versión:** 0.1.68
+**Versión:** 0.1.69
 
 > Una banda de homínidos despierta en un mundo hostil sin nada y, generación tras generación, **la civilización aparece sola**.
 
@@ -388,6 +388,15 @@ En la partida, el canal simbólico tiene su propio contador
 LLM acierta 20/20 en la batería y el backend competente también. Ese número
 prueba el contrato y el filtrado; la calidad del modelo real no tiene métrica
 publicada y aquí se declara **no medida**.
+
+**La conformidad del JSON tampoco mide la calidad de la decisión.**
+`tests/test_paper_geng_2025.py` adopta el marco de Geng et al. (2025,
+JSONSchemaBench): una tabla de casos válidos e inválidos por cada esquema real
+—con cobertura de campos publicada— y la latencia de validar la respuesta, sin
+LLM. Un JSON impecable que elige siempre la misma candidata no rompe el esquema
+y, aun así, no acierta más que el instinto; la viabilidad la sigue decidiendo
+el motor. Veredicto y límites en
+[`veredicto-geng-2025.md`](vault/01_PROYECTO/veredicto-geng-2025.md).
 
 El presupuesto son dos cosas: como mucho `--llm-max-en-vuelo` peticiones
 aceptadas sin respuesta (4 por defecto; si está lleno, el individuo sigue por

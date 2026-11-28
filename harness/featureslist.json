@@ -1557,13 +1557,16 @@
         "el veredicto (encaja/como o no encaja/motivo) queda en vault/01_PROYECTO y en docs/papers/manifest.json",
         "uv run pytest -q en verde y harness gate success=true"
       ],
-      "status": "pending",
+      "status": "done",
       "depends_on": [
         "RAMAS-EMERGENTES",
         "LLM-CONFIG",
         "HARNESS-UTF8",
         "TEST-COVERAGE"
-      ]
+      ],
+      "started": "2026-11-28",
+      "review_rounds": 1,
+      "closed": "2026-11-28"
     },
     {
       "id": "PAPER-024",

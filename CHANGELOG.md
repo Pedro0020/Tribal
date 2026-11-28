@@ -12,6 +12,7 @@ añade aquí una entrada por cada feature cerrada del arnés.
 
 ### Añadido
 
+- conformidad de esquema no es calidad de decision (PAPER-023)
 - enum de candidatas en la peticion de decision (PAPER-022)
 - benchmark de memoria cultural con distractores (PAPER-021)
 - el LLM como selector acotado y separado de la narracion (PAPER-020)

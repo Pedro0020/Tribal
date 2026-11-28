@@ -2753,3 +2753,31 @@ METADATOS: arXiv:2307.09702v4 en la copia, sin DOI (declarado doi null / false).
 ```
 
 </details>
+
+## PAPER-023 — Geng et al. (2025) - JSONSchemaBench
+
+- **Cerrada:** 2026-11-28
+- **Verificación:** ./init.sh en verde · 751 passed in 544.21s (0:09:04)
+- **Certeza del reviewer:** 0.9
+- **Cambios:** tests/test_paper_geng_2025.py (nuevo, 30 tests), vault/01_PROYECTO/veredicto-geng-2025.md (nuevo), docs/papers/manifest.json, README
+- **Decisiones:** Se prueban los 7 esquemas reales con 50 casos generados y cobertura contada solo por casos dirigidos (16/16): la primera version marcaba todos los campos cubiertos al ver el caso valido y el reviewer lo demostro anadiendo un campo que no rompia nada. La latencia mide el validador real (esquema.validar) con 500 repeticiones, no un validador de referencia, y el techo del test solo detecta regresiones catastroficas, no de orden de magnitud. Se demuestra que JSON conforme no es buena decision: acierto 0.95 con JSON impecable.
+- **Pendiente:** _(nada)_
+
+<details><summary>Evidencia</summary>
+
+```
+VEREDICTO REVIEWER (ronda 2): aprobado | Certeza: 0.9
+$ harness gate -> success=true, ready=true, 0 errors | pytest 749 passed in 544.98s
+$ uv run pytest -q -> 1405 passed, 15 skipped ; test_paper_geng_2025 -> 30 passed
+
+B1 CERRADO: cobertura real (solo casos dirigidos). Mutacion: copia de ESQUEMA_NARRACION con
+nuevo_campo -> _campos_cubiertos = {'texto'} != {'texto','nuevo_campo'} y el test cae.
+Con los esquemas reales: 7 esquemas, 50 casos, 16/16 campos.
+
+B2 CERRADO: 500 repeticiones y validador real (esquema.validar para decision; _texto_de/_mensaje_json
+para texto y propuesta). Con _conforme sustituido por una funcion que lanza, las 7 mediciones
+completan: no se usa. Decision 1.8 us (p95 3.2), texto ~5.4, propuesta ~6.1 (corrida local, +20 %
+respecto a lo publicado en esta maquina, mismo orden). orden
+```
+
+</details>
