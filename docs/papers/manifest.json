@@ -294,12 +294,18 @@
       "autores": true,
       "anio": false,
       "doi": false,
-      "fuente": "docs/papers/md/przulj-2007.md L6-11: titulo y autora (Natasa Przulj); es un preprint y no trae anio ni DOI",
+      "fuente": "docs/papers/md/przulj-2007.md L7-9 (titulo: 'Biological Network Comparison Using Graphlet Degree / Distribution') y L10 (autora: Natasa Przulj). La copia es un preprint (arXiv:0901.4589) y no trae anio ni DOI; el 2007 y el 10.1093/bioinformatics/btl301 constan en el documento de investigacion, no en la copia.",
       "nota": "El DOI y el anio constan en el documento de investigacion; la copia no los permite verificar"
     },
     "veredicto_kpi_emergencia": {
       "veredicto": "encaja",
       "motivo": "Es la fuente concreta de la novedad estructural (graphlet degree distribution). Su adaptacion a grafos culturales es una propuesta nuestra, no algo validado por el paper."
+    },
+    "veredicto_graphlets": {
+      "veredicto": "encaja_parcial",
+      "motivo": "El paper da la medida que faltaba para comparar formas del grafo: contar subgrafos conexos de 2-5 nodos y comparar su distribucion, en vez de una foto global. En Tribal esa medida se adapta con los dos tipos que el grafo ya tiene (cluster del nodo y arista interna o entre clusters) y se contrasta con el arbol inicial y con nulos que conservan tamano y grados, para descontar el efecto de anadir nodos.",
+      "como_encaja": "tribal/culture/graphlets.py cuenta subgrafos conexos inducidos de 2-5 nodos por firma canonica tipada, normaliza cada tamano por C(N,k) y compara la distribucion real con el arbol de arbol.ARBOL y con 20 replicas nulas de grados conservados (semilla 42). report culture publica `graphlets` con distribucion, distancias al inicial y al nulo, z maxima por motivo, banda leave-one-out (z, rango y fuera_banda) y numero de motivos separados. El calculo se memoiza por estructura. Tests: tests/test_paper_przulj_2007.py.",
+      "no_sostiene": "No se implementan las 73 orbitas de automorfismo ni la medida de acuerdo entre redes del paper: los motivos se clasifican por la firma tipada de Tribal y la normalizacion es C(N,k), no la distribucion de grados de graphlet completa. El nulo es un modelo de intercambio de aristas disenado aqui, no un contraste del paper, y no conserva la proporcion de aristas internas/cruzadas: el real de la corrida 42/1200 tiene 28 internas y 7 cruzadas, y el nulo mezcla ambos tipos; parte de la separacion tipada viene de ahi y se declara como limite. Con semilla 42, 1200 ticks y crisis (CLI por defecto) el grafo final tiene 33 nodos y 35 aristas: distancias al nulo 0.082576/0.014819/0.003793/0.001109; z maxima por motivo 5.2389/36.4771/27.3005/27.3005; la banda LOO deja el real fuera en k=2 (z=9.05), k=3 (6.7071) y k=4 (3.0131, rango 2/21), y dentro en k=5 (-0.6484). El z maximo no es estable entre semillas: con semillas 1-10 va de 5.2389 a 8.0741 en k=2, de 14.6206 a 36.4771 en k=3, de 13.0 a 45.6537 en k=4 y de 18.1238 a 41.0654 en k=5; la banda LOO es la que se usa para decidir. Coste: ~1.8 s la primera llamada de 33 nodos, memoizada despues; MAX_MOTIVOS=20.000 acota k=5. Es una medida del motor, no una validacion en redes biologicas."
     }
   },
   {

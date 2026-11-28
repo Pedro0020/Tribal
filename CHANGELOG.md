@@ -12,6 +12,7 @@ añade aquí una entrada por cada feature cerrada del arnés.
 
 ### Añadido
 
+- graphlets tipados contra arbol inicial y nulo (PAPER-014)
 - trayectorias de novedad y deteccion de estancamiento (PAPER-013)
 - guardrail de mutacion y gate de certeza (UPSTREAM-001)
 

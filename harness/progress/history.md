@@ -2533,3 +2533,39 @@ DETERMINISMO: dos report culture --json --ticks 300 con hash identico
 ```
 
 </details>
+
+## PAPER-014 — Przulj (2007) - graphlet degree distribution
+
+- **Cerrada:** 2026-11-28
+- **Verificación:** ./init.sh en verde · 667 passed in 504.38s (0:08:24)
+- **Certeza del reviewer:** 0.9
+- **Cambios:** tribal/culture/graphlets.py (nuevo: motivos 2-5 tipados, nulo, banda LOO), tribal/sim.py (publicacion), tribal/cli.py (report culture), tests/test_paper_przulj_2007.py (nuevo), vault/01_PROYECTO/veredicto-przulj-2007.md (nuevo), docs/papers/manifest.json, README
+- **Decisiones:** Se cuentan subgrafos conexos inducidos de 2 a 5 nodos con firma tipada (cluster y arista interna/cruzada) y se normaliza por C(N,k), declarado como adaptacion y no el GDD de 73 orbitas. La comparacion usa 20 replicas nulas que conservan tamano, tipos y grados, mas banda leave-one-out; se elimino z_distancia porque por convexidad era siempre negativa y no podia detectar separacion. Resultado: el real se separa en k=2, k=3 y k=4 y cae dentro en k=5, con dispersion entre semillas publicada (k=4 fuera en 7 de 10). Limite declarado: el nulo no conserva la proporcion de aristas internas/cruzadas.
+- **Pendiente:** _(nada)_
+
+<details><summary>Evidencia</summary>
+
+```
+VEREDICTO REVIEWER (ronda 2): aprobado  |  Certeza: 0.9
+$ harness gate -> success=true | pytest 667 passed in 543.74s
+$ uv run pytest -q -> 1323 passed, 15 skipped
+
+BLOQUEANTES CERRADOS:
+1. cifras: el CLI por defecto y --config docs/config-ejemplo.json dan lo publicado (conteos 35/50/77/110;
+   nulo 0.082576/0.014819/0.003793/0.001109; z 5.2389/36.4771/27.3005/27.3005;
+   LOO 9.05/6.7071/3.0131/-0.6484; rangos 1/1/2/13). El desfase era depredadores 0 vs 1,
+   reproducido el sondeo viejo exacto (53/82/118, 0.082197/...).
+2. z_distancia eliminada por convexidad; banda LOO reimplementada desde cero por el reviewer
+   (coincide al cuarto decimal). Lectura nueva: fuera de banda en k=2, k=3 y k=4 (2.o de 21),
+   dentro en k=5.
+3. normalizacion y tipos con test: C(N,k) exacto (camino 4, k=3 -> 0.5), ABA vs ABC, arista = vs x;
+   cada mutacion (denominador N, 1, ignorar tipo) cae solo en su test.
+4. dispersion publicada: k=2 5.24-8.07, k=3 14.62-36.48, k=4 13.0-45.65, k=5 18.12-41.07;
+   fuera de banda 10/10, 10/10, 7/10, 0/10.
+
+RE-VERIFICADO: conteo inducido contra fuerza bruta (200 grafos), nulo determinista (conserva tamano,
+tipos y grados), limite del nulo (28 internas / 7 cruzadas) escrito en vault/manifiesto/README/informe,
+coste ~2.35 s en frio y 0 s memoizado, metadatos anio/doi false por ser preprint.
+```
+
+</details>

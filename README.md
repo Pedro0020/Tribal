@@ -1,10 +1,10 @@
 # 🏹 Tribal
 
 ![Python](https://img.shields.io/badge/Python-3.12+-blue?logo=python&logoColor=white)
-![Version](https://img.shields.io/badge/Version-0.1.61-green)
+![Version](https://img.shields.io/badge/Version-0.1.62-green)
 ![Author](https://img.shields.io/badge/Author-Pedro0020-blueviolet)
 
-**Versión:** 0.1.61
+**Versión:** 0.1.62
 
 > Una banda de homínidos despierta en un mundo hostil sin nada y, generación tras generación, **la civilización aparece sola**.
 
@@ -854,6 +854,29 @@ en los primeros ~50 ticks y pasa los 1150 restantes sin ninguna:
 (`vault/01_PROYECTO/veredicto-dolson-2019.md`). La serie está acotada a 300
 muestras y viaja con la partida guardada.
 
+Los **motivos** de 2 a 5 nodos (Pržulj, 2007) comparan la forma del grafo sin
+quedarse en una foto global: `tribal/culture/graphlets.py` cuenta subgrafos
+conexos inducidos y los clasifica por el clúster de cada nodo y por si la arista
+cruza clústeres (`=` interna, `x` entre clústeres). Cada tamaño se normaliza por
+los subconjuntos posibles `C(N, k)` y se compara con el árbol inicial de
+`arbol.ARBOL` y con 20 nulos que conservan tamaño, tipos y grados de
+entrada/salida (semilla fija). `report culture` publica `graphlets` con la
+distribución, la distancia al inicial, la distancia al nulo, la z máxima por
+motivo y la banda **leave-one-out** del real frente a las réplicas.
+Con semilla 42, 12 individuos y crisis durante 1200 ticks (CLI por defecto) el
+grafo final tiene 33 nodos y 35 aristas: distancias al nulo
+`0.082576/0.014819/0.003793/0.001109`; la banda LOO deja el real fuera en
+pares (z=9.05), tríos (6.71) y cuádruplas (3.01, rango 2/21 de 21) y dentro en
+quíntuplas (-0.65). La z máxima por motivo no es estable entre semillas (con
+semillas 1-10 va de 13.0 a 45.65 en k=4), así que la decisión se toma con la
+banda LOO, no con ese máximo. El nulo **no conserva** la proporción de aristas
+internas/cruzadas (real 28/7; el nulo mezcla ambos tipos): parte de la
+separación tipada viene de ahí y se declara como límite. Se acota a 60 nodos y
+20.000 subgrafos por tamaño; si recorta, el informe lo declara con
+`acotado`/`truncado`. El informe de 33 nodos tarda ~1.8 s la primera vez y
+queda memoizado por estructura
+(`vault/01_PROYECTO/veredicto-przulj-2007.md`).
+
 El árbol sigue decidiendo el nivel: una práctica solo descubre el siguiente
 escalón si sus prerrequisitos están activos, y como mucho nace **un nodo por
 tick**. En calma, la lítica, el fuego, el lenguaje y el símbolo se recorren
@@ -897,7 +920,7 @@ nada con lo que lo sostiene. El mecanismo está probado en
 
 ```bash
 uv run python -m tribal report culture             # legible
-uv run python -m tribal report culture --json      # nodos, pct_fuera_seed, novedad, efecto y trayectoria
+uv run python -m tribal report culture --json      # nodos, pct_fuera_seed, novedad, efecto, trayectoria y graphlets
 uv run python -m tribal report culture --seed 7 --ticks 900 --crisis
 ```
 

@@ -26,6 +26,7 @@ from typing import Any
 from tribal import __version__
 from tribal import reset as modulo_reset
 from tribal.config import MAX_INDIVIDUOS, MIN_INDIVIDUOS, SimConfig
+from tribal.culture import graphlets
 from tribal.culture.consulta import consultar
 from tribal.culture.kpi import KPI
 from tribal.culture.kpi import evaluar as evaluar_kpi
@@ -976,6 +977,11 @@ def _report(args: argparse.Namespace) -> int:
         #: Trayectoria (Dolson et al., 2019): la serie temporal y su pendiente.
         #: La foto del último tick no dice si el sistema dejó de producir.
         "trayectoria": resumen["trayectoria"],
+        #: Motivos de 2-5 nodos (Pržulj, 2007): distribución tipada del grafo
+        #: final, distancia al árbol del catálogo y z frente a nulos que
+        #: conservan tamaño, tipos y grados. Sin el nulo, crecer parecería
+        #: cambiar la forma aunque solo añada nodos.
+        "graphlets": graphlets.informe(simulacion.grafo),
     }
     if args.json:
         print(json.dumps(informe, ensure_ascii=True))
@@ -1441,6 +1447,7 @@ def _texto_cultura(informe: dict[str, Any]) -> str:
     novedad = informe["novedad"]
     efecto = informe["efecto"]
     trayectoria = informe["trayectoria"]
+    graphlets = informe["graphlets"]
     lineas = [
         f"seed {informe['seed']}  ticks {informe['ticks']}",
         f"nodos {len(informe['nodos'])}  aristas {len(informe['aristas'])}  "
@@ -1454,6 +1461,14 @@ def _texto_cultura(informe: dict[str, Any]) -> str:
         #: acumulado de patrones no redundantes por 100 ticks.
         f"trayectoria  estructuras {trayectoria['estructuras']}  "
         f"pendiente {trayectoria['pendiente']}  veredicto {trayectoria['veredicto']}",
+        #: Motivos: distancia L1 al árbol inicial y al nulo de grados, por
+        #: tamaño. Si la distancia al nulo es la típica, la forma la explican
+        #: los grados; el z por motivo dice cuáles se separan.
+        f"graphlets  nodos {graphlets['nodos']}  "
+        f"d_inicial {graphlets['comparacion']['inicial']['distancia']['5']}  "
+        f"d_nulo {graphlets['comparacion']['nulo']['distancia']['5']}  "
+        f"z_loo {graphlets['comparacion']['nulo']['z_loo']['5']}  "
+        f"fuera_banda {graphlets['comparacion']['nulo']['fuera_banda']['5']}",
     ]
     lineas.extend(
         f"  {nodo['rama']:<9} {nodo['nivel']}  {nodo['titulo']:<20} "
