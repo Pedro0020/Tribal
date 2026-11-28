@@ -1,10 +1,10 @@
 # 🏹 Tribal
 
 ![Python](https://img.shields.io/badge/Python-3.12+-blue?logo=python&logoColor=white)
-![Version](https://img.shields.io/badge/Version-0.1.70-green)
+![Version](https://img.shields.io/badge/Version-0.1.71-green)
 ![Author](https://img.shields.io/badge/Author-Pedro0020-blueviolet)
 
-**Versión:** 0.1.70
+**Versión:** 0.1.71
 
 > Una banda de homínidos despierta en un mundo hostil sin nada y, generación tras generación, **la civilización aparece sola**.
 
@@ -275,7 +275,31 @@ base temporal, y exige que dos procesos dejen el resumen y el `report kpi
 --json` **byte a byte iguales**: mismos hitos, mismo porcentaje y mismo
 veredicto.
 
-### 9. Indexar la memoria del arnés (extra opcional)
+### 9. Paquete de reproducción por experimento (PAPER-025)
+
+Una corrida con LLM puede dejar su propio paquete, no solo un número:
+
+```bash
+uv run python -m tribal replay grabar \
+  --dir agents/workspace/replay/mi-corrida --ticks 300 --seed 42
+# paquete mi-corrida  motor 0.1.70  modelo tribal-llm
+# decisiones 20/28 entradas  tape 94297 bytes (471485 por 100 decisiones)  truncado False
+
+uv run python -m tribal replay reproducir --dir agents/workspace/replay/mi-corrida --json
+# {"id": "mi-corrida", ..., "consumidas": 28, "coincide": true}
+```
+
+El directorio tiene `tape.jsonl` (una línea por petición con modelo, motor, hash
+y prompt exacto, candidatas, esquema, traza, respuesta cruda y validada),
+`meta.json` (semilla, ticks, `SimConfig`, tamaños y `hash_resumen`) y un
+`README.md`. `reproducir` corre la misma partida **solo desde el tape**: no
+abre conexión con Ollama y exige que cada `hash_prompt` y el `hash_resumen`
+final coincidan. Si el prompt o el resultado cambian, falla en vez de devolver
+otra corrida; si el motor grabado era otro, el informe trae `advertencias` con
+las dos versiones. El detalle y los límites están en
+`vault/01_PROYECTO/veredicto-baltes-2026.md`.
+
+### 10. Indexar la memoria del arnés (extra opcional)
 
 ```bash
 uv run python -m agents run rag index

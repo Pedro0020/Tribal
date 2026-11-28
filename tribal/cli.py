@@ -48,6 +48,7 @@ from tribal.gate_f1 import (
     parsear_semillas,
 )
 from tribal.gate_f2 import SEMILLAS_PUERTA_F2, TICKS_PUERTA_F2, medir_puerta
+from tribal.llm import replay as modulo_replay
 from tribal.llm.cliente import (
     ENDPOINT_POR_DEFECTO,
     MODELO_POR_DEFECTO,
@@ -58,6 +59,7 @@ from tribal.llm.cliente import (
 from tribal.llm.cola import MAX_EN_VUELO_POR_DEFECTO, ColaLLM
 from tribal.llm.embeddings import embedder_por_defecto
 from tribal.llm.eval import ESCENARIOS_POR_DEFECTO, backend_competente, escenarios, evaluar
+from tribal.llm.http import transporte_http
 from tribal.sensibilidad import (
     NS_SENSIBILIDAD,
     SEMILLAS_SENSIBILIDAD,
@@ -850,6 +852,79 @@ def build_parser() -> argparse.ArgumentParser:
     )
     evaluar_llm.add_argument("--json", action="store_true", help="Informe como objeto JSON.")
 
+    replay = sub.add_parser(
+        "replay",
+        help="Paquete de reproducción por experimento (Baltes et al., 2026).",
+        description=(
+            "`grabar` corre una partida y deja un directorio con tape.jsonl "
+            "(prompt, candidatas, esquema, trazas y respuestas por petición), "
+            "meta.json (modelo, versión, semilla, config y tamaños) y un README. "
+            "`reproducir` repite la partida solo desde el tape: no consulta al LLM."
+        ),
+    )
+    replay_sub = replay.add_subparsers(dest="replay", required=True)
+    grabar_replay = replay_sub.add_parser(
+        "grabar",
+        help="Corre una partida y escribe el paquete de reproducción.",
+    )
+    grabar_replay.add_argument("--dir", type=Path, required=True, help="Directorio del paquete.")
+    grabar_replay.add_argument(
+        "--ticks",
+        type=int,
+        default=TICKS_INFORME,
+        help=f"Ticks de la corrida (default {TICKS_INFORME}).",
+    )
+    grabar_replay.add_argument(
+        "--seed",
+        type=int,
+        default=None,
+        help="Semilla; sin ella, la del fichero de config o 42.",
+    )
+    grabar_replay.add_argument(
+        "--config",
+        type=Path,
+        default=None,
+        help="SimConfig JSON de la corrida (opcional).",
+    )
+    grabar_replay.add_argument(
+        "--llm",
+        choices=("stub", "http"),
+        default="stub",
+        help="`stub` (determinista, CI) o `http` (Ollama real).",
+    )
+    grabar_replay.add_argument(
+        "--modelo",
+        default=MODELO_POR_DEFECTO,
+        help=f"Identificador del modelo (default {MODELO_POR_DEFECTO}).",
+    )
+    grabar_replay.add_argument(
+        "--timeout",
+        type=float,
+        default=TIMEOUT_POR_DEFECTO,
+        help=(
+            "Timeout por petición en segundos (default "
+            f"{TIMEOUT_POR_DEFECTO}; con `--llm http` suele hacer falta más)."
+        ),
+    )
+    grabar_replay.add_argument(
+        "--maximo-decisiones",
+        type=int,
+        default=modulo_replay.MAXIMO_DECISIONES_POR_DEFECTO,
+        help=(
+            "Techo de decisiones grabadas; al alcanzarlo el paquete se marca "
+            f"truncado y no se reproduce (default {modulo_replay.MAXIMO_DECISIONES_POR_DEFECTO})."
+        ),
+    )
+    grabar_replay.add_argument("--json", action="store_true", help="Informe como objeto JSON.")
+    reproducir_replay = replay_sub.add_parser(
+        "reproducir",
+        help="Repite la partida desde el tape, sin volver a consultar al LLM.",
+    )
+    reproducir_replay.add_argument(
+        "--dir", type=Path, required=True, help="Directorio del paquete."
+    )
+    reproducir_replay.add_argument("--json", action="store_true", help="Informe como objeto JSON.")
+
     return parser
 
 
@@ -896,6 +971,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         if args.llm == "eval":
             return _llm_eval(args)
         return _llm_selfcheck(args)
+    if args.command == "replay":
+        if args.replay == "grabar":
+            return _replay_grabar(args)
+        return _replay_reproducir(args)
     return 1
 
 
@@ -1700,6 +1779,79 @@ def _llm_eval(args: argparse.Namespace) -> int:
             f"({baseline['acierto'] * 100:.1f}%)  "
             f"corregidas {informe['corregidas']}  sin_decision {informe['sin_decision']}  "
             f"narracion ok {narracion['ok']}/{narracion['corridas']}"
+        )
+    return 0
+
+
+def _replay_grabar(args: argparse.Namespace) -> int:
+    """`replay grabar`: una corrida, un directorio con tape, meta y README."""
+    try:
+        base = SimConfig.desde_json(args.config) if args.config else SimConfig()
+    except (OSError, ValueError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    if args.ticks <= 0:
+        print("error: --ticks debe ser mayor que 0", file=sys.stderr)
+        return 2
+    if args.maximo_decisiones < 1:
+        print("error: --maximo-decisiones debe ser mayor que 0", file=sys.stderr)
+        return 2
+    if args.timeout <= 0:
+        print("error: --timeout debe ser mayor que 0", file=sys.stderr)
+        return 2
+    seed = base.seed if args.seed is None else args.seed
+    backend = backend_stub() if args.llm == "stub" else transporte_http
+    try:
+        meta = modulo_replay.grabar_partida(
+            args.dir,
+            ticks=args.ticks,
+            seed=seed,
+            config=base,
+            modelo=args.modelo,
+            timeout=args.timeout,
+            backend=backend,
+            origen=args.llm,
+            maximo_decisiones=args.maximo_decisiones,
+        )
+    except (OSError, ValueError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    if args.json:
+        print(json.dumps(meta, ensure_ascii=True))
+    else:
+        print(
+            f"paquete {meta['id']}  motor {meta['motor']}  modelo {meta['modelo']}  "
+            f"decisiones {meta['decisiones']}/{meta['entradas']} entradas  "
+            f"tape {meta['tamano_tape_bytes']} bytes "
+            f"({meta['bytes_por_100_decisiones']} por 100 decisiones)  "
+            f"truncado {meta['truncado']}"
+        )
+    return 0
+
+
+def _replay_reproducir(args: argparse.Namespace) -> int:
+    """`replay reproducir`: repite la partida solo desde el tape."""
+    try:
+        _, informe = modulo_replay.reproducir(args.dir)
+    except (
+        OSError,
+        ValueError,
+        modulo_replay.TapeAgotada,
+        modulo_replay.TapeDesalineada,
+        modulo_replay.TapeIncompleta,
+        modulo_replay.ReproduccionDivergente,
+    ) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    for advertencia in informe["advertencias"]:
+        print(f"warning: {advertencia}", file=sys.stderr)
+    if args.json:
+        print(json.dumps(informe, ensure_ascii=True))
+    else:
+        print(
+            f"reproducido {informe['id']}  motor {informe['motor']}  "
+            f"decisiones {informe['decisiones']}/{informe['entradas']} entradas  "
+            f"hash {str(informe['hash_resumen'])[:12]}  coincide {informe['coincide']}"
         )
     return 0
 

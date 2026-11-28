@@ -575,6 +575,21 @@
     "path": "docs\\papers\\pdf\\baltes-2026.pdf",
     "url_used": "https://link.springer.com/content/pdf/10.1007/s10664-026-10922-3.pdf",
     "motivo": "6446992 bytes (unpaywall)",
-    "doi_link": "https://doi.org/10.1007/s10664-026-10922-3"
+    "doi_link": "https://doi.org/10.1007/s10664-026-10922-3",
+    "metadata_verificados": {
+      "titulo": true,
+      "autores": true,
+      "anio": true,
+      "doi": true,
+      "fuente": "docs/papers/md/baltes-2026.md L6-7 (titulo: 'Guidelines for empirical studies in software engineering / involving large language models'), L9-15 (autores: Sebastian Baltes, Florian Angermeir, Chetan Arora, Marvin Muñoz Barón, Chunyang Chen, Lukas Böhme, Fabio Calefato, Neil Ernst, Davide Falessi, Brian Fitzgerald, Davide Fucci, Junda He, Christoph Treude, Marcos Kalinowski, Stefano Lambiase, Daniel Russo, Mircea Lungu, Cristina Martinez Montes, Lutz Prechelt, Paul Ralph, Rijnard van Tonder y Stefan Wagner), L4 (DOI: https://doi.org/10.1007/s10664-026-10922-3) y L3/L17-18 ('Empirical Software Engineering (2027) 32:64'; 'Received: 27 August 2025 / Accepted: 29 June 2026'; '© The Author(s) 2026'). El año de la copia es 2026 (aceptación y copyright); el volumen impreso es 2027.",
+      "doi_copia": "10.1007/s10664-026-10922-3",
+      "anio_copia": "2026 (aceptado el 29-06-2026 y © The Author(s) 2026); volumen 2027"
+    },
+    "veredicto_paquete_reproduccion": {
+      "veredicto": "encaja",
+      "motivo": "Baltes et al. (2026) no proponen una metrica ni un modelo: proponen un contrato de reporte para estudios con LLM. Sus guias 2, 3 y 4 piden declarar version y configuracion del modelo, documentar el sistema y el prompt mas alla del modelo, y publicar las trazas de sesion y las respuestas. Eso es exactamente lo que Tribal necesitaba para que una corrida con LLM deje de ser una nota: el paquete de reproduccion guarda por peticion el modelo, la version del motor, el hash y el prompt exacto, las candidatas, el esquema, la traza (tick, individuo, HTTP), la respuesta cruda y la validada, y reproduce la partida sin volver a consultar al modelo.",
+      "como_encaja": "tribal/llm/replay.py escribe un directorio por experimento con tape.jsonl (una linea por peticion, en orden), meta.json (modelo, motor, semilla, ticks, SimConfig completa, decisiones, entradas, tamano del tape y bytes por 100 decisiones, truncado y hash_resumen) y README.md. `tribal replay grabar` graba una corrida con backend stub (determinista, CI) o HTTP; `tribal replay reproducir` corre la misma partida con un transporte que solo lee el tape: valida el hash_prompt de cada peticion y exige el mismo hash_resumen. Si el prompt cambia falla con TapeDesalineada; si el resultado cambia, con ReproduccionDivergente; si el tape se trunco, con TapeIncompleta. El primer fallo del transporte se guarda en un canal lateral y `reproducir` lo relanza con su tipo (ClienteLLM lo degradaria a `degradado`); si la version del motor grabada difiere de la actual, el informe publica `motor_original` y `advertencias`. tests/test_paper_baltes_2026.py graba 300 ticks (20 decisiones, 28 entradas), reproduce con un transporte LLM que cuenta llamadas y comprueba que quedan en 0. El paquete de la corrida de 600 ticks vive en agents/workspace/replay/baltes-2026-600/ (ignorado por git) y publica 2.801.489 bytes para 668 decisiones (419.385 bytes por 100 decisiones). También se grabó una corrida de 300 ticks con `tribal-llm` real vía Ollama en agents/workspace/replay/baltes-2026-http-300/ (106.915 bytes, 28 entradas, 534.575 bytes por 100 decisiones) y se reprodujo sin volver a consultar al modelo.",
+      "no_sostiene": "No se adopta su taxonomia de siete tipos de estudio ni su checklist completo: Tribal es un caso de uso, no un estudio empirico con participantes. El paquete no valida la calidad del modelo ni sustituye la validacion humana de sus salidas (guia 7); solo conserva y reproduce lo que el motor recibio y devolvio. La verificacion de metadatos y el veredicto son de la copia local (docs/papers/md/baltes-2026.md), no de una ficha externa. El tape guarda prompts completos y cuesta: la corrida de 300 ticks publica 94.297 bytes para 20 decisiones (471.485 por 100) y la de `tribal-llm` real 106.915 bytes para las mismas 20 decisiones (534.575 por 100); el techo por defecto son 1000 decisiones y, al alcanzarlo, el paquete se marca truncado y se niega a reproducirse. La corrida HTTP es una sola muestra de esta maquina, no una estimacion de calidad del modelo."
+    }
   }
 ]

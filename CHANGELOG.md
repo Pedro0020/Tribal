@@ -8,6 +8,12 @@ añade aquí una entrada por cada feature cerrada del arnés.
 
 ---
 
+## [Unreleased] — 2026-11-29
+
+### Añadido
+
+- paquete de reproduccion con decision tape (PAPER-025)
+
 ## [Unreleased] — 2026-11-28
 
 ### Añadido

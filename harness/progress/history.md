@@ -2808,3 +2808,34 @@ BLOQUEANTES CERRADOS:
 ```
 
 </details>
+
+## PAPER-025 — Baltes et al. (2026) - paquete de reproduccion de experimentos con LLM
+
+- **Cerrada:** 2026-11-29
+- **Verificación:** ./init.sh en verde · 783 passed in 551.20s (0:09:11)
+- **Certeza del reviewer:** 0.9
+- **Cambios:** tribal/llm/replay.py (nuevo: tape, meta, reproducir, errores tipados), tests/test_paper_baltes_2026.py (nuevo, 14 tests), vault/01_PROYECTO/veredicto-baltes-2026.md (nuevo), docs/papers/manifest.json, README, .gitignore
+- **Decisiones:** Cada decision deja un tape con 12 campos (modelo, version del motor, hash del prompt, prompt, candidatas, estado, esquema con enum, traza, respuesta cruda y validada, canal, n) y un meta con semilla, config, tamano y hash del resumen. Reproducir alimenta esas respuestas sin llamar al LLM y exige el mismo hash_resumen. Los errores tipados se propagan por un canal lateral porque el cliente llm los convierte en degradado: sin eso la guardia de hash estaba desactivada en el camino real. La version del motor grabada se compara con la actual y se avisa, sin invalidar el tape por si sola.
+- **Pendiente:** _(nada)_
+
+<details><summary>Evidencia</summary>
+
+```
+VEREDICTO REVIEWER (ronda 2): aprobado | Certeza: 0.9
+$ harness gate -> success=true | pytest 783 passed in 549.65s
+$ uv run pytest -q -> 1439 passed, 15 skipped ; test_paper_baltes_2026 -> 14 passed
+
+REPRODUCCION SIN LLM: 300 ticks con transporte que lanza si se le llama -> 0 llamadas, 28/28 entradas,
+hash_resumen 2ae358df... ; demos 600 ticks (315bf299...) y HTTP real (da3643b4...) reproducen igual.
+
+SEIS MUTACIONES POR LA API PUBLICA (reproducir, no el transporte):
+- hash alterado -> TapeDesalineada ; linea cortada -> TapeAgotada ; paquete truncado -> TapeIncompleta
+- resumen manipulado -> ReproduccionDivergente ; entrada sobrante -> ReproduccionDivergente
+- motor distinto -> coincide true + motor_original + advertencias (warning por stderr, exit 0)
+
+CANAL LATERAL: no enmascara errores ajenos (RuntimeError del fallback se relanza tal cual) y no rompe
+el camino normal. Guardias mutadas una a una: tape.error, aviso de version, restantes, _anotar x2.
+12 campos por decision; techo 1000; tasas 94.297/471.485, 2.801.489/419.385, 106.915/534.575 B.
+```
+
+</details>
