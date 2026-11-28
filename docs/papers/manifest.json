@@ -339,7 +339,20 @@
     "path": "docs\\papers\\pdf\\grimm-2020.pdf",
     "url_used": "http://jasss.soc.surrey.ac.uk/23/2/7/7.pdf",
     "motivo": "797733 bytes (unpaywall)",
-    "doi_link": "https://doi.org/10.18564/jasss.4259"
+    "doi_link": "https://doi.org/10.18564/jasss.4259",
+    "metadata_verificados": {
+      "titulo": true,
+      "autores": true,
+      "anio": true,
+      "doi": true,
+      "fuente": "docs/papers/md/grimm-2020.md L1-4 (titulo: 'The ODD Protocol for Describing Agent-Based and Other Simulation Models: A Second Update to Improve Clarity, Replication, and Structural Realism'), L5-10 (autores: Volker Grimm, Steven F. Railsback, Christian E. Vincenot, Uta Berger, Cara Gallagher, Donald L. DeAngelis, Bruce Edmonds, Jiaqi Ge, Jarl Giske, Jürgen Groeneveld, Alice S. A. Johnston, Alexander Milles, Jacob Nabe-Nielsen, J. Gareth Polhill, Viktoriia Radchuk, Marie-Sophie Rohwäder, Richard A. Stillman, Jan C. Thiele y Daniel Ayllón), L41-48 (JASSS 23(2) 7, 2020; recibido 08-11-2019, aceptado 16-02-2020, publicado 31-03-2020) y L42/L66 (DOI 10.18564/jasss.4259)"
+    },
+    "veredicto_odd": {
+      "veredicto": "encaja",
+      "motivo": "El paper define ODD como protocolo de descripcion reproducible en siete elementos y no como validacion del modelo. Eso es exactamente el uso que Tribal necesita: describir con referencia a fichero/funcion el paso continuo, la gestion de eventos, el hilo asincrono del LLM, la caducidad de respuestas (180 ticks), las reglas de transmision y el criterio SQL, sin sustituir la puerta de tests ni la consulta de objetivo.md 3.2.",
+      "como_encaja": "vault/01_PROYECTO/odd-tribal.md desarrolla los siete elementos de ODD 2020 mas una seccion de Observacion: entidades y escalas (60x34, tick entero), scheduling (Simulacion.step y ui/app.py::bucle), hilo tribal-llm (ColaLLM, max_en_vuelo=4, una inferencia a la vez), caducidad (VENTANA_POR_DEFECTO=180; decisiones y propuestas caducan, narracion/dialogo/relato/era no), transmision (ensenanza/imitacion, TICKS_SIN_PORTADOR=120, TICKS_SIN_IMITACION=1200) y criterio SQL de objetivo.md 3.2 (kpi.evaluar, tests/test_kpi.py).",
+      "no_sostiene": "El ODD no valida el modelo: la validacion son pytest, la consulta SQL sobre la partida guardada y el gate. Tampoco convierte la procedencia en emergencia: pct_fuera_seed y pct_emergentes siguen siendo procedencia y la emergencia exige novedad estructural, retencion y efecto conductual (kpi-emergencia.md). La copia es Grimm 2020, no Grimm 2006; se cita solo lo que aparece en docs/papers/md/grimm-2020.md."
+    }
   },
   {
     "id": "ten-broeke-2016",

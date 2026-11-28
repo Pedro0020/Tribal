@@ -2569,3 +2569,33 @@ coste ~2.35 s en frio y 0 s memoizado, metadatos anio/doi false por ser preprint
 ```
 
 </details>
+
+## PAPER-016 — Grimm et al. (2020) - ODD segunda actualizacion
+
+- **Cerrada:** 2026-11-28
+- **Verificación:** ./init.sh en verde · 667 passed in 504.32s (0:08:24)
+- **Certeza del reviewer:** 0.88
+- **Cambios:** vault/01_PROYECTO/odd-tribal.md (nuevo), vault/01_PROYECTO/veredicto-grimm-2020.md (nuevo), docs/papers/manifest.json, README
+- **Decisiones:** El ODD describe lo que el codigo hace, con 41 rutas y 63 simbolos cualificados, y se declara explicitamente que no sustituye la validacion: la seccion de observacion remite al SQL como criterio y al test que lo ejecuta. Afloro 7 discrepancias entre documentacion y codigo (dos modulos inexistentes en arquitectura.md, paralelismo mal descrito, estado degradado sin camino, propuestas tardias sin contador, ventana efectiva 179); se anotan en el propio ODD y se convierten en DOC-DISCREPANCIAS en lugar de corregirlas de tapadillo dentro de una feature documental.
+- **Pendiente:** _(nada)_
+
+<details><summary>Evidencia</summary>
+
+```
+VEREDICTO REVIEWER: aprobado | Certeza: 0.88
+$ harness gate -> success=true, 0 errors | pytest 667 passed in 506.86s
+$ uv run pytest -q -> 1323 passed, 15 skipped
+
+MUESTREO: >15 referencias fichero/simbolo del ODD comprobadas contra el codigo, ninguna falsa.
+NUMEROS CLAVE (180, 4, max_pensando=4, 3.0 s, 60x34, 12 individuos, seed 6 nodos, 120, 1200) coinciden.
+
+LAS 7 DISCREPANCIAS CONFIRMADAS: degradado sin camino; el hilo vive en ColaLLM no en cliente.py;
+arquitectura.md cita seleccion.py y aplicar.py inexistentes; concepto.md dice paralelo y hay un solo hilo;
+180 ticks ~ 3 s solo a 60 fps; ventana efectiva 179; propuestas tardias sin contador.
+-> anotadas en el ODD y convertidas en la feature DOC-DISCREPANCIAS, no corregidas aqui.
+
+CRITERIO 3: el ODD dice explicitamente que describe y no valida; 8.2 remite al SQL y a test_kpi.
+ALCANCE: diff solo en vault/, docs/papers/manifest.json, README y arnes; cero codigo de motor.
+```
+
+</details>

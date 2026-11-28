@@ -1400,13 +1400,16 @@
         "el veredicto (encaja/como o no encaja/motivo) queda en vault/01_PROYECTO y en docs/papers/manifest.json",
         "uv run pytest -q en verde y harness gate success=true"
       ],
-      "status": "pending",
+      "status": "done",
       "depends_on": [
         "RAMAS-EMERGENTES",
         "LLM-CONFIG",
         "HARNESS-UTF8",
         "TEST-COVERAGE"
-      ]
+      ],
+      "started": "2026-11-28",
+      "review_rounds": 0,
+      "closed": "2026-11-28"
     },
     {
       "id": "PAPER-017",
@@ -1713,6 +1716,24 @@
         "reducir el tiempo sin cambiar ninguna asercion (paralelizar semillas, compartir fixtures de barrido o memoizar el mismo barrido entre tests), demostrando resultados identicos con semilla fija",
         "si algo no se puede acelerar sin perder deteccion, se deja y se dice",
         "suite completa y harness gate en verde"
+      ],
+      "status": "pending",
+      "depends_on": []
+    },
+    {
+      "id": "DOC-DISCREPANCIAS",
+      "title": "Alinear documentacion y codigo tras el ODD",
+      "description": "PAPER-016 anoto 7 discrepancias reales entre vault/arquitectura/concepto y el codigo. Se corrigen una a una, decidiendo en cada caso cual miente.",
+      "acceptance_criteria": [
+        "resolver las discrepancias que el ODD (PAPER-016) encontro entre documentacion y codigo: arquitectura.md cita seleccion.py y aplicar.py que no existen",
+        "concepto.md dice que el LLM corre en paralelo y ColaLLM usa un solo hilo",
+        "transmision.py declara degradado y ningun camino lo emite",
+        "las propuestas caducadas no incrementan descartadas",
+        "el borde de la ventana de caducidad descarta sin contar",
+        "el hilo del LLM se atribuye a cliente.py y vive en ColaLLM",
+        "el ODD no se usa como validacion",
+        "cada punto se corrige en el sitio verdadero (doc o codigo) y con test si toca codigo",
+        "pytest y gate en verde"
       ],
       "status": "pending",
       "depends_on": []
