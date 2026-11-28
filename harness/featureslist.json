@@ -1580,13 +1580,16 @@
         "el veredicto (encaja/como o no encaja/motivo) queda en vault/01_PROYECTO y en docs/papers/manifest.json",
         "uv run pytest -q en verde y harness gate success=true"
       ],
-      "status": "pending",
+      "status": "done",
       "depends_on": [
         "RAMAS-EMERGENTES",
         "LLM-CONFIG",
         "HARNESS-UTF8",
         "TEST-COVERAGE"
-      ]
+      ],
+      "started": "2026-11-28",
+      "review_rounds": 1,
+      "closed": "2026-11-28"
     },
     {
       "id": "PAPER-025",
@@ -1752,6 +1755,46 @@
         "el ODD no se usa como validacion",
         "cada punto se corrige en el sitio verdadero (doc o codigo) y con test si toca codigo",
         "pytest y gate en verde"
+      ],
+      "status": "pending",
+      "depends_on": []
+    },
+    {
+      "id": "F2-HTTP",
+      "title": "Puerta F2 con el modelo real y cifra vigente",
+      "description": "El 14.8 % es historico (formula anterior). Ollama esta activo: remedir con la formula vigente y publicar al lado, sin borrar la historica.",
+      "acceptance_criteria": [
+        "correr la puerta F2 con --llm http (Ollama activo) y publicar pct_fuera_seed, pct_emergentes, reparto por origen y veredicto con la formula vigente",
+        "N semillas fijas y fecha de la medicion",
+        "no se borra ni se sustituye la cifra historica del 14.8 %, se publica al lado y se explica la diferencia",
+        "medir y publicar latencia por decision y tiempo total",
+        "si el modelo no responde, decirlo y no rellenar el hueco"
+      ],
+      "status": "pending",
+      "depends_on": []
+    },
+    {
+      "id": "LLM-REAL",
+      "title": "Medir el modelo real: format, selector y latencia",
+      "description": "Con Ollama activo se pueden cerrar tres 'no medido': efecto del enum, calidad del selector en dilemas y latencia real.",
+      "acceptance_criteria": [
+        "medir con el modelo real (Ollama) el efecto del enum en format (cuantas respuestas quedan fuera de candidatas con y sin enum), la calidad del selector en el benchmark de dilemas (eleccion, cumplimiento, justificacion, latencia) y la latencia por decision",
+        "publicar tabla con n, semilla y fecha",
+        "sin servicio, declararlo",
+        "no usar la conformidad del JSON como calidad"
+      ],
+      "status": "pending",
+      "depends_on": []
+    },
+    {
+      "id": "LLM-COLD-START",
+      "title": "El cold start no debe costar decisiones",
+      "description": "Medido en PAPER-024: con timeout 3 s la primera decision tras cargar tribal-llm tarda ~6.9 s y devuelve abstencion; con 120 s tarda 6.9 s y luego ~0.9 s.",
+      "acceptance_criteria": [
+        "con el timeout por defecto (3 s) la primera peticion tras cargar el modelo tarda ~6.9 s y devuelve abstencion/timeout",
+        "decidir si se calienta el modelo al arrancar, si se reintenta una vez tras timeout, o si se sube el timeout con un coste medido",
+        "publicar la latencia en frio y en caliente y que el motor no pierda decisiones por el cold start",
+        "test con transporte falso que simula el primer timeout"
       ],
       "status": "pending",
       "depends_on": []

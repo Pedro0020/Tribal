@@ -2781,3 +2781,30 @@ respecto a lo publicado en esta maquina, mismo orden). orden
 ```
 
 </details>
+
+## PAPER-024 — Patil et al. (2025) - BFCL y benchmark de function calling
+
+- **Cerrada:** 2026-11-28
+- **Verificación:** ./init.sh en verde · 769 passed in 545.58s (0:09:05)
+- **Certeza del reviewer:** 0.9
+- **Cambios:** tribal/llm/benchmark.py (nuevo: casos congelados y 5 metricas), tribal/llm/dilemas.json (20 casos), tests/test_paper_patil_2025.py (nuevo, 18 tests), vault/01_PROYECTO/veredicto-patil-2025.md (nuevo), docs/papers/manifest.json, README
+- **Decisiones:** El benchmark usa 20 dilemas congelados y cinco metricas separadas: eleccion, acierto, cumplimiento, justificacion y latencia. La fila del modelo real se midio con Ollama activo: elige siempre (20/20) pero acierta 12/20, y justifica 18/20; el cold start cuesta ~4.9 s y con el timeout por defecto de 3 s se pierden las decisiones en frio (ticket LLM-COLD-START). La justificacion es lexica y exige citar un hecho activo del estado sin negacion en la clausula; no es una prueba de razonamiento y asi se publica.
+- **Pendiente:** _(nada)_
+
+<details><summary>Evidencia</summary>
+
+```
+VEREDICTO REVIEWER (ronda 2): aprobado | Certeza: 0.9
+$ harness gate -> success=true, 0 errors | pytest 769 passed in 546.17s
+$ uv run pytest -q -> 1425 passed, 15 skipped in 627.56s
+
+TABLA CON EL MODELO REAL (20 peticiones, timeout 120, reproducida por el reviewer):
+  http tribal-llm: eleccion 20/20, acierto 12/20, cumplimiento 20/20, justificacion 18/20,
+  abstenciones 0, mediana 822.9 ms / p95 959.1 ms ; primera peticion 3876 ms y luego 0.68-0.98 s
+  (publicado 840.7/979.4, diferencia normal de corrida)
+
+BLOQUEANTES CERRADOS:
+- B1: fila http medida y publicada; servicio
+```
+
+</details>

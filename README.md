@@ -1,10 +1,10 @@
 # 🏹 Tribal
 
 ![Python](https://img.shields.io/badge/Python-3.12+-blue?logo=python&logoColor=white)
-![Version](https://img.shields.io/badge/Version-0.1.69-green)
+![Version](https://img.shields.io/badge/Version-0.1.70-green)
 ![Author](https://img.shields.io/badge/Author-Pedro0020-blueviolet)
 
-**Versión:** 0.1.69
+**Versión:** 0.1.70
 
 > Una banda de homínidos despierta en un mundo hostil sin nada y, generación tras generación, **la civilización aparece sola**.
 
@@ -397,6 +397,21 @@ LLM. Un JSON impecable que elige siempre la misma candidata no rompe el esquema
 y, aun así, no acierta más que el instinto; la viabilidad la sigue decidiendo
 el motor. Veredicto y límites en
 [`veredicto-geng-2025.md`](vault/01_PROYECTO/veredicto-geng-2025.md).
+
+**El benchmark de dilemas separa elección, acierto, cumplimiento y justificación.**
+`tribal/llm/benchmark.py` carga 20 casos congelados de `tribal/llm/dilemas.json`
+—mismo estado, mismas candidatas y semilla 42 para todos los backends— y publica
+por backend: elección (respondió una candidata), acierto (era la `esperada`),
+cumplimiento (la acción pasa `_violacion`), justificación (la `razon` cita un
+hecho verdadero y relevante del estado) y latencia por decisión. La justificación
+es un criterio léxico acotado, no una prueba de razonamiento, y se prueba con
+casos positivos y negativos. El backend competente elige 20/20 pero justifica
+0/20; el control positivo justifica 20/20. Con Ollama (timeout 120 s) `tribal-llm`
+elige 20/20, acierta 12/20 y justifica 18/20, con mediana 840,7 ms y p95 979,4 ms:
+la primera decisión paga la carga del modelo y con el timeout por defecto de 3 s,
+en frío, todas se degradan; en caliente el reviewer midió 19/20 decisiones (1
+abstención). Tabla, corrida y límites en
+[`veredicto-patil-2025.md`](vault/01_PROYECTO/veredicto-patil-2025.md).
 
 El presupuesto son dos cosas: como mucho `--llm-max-en-vuelo` peticiones
 aceptadas sin respuesta (4 por defecto; si está lleno, el individuo sigue por

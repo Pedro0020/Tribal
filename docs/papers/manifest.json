@@ -550,7 +550,21 @@
     "path": "docs\\papers\\pdf\\patil-2025.pdf",
     "url_used": "https://raw.githubusercontent.com/mlresearch/v267/main/assets/patil25a/patil25a.pdf",
     "motivo": "1200643 bytes",
-    "doi_link": null
+    "doi_link": null,
+    "metadata_verificados": {
+      "titulo": true,
+      "autores": true,
+      "anio": true,
+      "doi": false,
+      "fuente": "docs/papers/md/patil-2025.md L1-2 y L93 (titulo: 'The Berkeley Function Calling Leaderboard (BFCL): From Tool Use to Agentic Evaluation of Large Language Models'), L4-5 (autores: Shishir G. Patil, Huanzhi Mao, Fanjia Yan, Charlie Cheng-Jie Ji, Vishnu Suresh, Ion Stoica y Joseph E. Gonzalez) y L85-90 ('Proceedings of the 42nd International Conference on Machine Learning, Vancouver, Canada. PMLR 267, 2025'). La cabecera de la copia no imprime DOI ni arXiv propios: los DOI y arXiv de L821-898 son de la bibliografia. Se cita por PMLR 267 (ICML 2025).",
+      "anio_copia": "2025 (ICML, PMLR 267)"
+    },
+    "veredicto_benchmark_dilemas": {
+      "veredicto": "encaja_parcial",
+      "motivo": "BFCL separa la correccion de la llamada (AST) de la relevancia y la abstencion, y advierte de que el exito en un turno no demuestra agencia multi-turno. Tribal no llama funciones, pero el mismo diseno resuelve su hueco: un benchmark con casos fijos (estado, candidatas y semilla) y cinco medidas separadas —eleccion, acierto, cumplimiento, justificacion y latencia— en vez de un indice. Se adopta la forma, no el AST ni el leaderboard.",
+      "como_encaja": "tribal/llm/benchmark.py carga 20 dilemas congelados de tribal/llm/dilemas.json (estado, candidatas y semilla 42, sin regenerarlos en la corrida) y publica eleccion (eligio una candidata), acierto (era la esperada), cumplimiento (decision._violacion), justificacion (la razon cita una evidencia verdadera y relevante del estado) y latencia por decision. tests/test_paper_patil_2025.py fija que dos backends reciben el mismo prompt, que un backend que inventa una accion fuera de candidatas no cuenta como eleccion, que acierto y eleccion son contadores distintos y que la justificacion discrimina: control positivo 20/20 frente a 0/20 del competente y del guionizado. Con Ollama (timeout 120 s) tribal-llm da eleccion 20/20, acierto 12/20, cumplimiento 20/20, justificacion 18/20 y latencia mediana 840,7 ms (p95 979,4 ms); la primera decision paga la carga del modelo y con el timeout por defecto de 3 s, en frio, las 20 se degradan; con el modelo cargado el reviewer midio 19/20 decisiones (1 abstencion). La tabla completa esta en vault/01_PROYECTO/veredicto-patil-2025.md.",
+      "no_sostiene": "No se implementa BFCL: no hay function calling, ni AST, ni 2.251 casos crowd-sourced, ni escenarios multi-turno o agenticos. Los 20 dilemas son del motor de Tribal, no del paper. La justificacion es lexica —cita una evidencia y comprueba que el hecho este activo en el estado—, no una prueba de razonamiento: un modelo puede copiar palabras del estado. La fila http es una corrida local pequena (n=20, una replica, un 3B), su 12/20 de acierto no es una estimacion robusta y su latencia depende de si el modelo esta cargado; no se presenta como nota comparable con BFCL ni como calidad general del modelo."
+    }
   },
   {
     "id": "baltes-2026",

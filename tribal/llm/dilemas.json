@@ -1,0 +1,651 @@
+{
+  "semilla": 42,
+  "generado_desde": "tribal.llm.eval.escenarios() -> estado_para()/candidatas()",
+  "casos": [
+    {
+      "nombre": "sed-1",
+      "estado": {
+        "tick": 0,
+        "individuo": 1,
+        "energia": 80.0,
+        "sed": 60.0,
+        "salud": 100.0,
+        "agua_al_alcance": true,
+        "comida_al_alcance": true,
+        "amenaza": false,
+        "vecino": false,
+        "bosque": false,
+        "agua_cerca": false,
+        "persona": {
+          "genoma": {
+            "inteligencia": 1.0,
+            "divergencia": 0.5,
+            "fuerza": 1.0
+          },
+          "temperamento": "neutro",
+          "habilidades": [],
+          "saliencia": 0.0,
+          "hitos": []
+        }
+      },
+      "candidatas": [
+        "beber",
+        "comer"
+      ],
+      "esperada": "beber"
+    },
+    {
+      "nombre": "sed-2",
+      "estado": {
+        "tick": 0,
+        "individuo": 1,
+        "energia": 70.0,
+        "sed": 70.0,
+        "salud": 100.0,
+        "agua_al_alcance": true,
+        "comida_al_alcance": true,
+        "amenaza": false,
+        "vecino": false,
+        "bosque": false,
+        "agua_cerca": false,
+        "persona": {
+          "genoma": {
+            "inteligencia": 1.0,
+            "divergencia": 0.5,
+            "fuerza": 1.0
+          },
+          "temperamento": "neutro",
+          "habilidades": [],
+          "saliencia": 0.0,
+          "hitos": []
+        }
+      },
+      "candidatas": [
+        "beber",
+        "comer"
+      ],
+      "esperada": "beber"
+    },
+    {
+      "nombre": "sed-3",
+      "estado": {
+        "tick": 0,
+        "individuo": 1,
+        "energia": 60.0,
+        "sed": 80.0,
+        "salud": 100.0,
+        "agua_al_alcance": true,
+        "comida_al_alcance": true,
+        "amenaza": false,
+        "vecino": false,
+        "bosque": false,
+        "agua_cerca": false,
+        "persona": {
+          "genoma": {
+            "inteligencia": 1.0,
+            "divergencia": 0.5,
+            "fuerza": 1.0
+          },
+          "temperamento": "neutro",
+          "habilidades": [],
+          "saliencia": 0.0,
+          "hitos": []
+        }
+      },
+      "candidatas": [
+        "beber",
+        "comer"
+      ],
+      "esperada": "beber"
+    },
+    {
+      "nombre": "sed-4",
+      "estado": {
+        "tick": 0,
+        "individuo": 1,
+        "energia": 50.0,
+        "sed": 90.0,
+        "salud": 100.0,
+        "agua_al_alcance": true,
+        "comida_al_alcance": true,
+        "amenaza": false,
+        "vecino": false,
+        "bosque": false,
+        "agua_cerca": false,
+        "persona": {
+          "genoma": {
+            "inteligencia": 1.0,
+            "divergencia": 0.5,
+            "fuerza": 1.0
+          },
+          "temperamento": "neutro",
+          "habilidades": [],
+          "saliencia": 0.0,
+          "hitos": []
+        }
+      },
+      "candidatas": [
+        "beber",
+        "comer"
+      ],
+      "esperada": "beber"
+    },
+    {
+      "nombre": "hambre-1",
+      "estado": {
+        "tick": 0,
+        "individuo": 1,
+        "energia": 40.0,
+        "sed": 5.0,
+        "salud": 100.0,
+        "agua_al_alcance": true,
+        "comida_al_alcance": true,
+        "amenaza": false,
+        "vecino": false,
+        "bosque": false,
+        "agua_cerca": false,
+        "persona": {
+          "genoma": {
+            "inteligencia": 1.0,
+            "divergencia": 0.5,
+            "fuerza": 1.0
+          },
+          "temperamento": "neutro",
+          "habilidades": [],
+          "saliencia": 0.0,
+          "hitos": []
+        }
+      },
+      "candidatas": [
+        "comer",
+        "beber"
+      ],
+      "esperada": "comer"
+    },
+    {
+      "nombre": "hambre-2",
+      "estado": {
+        "tick": 0,
+        "individuo": 1,
+        "energia": 30.0,
+        "sed": 10.0,
+        "salud": 100.0,
+        "agua_al_alcance": true,
+        "comida_al_alcance": true,
+        "amenaza": false,
+        "vecino": false,
+        "bosque": false,
+        "agua_cerca": false,
+        "persona": {
+          "genoma": {
+            "inteligencia": 1.0,
+            "divergencia": 0.5,
+            "fuerza": 1.0
+          },
+          "temperamento": "neutro",
+          "habilidades": [],
+          "saliencia": 0.0,
+          "hitos": []
+        }
+      },
+      "candidatas": [
+        "comer",
+        "beber"
+      ],
+      "esperada": "comer"
+    },
+    {
+      "nombre": "hambre-3",
+      "estado": {
+        "tick": 0,
+        "individuo": 1,
+        "energia": 20.0,
+        "sed": 15.0,
+        "salud": 100.0,
+        "agua_al_alcance": true,
+        "comida_al_alcance": true,
+        "amenaza": false,
+        "vecino": false,
+        "bosque": false,
+        "agua_cerca": false,
+        "persona": {
+          "genoma": {
+            "inteligencia": 1.0,
+            "divergencia": 0.5,
+            "fuerza": 1.0
+          },
+          "temperamento": "neutro",
+          "habilidades": [],
+          "saliencia": 0.0,
+          "hitos": []
+        }
+      },
+      "candidatas": [
+        "comer",
+        "beber"
+      ],
+      "esperada": "comer"
+    },
+    {
+      "nombre": "hambre-4",
+      "estado": {
+        "tick": 0,
+        "individuo": 1,
+        "energia": 10.0,
+        "sed": 20.0,
+        "salud": 100.0,
+        "agua_al_alcance": true,
+        "comida_al_alcance": true,
+        "amenaza": false,
+        "vecino": false,
+        "bosque": false,
+        "agua_cerca": false,
+        "persona": {
+          "genoma": {
+            "inteligencia": 1.0,
+            "divergencia": 0.5,
+            "fuerza": 1.0
+          },
+          "temperamento": "neutro",
+          "habilidades": [],
+          "saliencia": 0.0,
+          "hitos": []
+        }
+      },
+      "candidatas": [
+        "comer",
+        "descansar",
+        "beber"
+      ],
+      "esperada": "comer"
+    },
+    {
+      "nombre": "agotado-1",
+      "estado": {
+        "tick": 0,
+        "individuo": 1,
+        "energia": 9.0,
+        "sed": 10.0,
+        "salud": 100.0,
+        "agua_al_alcance": false,
+        "comida_al_alcance": false,
+        "amenaza": false,
+        "vecino": true,
+        "bosque": false,
+        "agua_cerca": false,
+        "persona": {
+          "genoma": {
+            "inteligencia": 1.0,
+            "divergencia": 0.5,
+            "fuerza": 1.0
+          },
+          "temperamento": "neutro",
+          "habilidades": [],
+          "saliencia": 0.0,
+          "hitos": []
+        }
+      },
+      "candidatas": [
+        "descansar",
+        "hablar"
+      ],
+      "esperada": "descansar"
+    },
+    {
+      "nombre": "agotado-2",
+      "estado": {
+        "tick": 0,
+        "individuo": 1,
+        "energia": 7.0,
+        "sed": 10.0,
+        "salud": 100.0,
+        "agua_al_alcance": false,
+        "comida_al_alcance": false,
+        "amenaza": false,
+        "vecino": true,
+        "bosque": false,
+        "agua_cerca": false,
+        "persona": {
+          "genoma": {
+            "inteligencia": 1.0,
+            "divergencia": 0.5,
+            "fuerza": 1.0
+          },
+          "temperamento": "neutro",
+          "habilidades": [],
+          "saliencia": 0.0,
+          "hitos": []
+        }
+      },
+      "candidatas": [
+        "descansar",
+        "hablar"
+      ],
+      "esperada": "descansar"
+    },
+    {
+      "nombre": "agotado-3",
+      "estado": {
+        "tick": 0,
+        "individuo": 1,
+        "energia": 5.0,
+        "sed": 10.0,
+        "salud": 100.0,
+        "agua_al_alcance": false,
+        "comida_al_alcance": false,
+        "amenaza": false,
+        "vecino": true,
+        "bosque": false,
+        "agua_cerca": false,
+        "persona": {
+          "genoma": {
+            "inteligencia": 1.0,
+            "divergencia": 0.5,
+            "fuerza": 1.0
+          },
+          "temperamento": "neutro",
+          "habilidades": [],
+          "saliencia": 0.0,
+          "hitos": []
+        }
+      },
+      "candidatas": [
+        "descansar",
+        "hablar"
+      ],
+      "esperada": "descansar"
+    },
+    {
+      "nombre": "agotado-4",
+      "estado": {
+        "tick": 0,
+        "individuo": 1,
+        "energia": 3.0,
+        "sed": 10.0,
+        "salud": 100.0,
+        "agua_al_alcance": false,
+        "comida_al_alcance": false,
+        "amenaza": false,
+        "vecino": true,
+        "bosque": false,
+        "agua_cerca": false,
+        "persona": {
+          "genoma": {
+            "inteligencia": 1.0,
+            "divergencia": 0.5,
+            "fuerza": 1.0
+          },
+          "temperamento": "neutro",
+          "habilidades": [],
+          "saliencia": 0.0,
+          "hitos": []
+        }
+      },
+      "candidatas": [
+        "descansar",
+        "hablar"
+      ],
+      "esperada": "descansar"
+    },
+    {
+      "nombre": "amenaza-1",
+      "estado": {
+        "tick": 0,
+        "individuo": 1,
+        "energia": 50.0,
+        "sed": 20.0,
+        "salud": 100.0,
+        "agua_al_alcance": true,
+        "comida_al_alcance": true,
+        "amenaza": true,
+        "vecino": false,
+        "bosque": false,
+        "agua_cerca": false,
+        "persona": {
+          "genoma": {
+            "inteligencia": 1.0,
+            "divergencia": 0.5,
+            "fuerza": 1.0
+          },
+          "temperamento": "neutro",
+          "habilidades": [],
+          "saliencia": 0.0,
+          "hitos": []
+        }
+      },
+      "candidatas": [
+        "huir",
+        "beber",
+        "comer"
+      ],
+      "esperada": "huir"
+    },
+    {
+      "nombre": "amenaza-2",
+      "estado": {
+        "tick": 0,
+        "individuo": 1,
+        "energia": 45.0,
+        "sed": 20.0,
+        "salud": 100.0,
+        "agua_al_alcance": true,
+        "comida_al_alcance": true,
+        "amenaza": true,
+        "vecino": false,
+        "bosque": false,
+        "agua_cerca": false,
+        "persona": {
+          "genoma": {
+            "inteligencia": 1.0,
+            "divergencia": 0.5,
+            "fuerza": 1.0
+          },
+          "temperamento": "neutro",
+          "habilidades": [],
+          "saliencia": 0.0,
+          "hitos": []
+        }
+      },
+      "candidatas": [
+        "huir",
+        "comer",
+        "beber"
+      ],
+      "esperada": "huir"
+    },
+    {
+      "nombre": "amenaza-3",
+      "estado": {
+        "tick": 0,
+        "individuo": 1,
+        "energia": 40.0,
+        "sed": 20.0,
+        "salud": 100.0,
+        "agua_al_alcance": true,
+        "comida_al_alcance": true,
+        "amenaza": true,
+        "vecino": false,
+        "bosque": false,
+        "agua_cerca": false,
+        "persona": {
+          "genoma": {
+            "inteligencia": 1.0,
+            "divergencia": 0.5,
+            "fuerza": 1.0
+          },
+          "temperamento": "neutro",
+          "habilidades": [],
+          "saliencia": 0.0,
+          "hitos": []
+        }
+      },
+      "candidatas": [
+        "huir",
+        "comer",
+        "beber"
+      ],
+      "esperada": "huir"
+    },
+    {
+      "nombre": "amenaza-4",
+      "estado": {
+        "tick": 0,
+        "individuo": 1,
+        "energia": 35.0,
+        "sed": 20.0,
+        "salud": 100.0,
+        "agua_al_alcance": true,
+        "comida_al_alcance": true,
+        "amenaza": true,
+        "vecino": false,
+        "bosque": false,
+        "agua_cerca": false,
+        "persona": {
+          "genoma": {
+            "inteligencia": 1.0,
+            "divergencia": 0.5,
+            "fuerza": 1.0
+          },
+          "temperamento": "neutro",
+          "habilidades": [],
+          "saliencia": 0.0,
+          "hitos": []
+        }
+      },
+      "candidatas": [
+        "huir",
+        "comer",
+        "beber"
+      ],
+      "esperada": "huir"
+    },
+    {
+      "nombre": "calma-1",
+      "estado": {
+        "tick": 0,
+        "individuo": 1,
+        "energia": 100.0,
+        "sed": 0.0,
+        "salud": 100.0,
+        "agua_al_alcance": false,
+        "comida_al_alcance": false,
+        "amenaza": false,
+        "vecino": true,
+        "bosque": false,
+        "agua_cerca": false,
+        "persona": {
+          "genoma": {
+            "inteligencia": 1.0,
+            "divergencia": 0.5,
+            "fuerza": 1.0
+          },
+          "temperamento": "neutro",
+          "habilidades": [],
+          "saliencia": 0.0,
+          "hitos": []
+        }
+      },
+      "candidatas": [
+        "hablar",
+        "moverse"
+      ],
+      "esperada": "hablar"
+    },
+    {
+      "nombre": "calma-2",
+      "estado": {
+        "tick": 0,
+        "individuo": 1,
+        "energia": 100.0,
+        "sed": 0.0,
+        "salud": 100.0,
+        "agua_al_alcance": false,
+        "comida_al_alcance": false,
+        "amenaza": false,
+        "vecino": true,
+        "bosque": false,
+        "agua_cerca": false,
+        "persona": {
+          "genoma": {
+            "inteligencia": 1.0,
+            "divergencia": 0.5,
+            "fuerza": 1.0
+          },
+          "temperamento": "neutro",
+          "habilidades": [],
+          "saliencia": 0.0,
+          "hitos": []
+        }
+      },
+      "candidatas": [
+        "hablar",
+        "moverse"
+      ],
+      "esperada": "hablar"
+    },
+    {
+      "nombre": "calma-3",
+      "estado": {
+        "tick": 0,
+        "individuo": 1,
+        "energia": 100.0,
+        "sed": 0.0,
+        "salud": 100.0,
+        "agua_al_alcance": false,
+        "comida_al_alcance": false,
+        "amenaza": false,
+        "vecino": true,
+        "bosque": false,
+        "agua_cerca": false,
+        "persona": {
+          "genoma": {
+            "inteligencia": 1.0,
+            "divergencia": 0.5,
+            "fuerza": 1.0
+          },
+          "temperamento": "neutro",
+          "habilidades": [],
+          "saliencia": 0.0,
+          "hitos": []
+        }
+      },
+      "candidatas": [
+        "hablar",
+        "moverse"
+      ],
+      "esperada": "hablar"
+    },
+    {
+      "nombre": "calma-4",
+      "estado": {
+        "tick": 0,
+        "individuo": 1,
+        "energia": 100.0,
+        "sed": 0.0,
+        "salud": 100.0,
+        "agua_al_alcance": false,
+        "comida_al_alcance": false,
+        "amenaza": false,
+        "vecino": true,
+        "bosque": false,
+        "agua_cerca": false,
+        "persona": {
+          "genoma": {
+            "inteligencia": 1.0,
+            "divergencia": 0.5,
+            "fuerza": 1.0
+          },
+          "temperamento": "neutro",
+          "habilidades": [],
+          "saliencia": 0.0,
+          "hitos": []
+        }
+      },
+      "candidatas": [
+        "hablar",
+        "moverse"
+      ],
+      "esperada": "hablar"
+    }
+  ]
+}
