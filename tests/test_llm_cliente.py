@@ -16,7 +16,7 @@ from tribal.llm.cliente import (
     Servicio,
     backend_falso,
 )
-from tribal.llm.esquema import ESQUEMA_RESPUESTA, Decision
+from tribal.llm.esquema import Decision, esquema_para
 
 CANDIDATAS = ("beber", "comer", "descansar")
 
@@ -118,7 +118,9 @@ def test_decidir_manda_modelo_formato_y_timeout() -> None:
     assert visto["url"] == "http://127.0.0.1:11434/api/chat"
     assert visto["timeout"] == 2.5
     assert visto["cuerpo"]["model"] == "tribal-llm"
-    assert visto["cuerpo"]["format"] == ESQUEMA_RESPUESTA
+    # El enum se restringe a las candidatas de esta petición, no al vocabulario
+    # completo: `format` guía el decodificador y el cliente revalida después.
+    assert visto["cuerpo"]["format"] == esquema_para(CANDIDATAS)
 
 
 def test_decidir_ok_devuelve_la_decision() -> None:

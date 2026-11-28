@@ -2719,3 +2719,37 @@ del diario; el top-k no los sufre. Escrito en README, vault y manifiesto.
 ```
 
 </details>
+
+## PAPER-022 — Willard y Louf (2023) - generacion guiada (constrained decoding)
+
+- **Cerrada:** 2026-11-28
+- **Verificación:** ./init.sh en verde · 721 passed in 547.39s (0:09:07)
+- **Certeza del reviewer:** 0.85
+- **Cambios:** tribal/llm/cliente.py (format con el enum de candidatas), tests/test_paper_willard_louf_2023.py (nuevo, 8 tests), vault/01_PROYECTO/veredicto-willard-louf-2023.md (nuevo), vault/01_PROYECTO/arquitectura.md (136-143), docs/papers/manifest.json, README
+- **Decisiones:** La peticion de decision manda un json_schema con el enum restringido a las candidatas de ese tick, required de cuatro campos y additionalProperties false, en vez del vocabulario completo. Se declara que es guia del decodificador y no garantia, y que su efecto real no se ha medido por no haber Ollama en la maquina. La validacion semantica sigue entera en el motor: JSON valido pero inviable se corrige por reglas y se cuenta. Un backend que solo devuelve JSON roto no rompe el bucle: 400 ticks, 56 correcciones, 0 fallos.
+- **Pendiente:** _(nada)_
+
+<details><summary>Evidencia</summary>
+
+```
+VEREDICTO REVIEWER: aprobado | Certeza: 0.85
+$ harness gate -> success=true | pytest 721 passed in 548.33s
+$ uv run pytest -q -> 1377 passed, 15 skipped in 626.79s
+
+MUTACIONES (cada guardia por separado):
+- decidir -> ESQUEMA_RESPUESTA: caen test_decidir_manda_modelo_formato_y_timeout y
+  test_la_peticion_exige_el_enum_de_las_candidatas
+- _violacion sin la regla de huir: caen test_json_valido_pero_inviable y test_huir_sin_amenaza
+- decidir_con_candidatas -> ESQUEMA_RESPUESTA: cae test_el_payload_limita_el_enum
+
+CASO DURO con hilo real (sincrona=False): 400 ticks con transporte que solo devuelve JSON roto ->
+tick 400, enviadas 56, corregidas 56, fallos 0, en_vuelo 0, cerrar True, sin excepcion.
+La peticion real llevaba enum [huir,moverse], 4 campos required y additionalProperties false.
+
+DOCS AL DIA: arquitectura.md ya dice esquema_para(candidatas); el veredicto declara que NO se midio
+contra Ollama real (servicio ausente) y que format es guia, no garantia.
+
+METADATOS: arXiv:2307.09702v4 en la copia, sin DOI (declarado doi null / false).
+```
+
+</details>

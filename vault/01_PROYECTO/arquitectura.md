@@ -136,11 +136,14 @@ presupuesto—; sin capa LLM el bloque sale igual con `pensamientos` vacío.
 **Contrato implementado en F2-001.** El cliente no pregunta «qué hacer»: recibe
 un estado serializable y **2–4 acciones candidatas**, y el modelo elige una y la
 justifica (`accion`, `objetivo`, `razon`, `dialogo`). `format` lleva
-`esquema.ESQUEMA_RESPUESTA` con el `enum` del vocabulario de `core.acciones`,
-temperatura 0.3 y `num_predict` acotado. `ClienteLLM.decidir()` devuelve
-`ok | degradado | error` y **nunca lanza**: un timeout (3 s), una conexión
-rechazada o un JSON inválido se convierten en `degradado`/`error`, de modo que
-el bucle sigue por instinto. `disponible()` consulta `/api/tags` para
+`esquema.esquema_para(candidatas)`, con el `enum` restringido a las candidatas
+de ese tick (no el vocabulario completo de `core.acciones`), temperatura 0.3 y
+`num_predict` acotado. Es una guía del decodificador, no una garantía: el
+cliente revalida el enum y la viabilidad la decide el motor.
+`ClienteLLM.decidir()` devuelve `ok | degradado | error` y **nunca lanza**: un
+timeout (3 s), una conexión rechazada o un JSON inválido se convierten en
+`degradado`/`error`, de modo que el bucle sigue por instinto. `disponible()`
+consulta `/api/tags` para
 `llm selfcheck` y publica `modelo_presente` (`true` si `tribal-llm` está
 instalado, `false` si el servicio responde sin él, `null` si no responde); un
 servicio caído no rompe el comando. La suite inyecta `backend_falso` y bloquea

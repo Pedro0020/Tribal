@@ -26,7 +26,6 @@ from tribal.llm.esquema import (
     ESQUEMA_NARRACION,
     ESQUEMA_PROPUESTA,
     ESQUEMA_RELATO,
-    ESQUEMA_RESPUESTA,
     Decision,
     ErrorValidacion,
     construir_prompt,
@@ -35,6 +34,7 @@ from tribal.llm.esquema import (
     construir_prompt_narracion,
     construir_prompt_propuesta,
     construir_prompt_relato,
+    esquema_para,
     validar,
 )
 from tribal.llm.http import Transporte, transporte_http
@@ -172,7 +172,14 @@ class ClienteLLM:
         contexto: Mapping[str, Any] | str,
         candidatas: Sequence[str],
     ) -> Resultado:
-        """Pide una elección entre `candidatas`; nunca lanza."""
+        """Pide una elección entre `candidatas`; nunca lanza.
+
+        El `format` lleva el `enum` restringido a las candidatas de esta
+        petición, como en `decision.decidir_con_candidatas`. Es una guía del
+        decodificador, no una garantía: Ollama puede ignorarla o no implementar
+        todos los campos, así que el enum se vuelve a comprobar aquí y la
+        viabilidad (`huir` sin amenaza, `beber` sin agua…) la valida el motor.
+        """
         candidatas = tuple(candidatas)
         if not candidatas:
             return Resultado("error", motivo="sin acciones candidatas")
@@ -180,7 +187,7 @@ class ClienteLLM:
         cuerpo: dict[str, Any] = {
             "model": self.modelo,
             "messages": construir_prompt(contexto, candidatas, self._ejemplos),
-            "format": ESQUEMA_RESPUESTA,
+            "format": esquema_para(candidatas),
             "stream": False,
             "options": {"temperature": TEMPERATURA, "num_predict": MAX_TOKENS},
         }
@@ -349,9 +356,10 @@ class ClienteLLM:
     def intercambiar(self, cuerpo: Mapping[str, Any]) -> Resultado:
         """POST `/api/chat` con un cuerpo ya construido; nunca lanza.
 
-        El esquema y el prompt los decide quien llama (`decision.py`), que
-        restringe el `enum` a las candidatas de este estado. Aquí solo se
-        desenvuelve el sobre y se valida el JSON contra el vocabulario.
+        El esquema y el prompt los decide quien llama (`decision.py` o
+        `decidir`), que restringe el `enum` a las candidatas de este estado.
+        Aquí solo se desenvuelve el sobre y se valida el JSON contra el
+        vocabulario.
         """
         try:
             estado, bruto = self._transporte(

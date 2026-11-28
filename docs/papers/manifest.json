@@ -499,7 +499,22 @@
     "status": "descargado",
     "path": "docs\\papers\\pdf\\willard-louf-2023.pdf",
     "url_used": "https://arxiv.org/pdf/2307.09702",
-    "motivo": "375946 bytes"
+    "motivo": "375946 bytes",
+    "metadata_verificados": {
+      "titulo": true,
+      "autores": true,
+      "anio": true,
+      "doi": false,
+      "fuente": "docs/papers/md/willard-louf-2023.md L1-2 (titulo: 'Efficient Guided Generation for Large Language / Models'), L3 (autores: Brandon T. Willard y Remi Louf, Normal Computing; la conversion imprime 'R´emi' por la extraccion del PDF), L6 ('2023-07-14') y L31-35 (sello lateral del PDF: arXiv:2307.09702v4 [cs.LG] 19 Aug 2023). La copia no imprime DOI: el identificador es el arXiv 2307.09702, que coincide con el del documento de investigacion.",
+      "arxiv": "2307.09702",
+      "anio_copia": "2023 (preprint del 14 de julio; v4 del 19 de agosto)"
+    },
+    "veredicto_generacion_guiada": {
+      "veredicto": "encaja",
+      "motivo": "El paper da el mecanismo que hay detras del campo `format`: en vez de confiar en que el modelo respete el formato, se restringe el siguiente token con un automata sobre el vocabulario (expresiones regulares y gramaticas, con JSON entre los formatos que menciona), de modo que la estructura del texto queda garantizada sin reentrenar. Eso es exactamente lo que Tribal necesita para la decision: forzar un objeto JSON con `accion` dentro de un `enum` de candidatas. Tambien marca el limite: la guia constrine la forma, no el significado, y por eso la viabilidad (agua, amenaza, candidata) sigue en el motor.",
+      "como_encaja": "tribal/llm/esquema.py::esquema_para construye el JSON schema con el `enum` de las candidatas de ese tick y campos obligatorios; tribal/llm/decision.py::decidir_con_candidatas y ClienteLLM.decidir lo envian en `format` en cada peticion de decision. El cliente revalida el enum con `validar` y `_violacion` comprueba la viabilidad; una respuesta rechazada se sustituye por la primera candidata viable y no detiene el bucle. tests/test_paper_willard_louf_2023.py demuestra las tres respuestas malas (JSON roto, accion fuera del vocabulario, accion fuera de candidatas) y una cuarta valida de esquema pero inviable.",
+      "no_sostiene": "No se implementa el automata ni el indice sobre el vocabulario del paper: se usa el `format` de Ollama, cuyo decodificador restringido es una caja negra y puede ignorar el esquema o no cubrir todos los campos; por eso el cliente revalida. El paper no mide si el JSON es semanticamente correcto ni la calidad de la eleccion, solo la conformidad estructural, y Tribal tampoco la presenta como validacion del modelo. No se copian sus experimentos ni se mide la sobrecarga frente a generacion libre."
+    }
   },
   {
     "id": "geng-2025",

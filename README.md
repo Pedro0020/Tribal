@@ -1,10 +1,10 @@
 # 🏹 Tribal
 
 ![Python](https://img.shields.io/badge/Python-3.12+-blue?logo=python&logoColor=white)
-![Version](https://img.shields.io/badge/Version-0.1.67-green)
+![Version](https://img.shields.io/badge/Version-0.1.68-green)
 ![Author](https://img.shields.io/badge/Author-Pedro0020-blueviolet)
 
-**Versión:** 0.1.67
+**Versión:** 0.1.68
 
 > Una banda de homínidos despierta en un mundo hostil sin nada y, generación tras generación, **la civilización aparece sola**.
 
@@ -643,7 +643,9 @@ deja esa única candidata con el borde documentado: en ese caso no se pide
 decisión y manda el instinto. La invariante es 2–4 **siempre que existan al
 menos dos acciones viables**. El campo `format` lleva un JSON schema con `accion`
 restringida al `enum` de esas candidatas, más `objetivo`, `razon` y `dialogo`;
-los textos quedan libres.
+los textos quedan libres. Es una guía del decodificador, no una garantía (Ollama
+puede ignorarla o no implementar todos los campos): por eso el cliente vuelve a
+comprobar el `enum` y la viabilidad la decide el motor.
 
 Después de la respuesta, el motor **valida y solo corrige lo inválido**: una
 acción fuera de las candidatas o una restricción dura (`huir` sin amenaza,
