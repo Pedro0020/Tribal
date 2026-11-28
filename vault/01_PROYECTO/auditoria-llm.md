@@ -30,7 +30,7 @@
 ## 1. Resumen ejecutivo (veredicto)
 
 **El LLM está infrautilizado: decide el 0,0 % de las acciones en el modelo real
-y el 9,5 % con el stub determinista, y lo hace como un selector de candidatas,
+y el 9,6 % con el stub determinista, y lo hace como un selector de candidatas,
 no como el "motor central" que promete `concepto.md §2`.**
 
 Medido con `resumen()["llm"]["acciones"]` (MEDIR-LLM), no con las peticiones
@@ -40,7 +40,12 @@ encolar no cuenta y una corrección del motor tampoco.
 | Corrida | Acciones LLM | Acciones instinto | % LLM |
 |---|---|---|---|
 | Modelo real `tribal-llm` | 0 | 24 972 | **0,0 %** |
-| Stub determinista | 1 400 | 13 359 | **9,5 %** |
+| Stub determinista | 1 407 | 13 210 | **9,6 %** |
+
+La cifra del stub se re-midió el 2026-11-28 tras `PAPER-020` (el `SISTEMA` pasó
+a presentar el rol como selector acotado, y el hash del stub cambió). La del
+modelo real sigue siendo el artefacto de la corrida publicada en `README.md` §7,
+no una corrida nueva.
 
 ```bash
 # modelo real: 1 petición enviada, 3 descartadas al cerrar, 0 acciones decididas
@@ -50,7 +55,7 @@ uv run python -m tribal run --headless --json --llm stub --llm-sincrono --ticks 
 ```
 
 En la corrida real el tick corre mucho más rápido que la inferencia: la partida
-termina antes de que el modelo responda. El 9,5 % del stub mide el cableado
+termina antes de que el modelo responda. El 9,6 % del stub mide el cableado
 —qué decidiría si respondiera a tiempo—, no la calidad de `tribal-llm`.
 
 
@@ -131,16 +136,22 @@ individuos × 3000 ticks ≈ 36.000 acciones por partida).
   timeout de 3 s, `num_predict` plano), no en la mecánica.
 
 ### 2.4 El esquema y los prompts — `tribal/llm/esquema.py`
-- Tres roles con prompt y JSON schema propios:
-  - **Decididor** (`SISTEMA`): "eres un homínido… elige una candidata".
-  - **Cronista** (`SISTEMA_NARRACION`): "una frase en español sobre el hito".
-  - **Inventor** (`SISTEMA_PROPUESTA`): "propón una técnica que combine dos
-    técnicas activas".
+- Varios roles con prompt y JSON schema propios:
+  - **Decididor** (`SISTEMA`): «selector heurístico acotado entre candidatas»,
+    con estado y esquema; niega que simule experiencia o intención humana
+    (PAPER-020, `veredicto-gao-2025.md`).
+  - **Cronista** (`SISTEMA_NARRACION`): «una frase en español sobre el hito».
+  - **Inventor** (`SISTEMA_PROPUESTA`): «combina exactamente dos técnicas
+    activas».
+  - **Diálogo, relato y era** redactan texto. Solo `SISTEMA_DIALOGO` añade que
+    no simula la mente ni las intenciones del hablante; relato y era solo dicen
+    «Redactas».
 - Few-shot `EJEMPLOS` (2 ejemplos de estado→acción).
 - **Observaciones:**
-  - El system prompt es **único para todos los individuos**. El genoma
-    (inteligencia, divergencia), las habilidades, la saliencia, el rol y la
-    historia personal **no llegan al prompt** salvo un `estado` plano de números.
+  - El **system prompt es único** para todos los individuos, pero el `estado` de
+    cada petición lleva `persona` (auditoría C1, `persona.describir`): genoma
+    —inteligencia, divergencia, fuerza—, temperamento, habilidades, saliencia e
+    hitos propios. El rol no viaja ni hay un historial aparte.
   - El cronista escribe español fluido desde el tick 0, aunque el hito sea
     "primera palabra". No hay **evolución del lenguaje**.
   - El inventor queda atado a "misma rama o adyacente" (la validación real está
@@ -186,9 +197,15 @@ individuos × 3000 ticks ≈ 36.000 acciones por partida).
 - 20 escenarios con una acción claramente correcta. En CI corre con
   `backend_competente` (simulado, elige por utilidad): mide el **contrato**, no
   la calidad del modelo.
+- Publica la elección (`aciertos`, `acierto`, `corregidas`, `sin_decision`) y la
+  narración por separado (`narracion {corridas, ok, fallos}`): el cronista
+  recibe un hecho ya decidido y no puede alterar ni reparar la elección
+  (`tests/test_paper_gao_2025.py`).
+- El `acierto` está **saturado** (20/20 del instinto y 20/20 del backend
+  competente): no distingue calidad.
 - `llm eval --backend http` existe para correrlo contra el modelo real, pero la
   calidad del modelo real **no tiene una métrica publicada** comparable entre
-  commits (a diferencia del RAG, que tiene `eval-rag`).
+  commits (a diferencia del RAG, que tiene `eval-rag`). Se declara no medida.
 
 ### 2.10 El gatillo del pensamiento — `tribal/sim.py`
 - `_encolar_dilema()`: hasta `max_pensando` (default 4) peticiones por tick,

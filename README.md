@@ -1,14 +1,14 @@
 # 🏹 Tribal
 
 ![Python](https://img.shields.io/badge/Python-3.12+-blue?logo=python&logoColor=white)
-![Version](https://img.shields.io/badge/Version-0.1.65-green)
+![Version](https://img.shields.io/badge/Version-0.1.66-green)
 ![Author](https://img.shields.io/badge/Author-Pedro0020-blueviolet)
 
-**Versión:** 0.1.65
+**Versión:** 0.1.66
 
 > Una banda de homínidos despierta en un mundo hostil sin nada y, generación tras generación, **la civilización aparece sola**.
 
-Este repositorio construye una simulación en **2D pixel-art** donde 8–15 agentes con necesidades, memoria y personalidad viven en tiempo real, y donde la **cultura** (herramientas, fuego, lenguaje, rituales, mitos) emerge de su dinámica y no de un guion. Los LLM locales actúan como cerebros individuales **solo cuando hay algo real que decidir**.
+Este repositorio construye una simulación en **2D pixel-art** donde 8–15 agentes con necesidades, memoria y personalidad viven en tiempo real, y donde la **cultura** (herramientas, fuego, lenguaje, rituales, mitos) emerge de su dinámica y no de un guion. Cuando hay un dilema real, un LLM local acotado **elige entre 2–4 candidatas** que filtran las reglas; no simula a la persona ni decide por ella.
 
 El objetivo no es dibujar una tribu: es un experimento observable sobre cómo nace la cultura sin que nadie la escriba.
 
@@ -353,8 +353,41 @@ con los rasgos del genoma (`inteligencia`, `divergencia`, `fuerza`), el
 temperamento, las habilidades aprendidas, la saliencia y los hitos propios del
 individuo (`tribal/llm/persona.py`). El motor no lee esa descripción —la
 validación sigue mirando solo el estado físico—, así que sin `--llm` nada
-cambia; con él, dos individuos en el mismo dilema deciden como personas
-distintas.
+cambia; con él, dos individuos en el mismo dilema reciben prompts distintos y
+pueden elegir distinto, aunque el modelo no «sea» ninguno de los dos: aplica una
+heurística sobre el estado y esa persona.
+
+### El modelo es un selector acotado, no un sustituto de una persona
+
+`SISTEMA` (`tribal/llm/esquema.py`) presenta el rol de decisión como **selector
+heurístico acotado** entre las candidatas: no simula experiencia, intención ni
+emociones humanas, y el motor valida la elección. La distinción no es cosmética:
+Gao et al. (2025) midieron ocho LLM como sustitutos de participantes humanos y
+encontraron que no reproducen sus distribuciones ni su sensibilidad al diseño,
+y que la razón que declaran no coincide con lo que hacen. De ahí la regla de
+encuadre que Tribal adopta y que fija `tests/test_paper_gao_2025.py`: el modelo
+**elige**, no interpreta a nadie. El veredicto completo, con lo que el paper sí
+y no sostiene, está en
+[`veredicto-gao-2025.md`](vault/01_PROYECTO/veredicto-gao-2025.md).
+
+Los prompts de texto —cronista, diálogo, relato, era y propuesta— siguen pidiendo
+estilo y registro, pero **redactan** la escena en vez de vivirla; ninguno de esos
+canales cambia la acción ni el grafo por sí mismo.
+
+**Elección y narración se validan por separado.** `llm eval` publica el acierto
+de la elección (`aciertos`, `acierto`, `corregidas`, `sin_decision`) y, en su
+propia sección, `narracion {corridas, ok, fallos}` del cronista, que recibe un
+hecho ya decidido. La narración no suma ni resta al acierto: una frase que
+nombre otra acción no cambia la elección, una frase vacía no convierte una
+elección válida en fallo, y una elección inválida se corrige por reglas sin
+mirar el texto. Las tres direcciones están en `tests/test_paper_gao_2025.py`.
+En la partida, el canal simbólico tiene su propio contador
+(`Simulacion.relatos_llm`: solicitados, aplicados, rechazados).
+
+**El `acierto` de `llm eval` no mide calidad.** Está saturado: el instinto sin
+LLM acierta 20/20 en la batería y el backend competente también. Ese número
+prueba el contrato y el filtrado; la calidad del modelo real no tiene métrica
+publicada y aquí se declara **no medida**.
 
 El presupuesto son dos cosas: como mucho `--llm-max-en-vuelo` peticiones
 aceptadas sin respuesta (4 por defecto; si está lleno, el individuo sigue por
@@ -400,7 +433,7 @@ acciones aplicó realmente el LLM frente a las que resolvió el instinto, en tot
 y por tramo de `ticks_telemetria` (60 ticks por defecto):
 
 ```json
-"acciones": {"llm": 1400, "instinto": 13359, "total": 14759, "pct_llm": 9.5,
+"acciones": {"llm": 1407, "instinto": 13210, "total": 14617, "pct_llm": 9.6,
              "por_tramo": [{"tramo": 0, "llm": 0, "instinto": 720, "pct_llm": 0.0}, ...]}
 ```
 
@@ -414,7 +447,7 @@ capa LLM el bloque `llm` no aparece.
 ```bash
 uv run python -m tribal run --headless --json --llm stub --llm-sincrono \
   --ticks 1200 --seed 42
-# stub: 9.5 % (1400/14759)
+# stub: 9.6 % (1407/14617)
 uv run python -m tribal run --headless --json --llm http --ticks 2000 --seed 1 --crisis
 # modelo real: 0.0 % (0/24972); 1 petición enviada y 3 descartadas al cerrar
 ```
@@ -538,11 +571,11 @@ uv run python -m tribal report diary --llm stub --llm-sincrono
 
 ```
 seed 42  ticks 600  llm stub  entradas 5  narradas 5  dialogos 0
-      2  primer_fuego       ind 3   el grupo reconoció en sí mismo lo que antes solo hacía
-      6  primer_rito        ind 3   el humo subió y nadie volvió a mirar atrás
-     12  primera_tradicion  ind 9   el grupo reconoció en sí mismo lo que antes solo hacía
-     13  primera_caza_grupo ind 3   la presa cayó entre varios y la carne alcanzó para todos
-     86  primera_palabra    ind 11  el gesto se repitió sin que nadie lo mandara
+      2  primer_fuego       ind 3   la presa cayó entre varios y la carne alcanzó para todos
+      6  primer_rito        ind 3   el grupo reconoció en sí mismo lo que antes solo hacía
+      7  primera_tradicion  ind 9   el humo subió y nadie volvió a mirar atrás
+     13  primera_caza_grupo ind 3   el gesto se repitió sin que nadie lo mandara
+     86  primera_palabra    ind 11  el viejo se fue y su memoria se quedó en los suyos
 ```
 
 `report diary` corre una partida headless (acepta `--seed`, `--ticks`,
@@ -578,11 +611,16 @@ uv run python -m tribal llm eval --replicas 5 --json       # cinco pasadas, no u
 
 `llm eval` corre 20 escenarios simples con una acción claramente correcta y
 publica `escenarios`, `replicas`, `corridas`, `aciertos`, `acierto`,
-`baseline`, `corregidas` y `sin_decision`. En CI usa un **backend simulado
-competente** (elige la candidata de mayor utilidad): eso prueba el contrato y el
-filtrado, no la calidad de `tribal-llm`; el acierto del modelo real se mide
-aparte con `--backend http`, y sin servicio el comando no revienta: las
-decisiones quedan `sin_decision` y la tribu sigue por instinto.
+`baseline`, `corregidas`, `sin_decision` y `narracion`. En CI usa un **backend
+simulado competente** (elige la candidata de mayor utilidad): eso prueba el
+contrato y el filtrado, no la calidad de `tribal-llm`; el acierto del modelo
+real se mide aparte con `--backend http`, y sin servicio el comando no revienta:
+las decisiones quedan `sin_decision` y la tribu sigue por instinto.
+
+`narracion` cuenta el otro canal por separado: `{corridas, ok, fallos}` del
+cronista, al que se le pasa un hecho que el motor ya decidió. No entra en
+`acierto` ni en `corregidas`; que la frase sea buena, mala o vacía no repara ni
+invalida una elección.
 
 `baseline` es lo que elegiría el **instinto sin LLM** en esos mismos escenarios.
 Acierta **20/20** porque la batería es trivial —20 estados con una respuesta

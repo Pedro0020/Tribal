@@ -2659,3 +2659,31 @@ VALORES AL BORDE: nodos 107 -> 0.95 aceptada ; nodos 113 -> 1.05 rechazada (dist
 ```
 
 </details>
+
+## PAPER-020 — Gao et al. (2025) - LLM como selector acotado, no humano
+
+- **Cerrada:** 2026-11-28
+- **Verificación:** ./init.sh en verde · 700 passed in 534.57s (0:08:54)
+- **Certeza del reviewer:** 0.86
+- **Cambios:** tribal/llm/esquema.py (6 prompts: selector acotado), tribal/llm/eval.py (contador narracion y hito elegida), tribal/cli.py, tests/test_paper_gao_2025.py (nuevo, 10 tests), vault/01_PROYECTO/veredicto-gao-2025.md (nuevo), vault/01_PROYECTO/auditoria-llm.md (2.1/2.4), docs/papers/manifest.json, README
+- **Decisiones:** El modelo se presenta como selector heuristico acotado entre candidatas con estado y esquema, no como hominido simulado: se reescriben 6 prompts y los pasajes que atribuian intencion humana, sin negar lo que el modelo si hace. La eleccion se valida separada de la narracion, con contador propio y tres tests que muerden: un narrador que contradice no mueve el acierto, la narracion vacia da 0/20 con acierto 1.0, y una eleccion invalida se corrige por reglas descartando el texto. Se marcan como no sostenidas las afirmaciones que el paper deja al descubierto: el acierto esta saturado y la calidad del 3B no esta medida.
+- **Pendiente:** _(nada)_
+
+<details><summary>Evidencia</summary>
+
+```
+VEREDICTO REVIEWER: aprobado | Certeza: 0.86
+$ harness gate -> success=true, ready=true | pytest 699 passed in 548.82s
+$ uv run pytest -q -> 1355 passed, 15 skipped ; tests del paper + llm_eval -> 18 passed
+
+SEPARACION ELECCION/NARRACION, probada por mutacion:
+- narrador que altera la eleccion -> cae test_la_narracion_no_altera_la_eleccion (0.2 vs 1.0)
+- narracion sumada al acierto -> cae test_llm_eval_publica_eleccion_y_narracion_por_separado
+- narracion real: 20 peticiones de eleccion y 20 de narracion; eleccion invalida -> acierto 1.0 con
+  corregidas 20 y narracion 20/20; texto vacio -> {20, 0, 20}
+
+ENCUADRE: SISTEMA dice selector heuristico acotado y niega la simulacion, sin negar que elige entre
+candidatas; sin restos literales de hominao
+```
+
+</details>

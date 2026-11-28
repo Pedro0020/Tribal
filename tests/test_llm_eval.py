@@ -70,6 +70,7 @@ def test_llm_eval_json_con_backend_simulado(capsys: pytest.CaptureFixture[str]) 
     assert informe["corridas"] == informe["escenarios"]
     assert informe["baseline"]["aciertos"] == informe["escenarios"]
     assert informe["corregidas"] == 0
+    assert informe["narracion"] == {"corridas": 20, "ok": 20, "fallos": 0}
 
 
 def test_llm_eval_json_con_replicas(capsys: pytest.CaptureFixture[str]) -> None:

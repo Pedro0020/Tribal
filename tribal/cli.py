@@ -766,7 +766,8 @@ def build_parser() -> argparse.ArgumentParser:
             "Corre escenarios con una acción claramente correcta y publica el "
             "acierto. `--backend simulado` (default) usa un backend competente y "
             "prueba el contrato, no el modelo; `--backend http` mide el modelo "
-            "real contra Ollama y no revienta si el servicio no está."
+            "real contra Ollama y no revienta si el servicio no está. La "
+            "narración se cuenta en `narracion`, aparte de la elección."
         ),
     )
     evaluar_llm.add_argument(
@@ -1609,13 +1610,15 @@ def _llm_eval(args: argparse.Namespace) -> int:
         print(json.dumps(informe, ensure_ascii=True))
     else:
         baseline = informe["baseline"]
+        narracion = informe["narracion"]
         print(
             f"backend {informe['backend']}  escenarios {informe['escenarios']}  "
             f"replicas {informe['replicas']}  corridas {informe['corridas']}  "
             f"aciertos {informe['aciertos']}  acierto {informe['acierto'] * 100:.1f}%  "
             f"baseline {baseline['aciertos']}/{informe['escenarios']} "
             f"({baseline['acierto'] * 100:.1f}%)  "
-            f"corregidas {informe['corregidas']}  sin_decision {informe['sin_decision']}"
+            f"corregidas {informe['corregidas']}  sin_decision {informe['sin_decision']}  "
+            f"narracion ok {narracion['ok']}/{narracion['corridas']}"
         )
     return 0
 

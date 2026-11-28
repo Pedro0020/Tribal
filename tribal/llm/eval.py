@@ -15,6 +15,11 @@ El informe publica además el **baseline** (lo que elegiría el instinto sin LLM
 en esos mismos escenarios) y, con `--replicas N`, repite la batería N veces y
 reparte el acierto sobre `corridas`. Sin baseline y con una sola pasada, un
 acierto alto no distingue la calidad del modelo de un contrato trivial.
+
+La **narración** se cuenta aparte (`narracion`): el cronista recibe un hecho que
+el motor ya decidió y solo devuelve texto. Sus ok/fallos no entran en `acierto`
+ni en `corregidas`; que una frase sea buena o mala no repara una elección
+inválida, y una elección válida no necesita frase.
 """
 
 from __future__ import annotations
@@ -126,6 +131,10 @@ def evaluar(
     (`escenarios × replicas`). El `baseline` es una sola pasada del instinto sin
     LLM sobre esos mismos escenarios: si ya acierta todo, el acierto del modelo
     no distingue calidad, solo el contrato.
+
+    `narracion` es otro canal y otro contador: pide una frase sobre un hecho que
+    el motor ya decidió. No suma ni resta a `acierto`, `corregidas` ni
+    `sin_decision`.
     """
     if replicas <= 0:
         raise ValueError(f"replicas debe ser mayor que 0 (recibido {replicas})")
@@ -134,6 +143,7 @@ def evaluar(
     aciertos = 0
     corregidas = 0
     sin_decision = 0
+    narradas = 0
     detalle: list[dict[str, Any]] = []
 
     for caso in lista:
@@ -146,6 +156,12 @@ def evaluar(
             aciertos += int(acierto)
             corregidas += int(eleccion.corregida)
             sin_decision += int(eleccion.decision is None)
+            # Canal de narración: el hito es lo que el motor ya eligió; el
+            # modelo solo pone la frase y su resultado no toca la elección.
+            elegida_txt = elegida if elegida is not None else "nada (sin decisión)"
+            hito = f"el individuo eligió {elegida_txt} en {caso.nombre}"
+            frase = cliente.narrar(hito, estado)
+            narradas += int(frase.estado == "ok" and bool(frase.texto.strip()))
             detalle.append(
                 {
                     "escenario": caso.nombre,
@@ -167,6 +183,7 @@ def evaluar(
         "baseline": baseline,
         "corregidas": corregidas,
         "sin_decision": sin_decision,
+        "narracion": {"corridas": corridas, "ok": narradas, "fallos": corridas - narradas},
         "detalle": detalle,
     }
 
@@ -207,7 +224,9 @@ def backend_competente() -> Transporte:
     """Transporte simulado que elige la candidata de mayor utilidad.
 
     Es el backend de CI: prueba el contrato y el filtrado, no la calidad del
-    modelo. Lee el estado del propio prompt, como haría el modelo real.
+    modelo. Lee el estado del propio prompt, como haría el modelo real. Las
+    peticiones sin candidatas son del cronista: devuelve una frase de guion,
+    porque el canal de narración no elige nada.
     """
 
     def transporte(
@@ -222,7 +241,13 @@ def backend_competente() -> Transporte:
         estado = _estado_del_prompt(prompt)
         opciones = _candidatas_del_prompt(prompt)
         if not opciones:
-            return 500, b'{"error": "sin candidatas"}'
+            sobre_texto = {
+                "message": {
+                    "role": "assistant",
+                    "content": json.dumps({"texto": "simulado: una frase sobre el hito"}),
+                }
+            }
+            return 200, json.dumps(sobre_texto).encode("utf-8")
         elegida = max(opciones, key=lambda nombre: utilidad(nombre, estado))
         contenido = {
             "accion": elegida,

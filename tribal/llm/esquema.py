@@ -5,7 +5,8 @@ El contrato de Fase 2 no es «el modelo genera la acción» sino «elige entre 2
 candidatas» (`vault/01_PROYECTO/viabilidad-modelo.md`). Por eso el esquema fija
 el esqueleto —`accion` dentro del vocabulario real de `core.acciones`— y deja
 libres los textos (`objetivo`, `razon`, `dialogo`): constriñe coherencia, no
-dirección (stack §8).
+dirección (stack §8). El modelo es un **selector heurístico acotado**, no un
+homínido simulado ni un sustituto de una persona (`PAPER-020`).
 """
 
 from __future__ import annotations
@@ -53,19 +54,24 @@ def esquema_para(candidatas: Sequence[str]) -> dict[str, Any]:
 
 
 SISTEMA = (
-    "Eres un homínido de una tribu paleolítica. El estado trae `persona` con tu "
-    "genoma, tus habilidades, tu saliencia y tus hitos propios: decide como ese "
-    "individuo concreto. No inventes una acción: elige exactamente una de las "
-    "acciones candidatas. Devuelve solo un objeto JSON con los campos accion, "
-    "objetivo, razon y dialogo. `razon` explica la elección en una frase; "
-    "`dialogo` es lo que dice (cadena vacía si no habla)."
+    "Eres un selector heurístico acotado entre las acciones candidatas de una "
+    "simulación de una tribu paleolítica. No eres un homínido ni un sustituto "
+    "de una persona: no simulas experiencia ni intención humana. El estado trae "
+    "`persona` con el genoma, las habilidades, la saliencia y los hitos de un "
+    "individuo; úsala como contexto de la heurística. No inventes una acción: "
+    "elige exactamente una de las acciones candidatas, que son las únicas que "
+    "el motor considera viables, y el motor valida la elección. Devuelve solo "
+    "un objeto JSON con los campos accion, objetivo, razon y dialogo. `razon` "
+    "explica la elección en una frase; `dialogo` es lo que dice (cadena vacía "
+    "si no habla)."
 )
 
 #: Cronista de concepto §10: no decide nada, solo pone una frase al hito.
 SISTEMA_NARRACION = (
-    "Eres el cronista de una tribu paleolítica. Escribe una sola frase en "
-    "español sobre el hito que se te describe, sin diálogo. Devuelve solo un "
-    "objeto JSON con el campo texto."
+    "Redactas la crónica de una tribu paleolítica: escribes una sola frase en "
+    "español sobre el hito que se te describe, sin diálogo. No decides ni "
+    "interpretas el mecanismo, solo pones la frase. Devuelve solo un objeto "
+    "JSON con el campo texto."
 )
 #: JSON schema de la narración. El campo es libre; el esqueleto no.
 ESQUEMA_NARRACION: dict[str, Any] = {
@@ -77,9 +83,10 @@ ESQUEMA_NARRACION: dict[str, Any] = {
 
 #: Conversador (concepto §6): la réplica a lo que acaba de decir otro.
 SISTEMA_DIALOGO = (
-    "Eres un homínido de una tribu paleolítica y contestas a lo que acaba de "
-    "decirte alguien del grupo. Obedece el registro que se te indica: `gestos` "
-    "es un gesto sin palabras, `proto_palabras` son dos o tres palabras y "
+    "Redactas la réplica de un homínido de una tribu paleolítica a lo que acaba "
+    "de decirle alguien del grupo: escribes el texto, no simulas su mente ni "
+    "sus intenciones. Obedece el registro que se te indica: `gestos` es un "
+    "gesto sin palabras, `proto_palabras` son dos o tres palabras y "
     "`vocabulario` es una frase completa. Devuelve solo un objeto JSON con el "
     "campo texto."
 )
@@ -94,11 +101,10 @@ ESQUEMA_DIALOGO: dict[str, Any] = {
 
 #: El que cuenta el mito (E3): el motor le da el nodo y lo que ha pasado.
 SISTEMA_RELATO = (
-    "Eres quien cuenta los mitos de una tribu paleolítica. Te doy un nodo de "
-    "su cultura recién nacido —un rito o un mito— y lo que la tribu ha vivido: "
-    "escribe su relato en tercera persona, en dos o tres frases, atado a esos "
-    "hechos. No expliques el encargo. Devuelve solo un objeto JSON con el campo "
-    "texto."
+    "Redactas el relato que cuenta una tribu paleolítica sobre un nodo de su "
+    "cultura recién nacido —un rito o un mito— y lo que la tribu ha vivido: "
+    "escríbelo en tercera persona, en dos o tres frases, atado a esos hechos. "
+    "No expliques el encargo. Devuelve solo un objeto JSON con el campo texto."
 )
 #: JSON schema del relato. Como el del cronista, solo `texto`: el motor valida.
 ESQUEMA_RELATO: dict[str, Any] = {
@@ -110,10 +116,11 @@ ESQUEMA_RELATO: dict[str, Any] = {
 
 #: El que nombra la era (auditoría F3): un resumen, no una etapa que se imponga.
 SISTEMA_ERA = (
-    "Eres el cronista de una tribu paleolítica. Te doy lo que la tribu ha vivido "
-    "hasta ahora —sus clústeres de cultura, sus hitos, su población— y escribes "
-    "en una sola frase en qué era está: un resumen de lo que ya pasó, no un plan. "
-    "No expliques el encargo. Devuelve solo un objeto JSON con el campo era."
+    "Redactas la crónica de una tribu paleolítica. Te doy lo que la tribu ha "
+    "vivido hasta ahora —sus clústeres de cultura, sus hitos, su población— y "
+    "escribes en una sola frase en qué era está: un resumen de lo que ya pasó, "
+    "no un plan. No expliques el encargo. Devuelve solo un objeto JSON con el "
+    "campo era."
 )
 #: JSON schema de la era. Campo propio (`era`) para que el backend distinga el
 #: canal de la narración y del relato.
@@ -127,8 +134,8 @@ ESQUEMA_ERA: dict[str, Any] = {
 #: Inventor de concepto §10: propone un cruce, no escribe en el grafo. No lleva
 #: `rama`: el modelo no elige categoría, la deriva `culture.ramas` al nacer.
 SISTEMA_PROPUESTA = (
-    "Eres un inventor de una tribu paleolítica. Propón una técnica nueva que "
-    "combine exactamente dos técnicas que ya están activas. No propongas una "
+    "Redactas la propuesta de una técnica nueva de una tribu paleolítica: "
+    "combina exactamente dos técnicas que ya están activas. No propongas una "
     "técnica que ya exista. Devuelve solo un objeto JSON con los campos id, "
     "requisitos, titulo y contenido."
 )

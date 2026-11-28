@@ -12,6 +12,7 @@ añade aquí una entrada por cada feature cerrada del arnés.
 
 ### Añadido
 
+- el LLM como selector acotado y separado de la narracion (PAPER-020)
 - calibracion multi-patron sin ajuste tramposo (PAPER-019)
 - cribado y factorial encadenados (PAPER-017)
 - ODD de Tribal y discrepancias documentadas (PAPER-016)

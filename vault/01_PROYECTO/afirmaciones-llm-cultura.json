@@ -61,7 +61,7 @@
     },
     {
       "id": "A5",
-      "afirmacion": "El stub decide el 9.5 % de las acciones y el modelo real el 0.0 %.",
+      "afirmacion": "El stub decide el 9.6 % de las acciones y el modelo real el 0.0 %.",
       "donde": "README.md 'Cuánto decide el LLM'; vault/01_PROYECTO/auditoria-llm.md §1",
       "tipo": "participacion",
       "afirma_cultura": false,

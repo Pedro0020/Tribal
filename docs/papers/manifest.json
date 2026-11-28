@@ -443,12 +443,28 @@
     "id": "gao-2025",
     "title": "Gao et al. (2025) PNAS",
     "doi": "10.1073/pnas.2501660122",
-    "arxiv": null,
+    "arxiv": "2410.19599",
     "status": "descargado",
     "path": "docs\\papers\\pdf\\gao-2025.pdf",
     "url_used": "http://arxiv.org/pdf/2410.19599",
     "motivo": "1175308 bytes (openalex/directo)",
-    "doi_link": "https://doi.org/10.1073/pnas.2501660122"
+    "doi_link": "https://doi.org/10.1073/pnas.2501660122",
+    "metadata_verificados": {
+      "titulo": true,
+      "autores": true,
+      "anio": true,
+      "doi": false,
+      "doi_copia": null,
+      "doi_publicado": "10.1073/pnas.2501660122",
+      "fuente": "docs/papers/md/gao-2025.md L43-44 (titulo: 'Take Caution in Using LLMs as Human Surrogates: / Scylla Ex Machina'), L46-73 (autores: Yuan Gao, Gordon Burtch, Dokyun Lee y Sina Fazelpour), L75 ('This Version: Jan 23th, 2025') y L103 ('A preprint - January 24, 2025'). El texto de la copia no imprime DOI ni menciona PNAS: el DOI y el volumen constan en la ficha Crossref del editor (PNAS, publicado el 2025-06-13) y no en la copia; por eso doi=false.",
+      "nota": "La copia es el preprint de arXiv:2410.19599 (24-01-2025), no la version PNAS. El titulo de la copia dice 'Scylla Ex Machina'; el de PNAS es 'Take caution in using LLMs as human surrogates'."
+    },
+    "veredicto_encuadre": {
+      "veredicto": "encaja",
+      "motivo": "El paper mide ocho LLM en el juego 11-20 y encuentra que no reproducen la distribucion de respuestas humanas ni su sensibilidad al diseno, incluso con tecnicas que intentan inducir conducta humana; tambien senala que la racionalidad declarada por el modelo no coincide con su conducta. Eso no demuestra que un LLM no sirva como selector restringido: demuestra que no conviene presentarlo como hominido simulado ni como sustituto de una persona. Es la regla de encuadre que Tribal adopta.",
+      "como_encaja": "tribal/llm/esquema.py presenta el rol de decision como 'selector heuristico acotado' entre candidatas, con estado y esquema, y niega explicitamente que simule experiencia o intencion humana; README y vault/01_PROYECTO/veredicto-gao-2025.md lo dicen igual. Las elecciones se validan en su canal (tribal/llm/eval.py: acierto, corregidas, sin_decision) y la narracion en otro (eval publica `narracion`; la simulacion publica `relatos_llm`). tests/test_paper_gao_2025.py fija que la narracion no altera la eleccion, que un texto roto no la convierte en fallo y que una eleccion invalida no se arregla con el texto.",
+      "no_sostiene": "No se copia su experimento ni sus modelos (GPT-4, Llama 3, Centaur): Tribal usa un 3B local y no mide su parecido con humanos. Tampoco se afirma que el selector sea bueno: en `llm eval` el `acierto` esta saturado (20/20 del instinto sin LLM y 20/20 del backend competente), asi que no distingue calidad; la calidad del modelo real no tiene metrica publicada y se declara no medida."
+    }
   },
   {
     "id": "wu-2025",
