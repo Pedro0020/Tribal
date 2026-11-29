@@ -1773,8 +1773,11 @@
         "medir y publicar latencia por decision y tiempo total",
         "si el modelo no responde, decirlo y no rellenar el hueco"
       ],
-      "status": "pending",
-      "depends_on": []
+      "status": "done",
+      "depends_on": [],
+      "started": "2026-11-29",
+      "review_rounds": 1,
+      "closed": "2026-11-29"
     },
     {
       "id": "LLM-REAL",

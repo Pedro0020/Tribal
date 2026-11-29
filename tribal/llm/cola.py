@@ -19,10 +19,11 @@ respuestas ordenadas por `(tick, id)`.
 from __future__ import annotations
 
 import contextlib
+import math
 import queue
 import threading
 import time
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -36,6 +37,9 @@ VENTANA_POR_DEFECTO = 180
 MAX_EN_VUELO_POR_DEFECTO = 4
 #: Nombre del hilo, para poder comprobar en los tests que no queda ninguno vivo.
 NOMBRE_HILO = "tribal-llm"
+#: Muestras de latencia que se guardan para los percentiles: techo de memoria.
+#: Al llenarse se tira la más vieja, así una partida larga mide el presente.
+MUESTRAS_LATENCIA_MAX = 1000
 
 
 @dataclass(frozen=True, slots=True)
@@ -183,6 +187,23 @@ class TextoEra:
     texto: str
 
 
+def _percentil(valores: Sequence[float], p: float) -> float:
+    """Percentil por interpolación lineal sobre la lista ordenada.
+
+    Posición `(n - 1) * p`; si cae entre dos vecinos se interpola entre ellos.
+    Con un solo valor devuelve ese valor.
+    """
+    ordenados = sorted(valores)
+    if len(ordenados) == 1:
+        return ordenados[0]
+    posicion = (len(ordenados) - 1) * p
+    bajo = math.floor(posicion)
+    alto = math.ceil(posicion)
+    if bajo == alto:
+        return ordenados[bajo]
+    return ordenados[bajo] + (ordenados[alto] - ordenados[bajo]) * (posicion - bajo)
+
+
 class ColaLLM:
     """Hilo dedicado + dos colas acotadas. `sincrona` existe para los tests."""
 
@@ -228,6 +249,8 @@ class ColaLLM:
         self._corregidas = 0
         self._latencia_ms_total = 0.0
         self._resueltas = 0
+        #: Latencia de cada decisión resuelta, en orden de llegada (acotada).
+        self._muestras_ms: list[float] = []
         #: En modo síncrono no hay hilo: las respuestas esperan aquí.
         self._sincronas: list[Respuesta] = []
         self._textos_sincronos: list[TextoNarrado] = []
@@ -520,6 +543,54 @@ class ColaLLM:
             return round(self._latencia_ms_total / self._resueltas, 1)
 
     @property
+    def latencia_ms(self) -> dict[str, float | int | None]:
+        """Latencia por decisión resuelta, en milisegundos (muestra acotada).
+
+        `primera` es el cold start: la primera inferencia de decisión resuelta,
+        que incluye la carga del modelo en el servicio. Las claves
+        `*_sin_primera` repiten los estadísticos sin ella, porque una sola
+        petición fría no representa el ritmo de la partida. p95 por
+        interpolación lineal sobre la lista ordenada (`_percentil`). Con n=0
+        las claves numéricas son `None`: un hueco, no un 0.0 disfrazado.
+        """
+        with self._cerrojo:
+            muestras = list(self._muestras_ms)
+        if not muestras:
+            return {
+                "n": 0,
+                "primera": None,
+                "min": None,
+                "mediana": None,
+                "p95": None,
+                "max": None,
+                "media": None,
+                "n_sin_primera": 0,
+                "mediana_sin_primera": None,
+                "p95_sin_primera": None,
+                "media_sin_primera": None,
+            }
+        primera, resto = muestras[0], muestras[1:]
+        resultado: dict[str, float | int | None] = {
+            "n": len(muestras),
+            "primera": round(primera, 1),
+            "min": round(min(muestras), 1),
+            "mediana": round(_percentil(muestras, 0.5), 1),
+            "p95": round(_percentil(muestras, 0.95), 1),
+            "max": round(max(muestras), 1),
+            "media": round(sum(muestras) / len(muestras), 1),
+            "n_sin_primera": len(resto),
+        }
+        if resto:
+            resultado["mediana_sin_primera"] = round(_percentil(resto, 0.5), 1)
+            resultado["p95_sin_primera"] = round(_percentil(resto, 0.95), 1)
+            resultado["media_sin_primera"] = round(sum(resto) / len(resto), 1)
+        else:
+            resultado["mediana_sin_primera"] = None
+            resultado["p95_sin_primera"] = None
+            resultado["media_sin_primera"] = None
+        return resultado
+
+    @property
     def estadisticas(self) -> dict[str, int]:
         """Enviadas, aplicadas, descartadas, fallos y en vuelo (0 tras `cerrar`)."""
         with self._cerrojo:
@@ -723,8 +794,12 @@ class ColaLLM:
         inicio = time.perf_counter()
         eleccion = decidir_con_candidatas(self.cliente, peticion.contexto, peticion.candidatas)
         with self._cerrojo:
-            self._latencia_ms_total += (time.perf_counter() - inicio) * 1000
+            latencia_ms = (time.perf_counter() - inicio) * 1000
+            self._latencia_ms_total += latencia_ms
             self._resueltas += 1
+            self._muestras_ms.append(latencia_ms)
+            if len(self._muestras_ms) > MUESTRAS_LATENCIA_MAX:
+                del self._muestras_ms[0]
         return Respuesta(
             id=peticion.id,
             individuo_id=peticion.individuo_id,

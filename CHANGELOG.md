@@ -12,6 +12,7 @@ añade aquí una entrada por cada feature cerrada del arnés.
 
 ### Añadido
 
+- medir la puerta F2 con el modelo real y publicar la cifra vigente (F2-HTTP)
 - paquete de reproduccion con decision tape (PAPER-025)
 
 ## [Unreleased] — 2026-11-28

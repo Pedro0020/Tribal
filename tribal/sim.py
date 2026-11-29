@@ -2496,6 +2496,7 @@ def run(
     cola: ColaLLM | None = None,
     db: Path | None = None,
     resume: bool = False,
+    pausa_s: float = 0.0,
 ) -> Simulacion:
     """Corre la partida `ticks` ticks (`0` = sin límite) y devuelve la simulación.
 
@@ -2505,7 +2506,10 @@ def run(
     la partida se vuelca al cerrar (y cada `config.ticks_guardado` ticks). Con
     `resume` la partida se reanuda desde `db` (el tick guardado) y `ticks` se
     suman a los ya vividos; `seed`, `individuos` y `config` se ignoran porque
-    salen de la base.
+    salen de la base. `pausa_s` duerme ese tiempo entre ticks en headless: con
+    `1/60` la ventana de 180 ticks dura 3 s, como en el juego, y las respuestas
+    del modelo real llegan a tiempo (`0.0` = sin pausa, el comportamiento de
+    siempre).
     """
     if resume:
         if db is None:
@@ -2517,6 +2521,8 @@ def run(
         if headless:
             for _ in range(ticks):
                 simulacion.step()
+                if pausa_s > 0:
+                    time.sleep(pausa_s)
             return simulacion
 
         from tribal.ui import app  # import perezoso: Pygame no entra en el motor

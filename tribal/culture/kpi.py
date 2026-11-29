@@ -60,6 +60,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from tribal.culture.grafo import Grafo
 from tribal.store.repositorio import Repositorio
 
 #: Umbral de `objetivo.md` §3.2: mínimo de los dos porcentajes de procedencia
@@ -141,18 +142,11 @@ class KPI:
         return "\n".join(lineas)
 
 
-def evaluar(db: str | Path) -> KPI:
-    """Mide `objetivo.md` §3 sobre la partida guardada en `db`; no simula.
+def evaluar_grafo(grafo: Grafo, era: str = "") -> KPI:
+    """La fórmula vigente de §3 sobre un grafo en memoria: hitos y los dos umbrales.
 
-    Lanza `BaseInvalida` si el fichero no es una partida de la tribu.
+    Es el **único** dueño de los umbrales: `evaluar` abre la base y delega aquí.
     """
-    repositorio = Repositorio(db, crear=False)
-    try:
-        estado = repositorio.cargar()
-    finally:
-        repositorio.cerrar()
-
-    grafo = estado.grafo
     activos = [nodo for nodo in grafo.nodos.values() if nodo.estado == "activo"]
     entrantes: dict[str, int] = {}
     for arista in grafo.aristas:
@@ -174,9 +168,6 @@ def evaluar(db: str | Path) -> KPI:
     # La cuenta vive en `Grafo.cuenta_kpi`: aquí solo se publica, para que el
     # informe y `report culture` no puedan dar números distintos.
     fuera, emergentes, total = grafo.cuenta_kpi()
-    era = ""
-    if estado.partida is not None:
-        era = str(estado.partida.contadores.get("era", {}).get("texto", ""))
     return KPI(
         hitos=hitos,
         pct_fuera_seed=grafo.pct_fuera_seed(),
@@ -186,3 +177,20 @@ def evaluar(db: str | Path) -> KPI:
         activos=total,
         era=era,
     )
+
+
+def evaluar(db: str | Path) -> KPI:
+    """Mide `objetivo.md` §3 sobre la partida guardada en `db`; no simula.
+
+    Lanza `BaseInvalida` si el fichero no es una partida de la tribu.
+    """
+    repositorio = Repositorio(db, crear=False)
+    try:
+        estado = repositorio.cargar()
+    finally:
+        repositorio.cerrar()
+
+    era = ""
+    if estado.partida is not None:
+        era = str(estado.partida.contadores.get("era", {}).get("texto", ""))
+    return evaluar_grafo(estado.grafo, era)

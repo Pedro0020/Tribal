@@ -39,6 +39,7 @@ from typing import Any
 from tribal.config import MIN_INDIVIDUOS, SimConfig
 from tribal.culture.arbol import ARBOL, ORIGENES_EMERGENTES
 from tribal.culture.combinaciones import COMBINACIONES
+from tribal.culture.kpi import UMBRAL_PCT, evaluar_grafo
 from tribal.gate_f1 import MAX_INDIVIDUOS_BARRIDO
 from tribal.llm.cliente import ClienteLLM, Transporte, backend_stub
 from tribal.llm.cola import ColaLLM
@@ -86,6 +87,13 @@ class FilaF2:
     top3: tuple[tuple[int, float], ...]
     concentracion: float
     propuestas: dict[str, Any]
+    #: Contadores de la cola asíncrona (enviadas/aplicadas/descartadas/fallos);
+    #: `{}` sin cola. El descarte se publica, no se esconde.
+    llm_cola: dict[str, int]
+    #: Latencia por decisión de la cola (`ColaLLM.latencia_ms`); `{}` sin cola.
+    llm_latencia_ms: dict[str, Any]
+    #: La fórmula vigente de §3 sobre el grafo de la partida (`KPI.a_json`).
+    kpi: dict[str, Any]
 
     @property
     def nodos_fuera(self) -> int:
@@ -132,6 +140,9 @@ class FilaF2:
             "top3": [[individuo, round(saliencia, 3)] for individuo, saliencia in self.top3],
             "concentracion": round(self.concentracion, 3),
             "propuestas": self.propuestas,
+            "llm_cola": self.llm_cola,
+            "llm_latencia_ms": self.llm_latencia_ms,
+            "kpi": self.kpi,
             "veredicto": self.veredicto(),
         }
 
@@ -170,6 +181,16 @@ class BarridoF2:
                 ),
                 "rechazo_demostrado": all(fila.veredicto()["rechazo_ok"] for fila in self.filas),
             },
+            # El criterio de la fórmula vigente de §3 (hitos + los dos umbrales
+            # del 50 %), aparte del estructural de gate-f2: no son lo mismo y
+            # mezclarlos dejaría un veredicto que se lee mal.
+            "kpi": {
+                "success": bool(self.filas)
+                and all(fila.kpi.get("veredicto") for fila in self.filas),
+                "semillas_ok": sum(1 for fila in self.filas if fila.kpi.get("veredicto")),
+                "semillas": len(self.filas),
+                "umbral": UMBRAL_PCT,
+            },
         }
 
     def a_json(self) -> dict[str, Any]:
@@ -188,7 +209,7 @@ class BarridoF2:
     def texto(self) -> str:
         """La tabla en texto plano, más los nodos fuera del árbol y el veredicto."""
         lineas = [
-            "seed | activos | arbol comb inter llm | nuevos | fuera | %seed | lineas | "
+            "seed | activos | arbol comb inter llm | nuevos | fuera | %seed | %emerg | lineas | "
             "top3 (peso narrativo) | conc | propuestas sol/ok/rech | ok"
         ]
         for fila in self.filas:
@@ -201,6 +222,7 @@ class BarridoF2:
                 f"{por['arbol']:4d} {por['combinacion']:4d} {por['interaccion']:5d} "
                 f"{por['llm']:3d} | {fila.nodos_fuera:6d} | {fuera:5d} | "
                 f"{fila.pct_fuera_seed:5.1f}% | "
+                f"{fila.pct_emergentes:5.1f}% | "
                 f"{fila.lineas_narradas:6d} | "
                 f"{top3:<30} | {fila.concentracion:5.1f} | "
                 f"{propuestas['solicitadas']:3d}/{propuestas['aceptadas']:2d}/"
@@ -220,16 +242,57 @@ class BarridoF2:
         veredicto = self.veredicto()
         lineas.extend(["", "ERA (resumen del modelo, no una etapa impuesta)"])
         lineas.extend(f"  seed {fila.seed}: {fila.era or '(sin era)'}" for fila in self.filas)
+        lineas.extend(["", f"KPI VIGENTE (hitos + los dos umbrales del {UMBRAL_PCT:.0f} %)"])
+        for fila in self.filas:
+            kpi = fila.kpi
+            hitos = kpi.get("hitos", {})
+            lineas.append(
+                f"  seed {fila.seed}: fuego={_si(hitos.get('fuego'))} "
+                f"herramienta_compuesta={_si(hitos.get('herramienta_compuesta'))} "
+                f"proto_lenguaje={_si(hitos.get('proto_lenguaje'))} "
+                f"mito={_si(hitos.get('mito'))} | "
+                f"pct_fuera_seed {kpi.get('pct_fuera_seed')} % "
+                f"({kpi.get('fuera_seed')}/{kpi.get('activos')}) | "
+                f"pct_emergentes {kpi.get('pct_emergentes')} % "
+                f"({kpi.get('emergentes')}/{kpi.get('activos')}) | "
+                f"veredicto {kpi.get('veredicto')}"
+            )
+        lineas.extend(["", "LLM REAL (cola asíncrona)"])
+        for fila in self.filas:
+            cola = fila.llm_cola
+            latencia = fila.llm_latencia_ms
+            if not cola and not latencia:
+                lineas.append(f"  seed {fila.seed}: (sin cola LLM)")
+                continue
+            lineas.append(
+                f"  seed {fila.seed}: enviadas {cola.get('enviadas', 0)} | "
+                f"aplicadas {cola.get('aplicadas', 0)} | "
+                f"descartadas {cola.get('descartadas', 0)} | "
+                f"fallos {cola.get('fallos', 0)}"
+            )
+            lineas.append(
+                f"    latencia_ms n={latencia.get('n', 0)} primera={latencia.get('primera')} "
+                f"mediana_sin_primera={latencia.get('mediana_sin_primera')} "
+                f"p95_sin_primera={latencia.get('p95_sin_primera')}"
+            )
         lineas.extend(
             [
                 "",
-                f"VEREDICTO F2->F3: {veredicto['semillas_ok']}/{veredicto['semillas']} semillas | "
+                f"VEREDICTO F2->F3: estructural={veredicto['success']} "
+                f"({veredicto['semillas_ok']}/{veredicto['semillas']} semillas | "
                 f"K={K_NODOS_FUERA} nodos fuera | "
-                f"concentración top-3 >= {CONCENTRACION_MINIMA:.0%} | "
-                f"SUCCESS {veredicto['success']}",
+                f"concentración top-3 >= {CONCENTRACION_MINIMA:.0%}) | "
+                f"kpi={veredicto['kpi']['success']} "
+                f"({veredicto['kpi']['semillas_ok']}/{veredicto['kpi']['semillas']} semillas | "
+                f"hitos + pct_fuera_seed y pct_emergentes >= {veredicto['kpi']['umbral']:.1f} %)",
             ]
         )
         return "\n".join(lineas)
+
+
+def _si(valor: Any) -> str:
+    """`si`/`no` para los hitos del KPI; `None` también es `no`."""
+    return "si" if valor else "no"
 
 
 def medir_semilla(
@@ -243,6 +306,8 @@ def medir_semilla(
     movilidad: float = 1.0,
     familias: int = 0,
     reparto: bool = False,
+    timeout: float | None = None,
+    pausa_s: float = 0.0,
 ) -> FilaF2:
     """Corre una partida y devuelve lo que la puerta publica de esa semilla."""
     if ticks <= 0:
@@ -254,7 +319,7 @@ def medir_semilla(
         familias=familias,
         reparto=reparto,
     )
-    cola = _crear_cola(llm, sincrono)
+    cola = _crear_cola(llm, sincrono, timeout)
     simulacion = run(
         ticks,
         seed,
@@ -262,6 +327,7 @@ def medir_semilla(
         individuos=config.individuos,
         config=config,
         cola=cola,
+        pausa_s=pausa_s,
     )
     return _fila(simulacion, seed=seed, ticks=ticks, crisis=crisis, llm=llm)
 
@@ -277,6 +343,8 @@ def medir_puerta(
     movilidad: float = 1.0,
     familias: int = 0,
     reparto: bool = False,
+    timeout: float | None = None,
+    pausa_s: float = 0.0,
 ) -> BarridoF2:
     """La puerta para cada semilla, con la misma configuración."""
     if not semillas:
@@ -303,6 +371,8 @@ def medir_puerta(
             movilidad=movilidad,
             familias=familias,
             reparto=reparto,
+            timeout=timeout,
+            pausa_s=pausa_s,
         )
         for seed in semillas
     )
@@ -318,7 +388,7 @@ def medir_puerta(
     )
 
 
-def _crear_cola(llm: str, sincrono: bool) -> ColaLLM | None:
+def _crear_cola(llm: str, sincrono: bool, timeout: float | None = None) -> ColaLLM | None:
     if llm == "off":
         return None
     if llm == "script":
@@ -326,7 +396,10 @@ def _crear_cola(llm: str, sincrono: bool) -> ColaLLM | None:
     if llm == "stub":
         return ColaLLM(ClienteLLM(transporte=backend_stub()), sincrona=sincrono)
     if llm == "http":
-        return ColaLLM(ClienteLLM(), sincrona=False)
+        # Sin `timeout` manda el default del cliente (3 s); con la puerta medida
+        # contra el modelo real el cold start pide un plazo mayor.
+        cliente = ClienteLLM() if timeout is None else ClienteLLM(timeout=timeout)
+        return ColaLLM(cliente, sincrona=False)
     raise ValueError(f"capa LLM desconocida: {llm!r}")
 
 
@@ -360,6 +433,7 @@ def _fila(simulacion: Simulacion, *, seed: int, ticks: int, crisis: bool, llm: s
     concentracion = (
         sum(por_individuo.get(individuo, 0) for individuo, _ in top3) / total if total else 0.0
     )
+    era = str(resumen["era"]["texto"])
     return FilaF2(
         seed=seed,
         ticks=ticks,
@@ -369,12 +443,15 @@ def _fila(simulacion: Simulacion, *, seed: int, ticks: int, crisis: bool, llm: s
         fuera_arbol=fuera,
         pct_fuera_seed=resumen["pct_fuera_seed"],
         pct_emergentes=simulacion.grafo.pct_emergentes(),
-        era=str(resumen["era"]["texto"]),
+        era=era,
         lineas_narradas=total,
         narraciones_por_individuo=dict(por_individuo),
         top3=top3,
         concentracion=concentracion,
         propuestas=simulacion.propuestas_llm,
+        llm_cola=dict(simulacion.cola.estadisticas) if simulacion.cola is not None else {},
+        llm_latencia_ms=dict(simulacion.cola.latencia_ms) if simulacion.cola is not None else {},
+        kpi=evaluar_grafo(simulacion.grafo, era).a_json(),
     )
 
 

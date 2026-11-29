@@ -250,7 +250,14 @@ def test_gate_f2_sincrono_es_determinista() -> None:
     primera = medir_semilla(1, ticks=600, crisis=True, llm="script", sincrono=True)
     segunda = medir_semilla(1, ticks=600, crisis=True, llm="script", sincrono=True)
 
-    assert primera.a_json() == segunda.a_json()
+    # `llm_latencia_ms` se excluye porque es reloj de pared, no una garantía de
+    # determinismo: con `script` síncrono las latencias coinciden por redondeo,
+    # pero no por contrato. Todo lo demás debe coincidir byte a byte.
+    uno = primera.a_json()
+    otro = segunda.a_json()
+    uno.pop("llm_latencia_ms")
+    otro.pop("llm_latencia_ms")
+    assert uno == otro
 
 
 def test_report_culture_json_muestra_fuera_arbol_con_origen_y_autor(

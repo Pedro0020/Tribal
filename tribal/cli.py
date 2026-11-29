@@ -590,6 +590,20 @@ def build_parser() -> argparse.ArgumentParser:
         "asíncrona.",
     )
     gate_f2.add_argument(
+        "--timeout",
+        type=float,
+        default=None,
+        help="Timeout de cada inferencia HTTP en segundos (default 3.0; con --llm http "
+        "el cold start del modelo pide más, p. ej. 120).",
+    )
+    gate_f2.add_argument(
+        "--fps",
+        type=float,
+        default=0.0,
+        help="Cadencia headless: `--fps 60` duerme 1/60 s entre ticks y hace que la ventana "
+        "de 180 ticks dure 3 s, como en el juego (default 0 = sin pausa).",
+    )
+    gate_f2.add_argument(
         "--json", action="store_true", help="Tabla y veredicto como un único objeto JSON."
     )
 
@@ -1603,7 +1617,16 @@ def _report_gate_f2(args: argparse.Namespace) -> int:
             file=sys.stderr,
         )
         return 2
+    if args.llm == "http" and args.fps == 0:
+        print(
+            "aviso: sin --fps la ventana de 180 ticks dura ~0.4 s y las decisiones del "
+            "modelo llegarán tarde; usa --fps 60 para medir en tiempo real",
+            file=sys.stderr,
+        )
     try:
+        if args.fps != 0 and args.fps <= 0:
+            raise ValueError(f"fps debe ser mayor que 0 (recibido {args.fps})")
+        pausa_s = 1.0 / args.fps if args.fps > 0 else 0.0
         semillas = (args.seed,) if args.seed is not None else parsear_semillas(args.seeds)
         barrido = medir_puerta(
             semillas,
@@ -1614,6 +1637,8 @@ def _report_gate_f2(args: argparse.Namespace) -> int:
             individuos=args.individuos,
             movilidad=args.movilidad,
             familias=args.familias,
+            timeout=args.timeout,
+            pausa_s=pausa_s,
         )
     except (ValueError, OSError) as exc:
         print(f"error: {exc}", file=sys.stderr)

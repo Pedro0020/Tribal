@@ -2839,3 +2839,31 @@ el camino normal. Guardias mutadas una a una: tape.error, aviso de version, rest
 ```
 
 </details>
+
+## F2-HTTP — Puerta F2 con el modelo real y cifra vigente
+
+- **Cerrada:** 2026-11-29
+- **Verificación:** ./init.sh en verde · 792 passed in 551.56s (0:09:11)
+- **Certeza del reviewer:** 0.9
+- **Cambios:** tribal/llm/cola.py; tribal/culture/kpi.py; tribal/gate_f2.py; tribal/sim.py; tribal/cli.py; tests/test_f2_http.py (nuevo, 9 tests); tests/test_puerta_f2.py (comentario); README.md 7.1; vault/01_PROYECTO/arquitectura.md
+- **Decisiones:** El 0 % de nodos llm se publica como 0: el modelo responde (~1 s) y sus propuestas se rechazan por prerrequisito/formato, no por falta de datos. Se mide el descarte (enviadas/aplicadas/descartadas/fallos) para que la cifra no oculte que 12-15 de cada 15 peticiones llegan tarde. La ventana de 180 ticks solo vale como 3 s con --fps 60; sin el, headless la deja en ~0.36 s y la puerta medía nada (antes: 0 aceptadas). La formula vigente tiene un solo dueno (kpi.evaluar_grafo) y gate-f2 la consume; no se duplican umbrales. Latencia: mediana/p95 sin la primera decision, cold start publicado aparte.
+- **Pendiente:** _(nada)_
+
+<details><summary>Evidencia</summary>
+
+```
+VEREDICTO REVIEWER (ronda 2): aprobado | Certeza: 0.9
+$ harness gate -> success=true, ready=true, 0 errors | pytest 792 passed in 551.6s
+$ uv run pytest -q -> 1448 passed, 15 skipped in 626.91s
+MEDICION 2026-11-29 (--seeds 1-3 --ticks 1200 --fps 60 --timeout 120, llm http): 70.9 s de pared
+  pct_fuera_seed 81.2 / 81.2 / 80.0 ; pct_emergentes 28.1 / 28.1 / 23.3
+  por_origen seed1 arbol 23, comb 5, inter 4, llm 0 (seed2 5/4/0, seed3 4/3/0)
+  KPI vigente (hitos + los dos umbrales 50) = False 0/3 ; estructural gate-f2 = False 0/3
+  cola: enviadas 15/16/10, aplicadas 3/1/0, descartadas 12/15/11, fallos 0
+  latencia: n 12/14/9 ; primera (cold start) 1123.5/992.3/1060.6 ms ; mediana sin 1a 991.7/989.3/1078.0 ms ; p95 sin 1a 1117.5/1149.2/1190.3 ms
+ANTES (líder, sin los cambios): --seed 1 --ticks 300 --llm http -> solicitadas 1, aceptadas 0, rechazadas 0, llm 0, 4 s (cold start > timeout 3 s)
+MUTACIONES: 12/12 caen (M1-M7 ronda 1; M9 llm_cola, M10 kpi, M11 descarte vacio, M12 pausa_s fija, M13 timeout ignorado en ronda 2)
+14.8 % (4/27) y la formula anterior intactos en README y vault; nota historica + seccion 7.1 con la vigente y el caveat 1200 vs 3000 ticks
+```
+
+</details>

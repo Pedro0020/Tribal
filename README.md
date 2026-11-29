@@ -1,10 +1,10 @@
 # 🏹 Tribal
 
 ![Python](https://img.shields.io/badge/Python-3.12+-blue?logo=python&logoColor=white)
-![Version](https://img.shields.io/badge/Version-0.1.71-green)
+![Version](https://img.shields.io/badge/Version-0.1.72-green)
 ![Author](https://img.shields.io/badge/Author-Pedro0020-blueviolet)
 
-**Versión:** 0.1.71
+**Versión:** 0.1.72
 
 > Una banda de homínidos despierta en un mundo hostil sin nada y, generación tras generación, **la civilización aparece sola**.
 
@@ -211,6 +211,8 @@ respuesta no es un error (exit 0).
 
 ### 7. La brecha del modelo real (77.8 % fuera del seed, 14.8 % de procedencia por origen, `False`)
 
+*Histórico, fórmula anterior; la medición vigente está en §7.1.*
+
 La partida de cierre es la que deja el comando de esta sección, y **pisa**
 `tribu.db` con `--fresh`: a partir de aquí la base es la corrida real y no la de
 1200 ticks de §3-§6. El `tribu.db` de la raíz es ese artefacto (gitignored) y
@@ -231,7 +233,8 @@ uv run python -m tribal report kpi --db tribu.db
 
 Los cuatro hitos están y **el seed se supera** (21 de 27 nodos activos no
 estaban en el arranque mínimo), pero el criterio es doble (§11): con 4/27 de
-procedencia por origen el veredicto es **`False`**. Los 27 activos se
+procedencia por origen el veredicto es **`False`**. *Histórico, fórmula anterior;
+la medición vigente está en §7.1.* Los 27 activos se
 reparten en `{arbol: 23, combinacion: 4, interaccion: 0, llm: 0}` y esas cuatro
 combinaciones son las del catálogo: el modelo real no aportó ningún nodo nuevo,
 así que la tribu recorrió el catálogo y se quedó ahí. **En esta partida** la
@@ -242,6 +245,8 @@ partida: el control `--llm off` existe en la puerta (misma semilla y ticks:
 modelo no pueda generar cultura. El inventario de qué sostiene cada afirmación
 y qué falta está en
 [`veredicto-larooij-tornberg-2025.md`](vault/01_PROYECTO/veredicto-larooij-tornberg-2025.md).
+
+*Cifra histórica, fórmula anterior; la medición vigente está en §7.1.*
 
 Así se produjo esa base. Requiere Ollama con `tribal-llm`; **no se ha vuelto a
 correr**: lo que se publica arriba es el KPI medido sobre el artefacto guardado,
@@ -261,6 +266,62 @@ El `tribu.db` de la raíz **no se commitea** (`.gitignore` ignora `*.db`): tras
 clonar hay que generar el tuyo. Una partida con `--llm stub` da su propio
 porcentaje y no se compara con el del modelo. Lo reproducible es el mecanismo,
 no el número del modelo.
+
+### 7.1 Medición vigente con el modelo real (2026-11-29)
+
+Corrida real contra Ollama (`tribal-llm`), **3 semillas fijas (1-3), 1200 ticks**,
+reloj real y timeout de 120 s por inferencia. `--fps 60` duerme 1/60 s por tick,
+así que la ventana de validez de 180 ticks dura 3 s como en el juego; sin él la
+ventana dura ~0.4 s y **toda** respuesta del modelo llega tarde y se descarta:
+
+```bash
+uv run python -m tribal report gate-f2 --llm http --no-llm-sincrono \
+  --fps 60 --timeout 120 --seeds 1-3 --ticks 1200 --json
+```
+
+| seed | activos | arbol | comb | inter | llm | %seed | %emerg | hitos | KPI | estructural |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | 32 | 23 | 5 | 4 | 0 | 81.2 | 28.1 | 4/4 | False | False |
+| 2 | 32 | 23 | 5 | 4 | 0 | 81.2 | 28.1 | 4/4 | False | False |
+| 3 | 30 | 23 | 4 | 3 | 0 | 80.0 | 23.3 | 4/4 | False | False |
+
+`%seed` = `pct_fuera_seed`, `%emerg` = `pct_emergentes`; `hitos` es el 4/4 de
+§3.1. El **veredicto KPI** es `hitos && pct_fuera_seed >= 50 && pct_emergentes >= 50`
+y da **0/3 semillas**; el **estructural** de gate-f2 (K=5 nodos fuera, al menos
+un `llm`, concentración top-3 y rechazo demostrado) también da **0/3**.
+
+El modelo **sí respondió** en esta corrida —la era está puesta
+(`Epipaleolítico`/`Paleolítico`) y la cola mide su latencia—, pero no dejó
+ningún nodo suyo (`llm: 0` en los 3 casos): de sus propuestas, 0 se aceptaron y
+las que llegaron a contar se rechazaron por `prerrequisito` (seed 2) o `formato`
+(seed 3):
+
+| seed | enviadas | aplicadas | descartadas | fallos | latencia n | primera ms | mediana ms | p95 sin 1ª ms |
+|---|---|---|---|---|---|---|---|---|
+| 1 | 15 | 3 | 12 | 0 | 12 | 1123.5 | 991.7 | 1117.5 |
+| 2 | 16 | 1 | 15 | 0 | 14 | 992.3 | 989.3 | 1149.2 |
+| 3 | 10 | 0 | 11 | 0 | 9 | 1060.6 | 1078.0 | 1190.3 |
+
+`latencia` es por decisión resuelta (media de 1 s en esta máquina); `primera` es
+el cold start, aparte. Tiempo total de pared del comando completo (3 semillas):
+**70.9 s**. Las `descartadas` incluyen lo que queda en vuelo al cerrar la
+partida; no se esconden.
+
+**Por qué cambia la cifra.** La fórmula anterior medía **solo**
+`pct_emergentes` (14.8 % histórico). La vigente exige los cuatro hitos **y** los
+dos umbrales del 50 % a la vez: `pct_fuera_seed` **y** `pct_emergentes`. Con
+1200 ticks y reloj real la tribu acumula tradiciones (`interaccion`), así que
+`pct_emergentes` sube a 23-28 %, pero sigue por debajo del 50 %: el veredicto
+es `False` por el canal del modelo y por la procedencia por origen, no por los
+hitos. Las cifras históricas de §7 y del criterio de hecho **no se sustituyen**:
+siguen ahí como serie anterior.
+
+**No son comparables por duración.** Esta corrida es **3 semillas × 1200 ticks**;
+el 14.8 % histórico es **una** partida de **3000 ticks** (seed 1, §11) y la
+puerta por defecto corre **5 × 3000**. Más ticks son más ocasiones de acumular
+tradiciones y de que el modelo llegue a tiempo, así que el salto 14.8 → 23-28 %
+**no se atribuye solo a la fórmula**: cambian a la vez la duración, el número de
+semillas y el resolver asíncrono, y §7.1 no aísla ninguno de los tres.
 
 ### 8. Comprobar que se reproduce
 
@@ -1526,12 +1587,14 @@ sin imitación. El canal del modelo tiene un turno de invención por reloj cada
 El diagnóstico completo está en `vault/01_PROYECTO/arquitectura.md` §9.5. El
 `tribu.db` de la raíz (artefacto local, `.gitignore` ignora `*.db`) es la corrida
 real y mide 77.8 % de seed y 14.8 % de procedencia por origen, con veredicto `False`; el
-test de mecanismo usa su propia base temporal.
+test de mecanismo usa su propia base temporal. *Histórico, fórmula anterior; la
+medición vigente está en §7.1.*
 
 El `14.8 %` es la traza de **una** partida (seed 1, 3000 ticks): el control
 `--llm off` existe en la puerta (misma semilla y ticks: **30.3 %** frente al
 **50.0 %** del `script`), pero no se ha corrido sobre `tribu.db` a igual
-configuración ni con el modelo real, y no hay réplicas. `pct_emergentes` mide
+configuración ni con el modelo real, y no hay réplicas. *Histórico, fórmula
+anterior; la medición vigente está en §7.1.* `pct_emergentes` mide
 procedencia, no transmisión ni conducta. No demuestra que el canal del modelo no
 pueda generar cultura; demuestra que en esa corrida no dejó ningún nodo activo.
 El inventario de afirmaciones y sus huecos está en
@@ -2128,6 +2191,24 @@ uv run python -m tribal report gate-f2
 uv run python -m tribal report gate-f2 --seed 1 --ticks 3000 --crisis --llm script --llm-sincrono --json
 uv run python -m tribal report gate-f2 --seeds 1-5 --ticks 3000 --llm stub
 ```
+
+**Con el modelo real, el reloj.** `--llm http` no duerme por sí solo: `--fps 60`
+pausa 1/60 s entre ticks para que la ventana de 180 ticks dure 3 s, como en el
+juego, y `--timeout` da más plazo que los 3 s por defecto para que el cold start
+del modelo no pierda la primera decisión. Sin `--fps` el comando avisa por
+stderr y las respuestas llegan tarde:
+
+```bash
+uv run python -m tribal report gate-f2 --llm http --no-llm-sincrono \
+  --fps 60 --timeout 120 --seeds 1-3 --ticks 1200 --json
+```
+
+La tabla publica `%seed` **y** `%emerg` (los dos umbrales del KPI vigente), una
+sección `KPI VIGENTE` con los hitos y el veredicto de la fórmula actual
+(`hitos && pct_fuera_seed >= 50 && pct_emergentes >= 50`), y una sección
+`LLM REAL` con enviadas/aplicadas/descartadas/fallos y la latencia por decisión
+(n, primera —cold start—, mediana y p95 sin la primera). El veredicto separa
+`estructural=` (K nodos, `llm>=1`, concentración, rechazo) de `kpi=`.
 
 El backend guionizado no inventa desde cero: propone combinaciones del catálogo
 (`combinaciones.py`) cuando sus dos requisitos ya están activos, propone cruces

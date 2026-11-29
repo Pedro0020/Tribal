@@ -653,6 +653,9 @@ uv run python -m tribal report gate-f2 --seeds 1-5 --ticks 3000
   publicada, 17 peticiones, 0 aplicadas, 16 descartadas y 1 fallo de transporte
   (los contadores dependen del timing). El mecanismo sí pasa con
   el backend guionizado (50-55 %, `True`). La brecha es del modelo, no del KPI.
+  *(Cifra histórica, fórmula anterior; la medición vigente —2026-11-29, 3
+  semillas × 1200 ticks a 60 fps: 81.2 % de seed y 23-28 % de emergentes, KPI
+  `False`— está en `README.md` §7.1.)*
 - **La vista D3 no existe.** La observación es `export obsidian` (Markdown con
   wikilinks) y los informes/`culture ask`; §5.6 sigue siendo una alternativa
   descartada para la interfaz principal.
@@ -929,12 +932,18 @@ pct_fuera_arbol  14.8 % (4/27, umbral 50.0 %)
 veredicto        False
 ```
 
+*(Histórico, fórmula anterior —solo `pct_emergentes`—; la medición vigente con
+la fórmula doble y el reloj real, 2026-11-29, está en `README.md` §7.1: 81.2 %
+de seed y 23-28 % de emergentes, KPI `False`.)*
+
 Resumen LLM de la corrida publicada: 17 peticiones, **0 aplicadas**, 16
 descartadas y 1 fallo (el timing varía); 3 propuestas de nodo, 0 aceptadas y 1
 rechazada por `transporte`. La corrida
 literal `run --headless --llm http` sin throttle da el mismo 14.8 % (7.04 s, 1
 petición, 0 aplicadas). El veredicto real es False y se publica tal cual; no se
-sustituye por el número del backend falso.
+sustituye por el número del backend falso. *(Cifra histórica, fórmula anterior;
+la vigente es la de §7.1 del README, medida con `--fps 60` para que la ventana
+de 180 ticks sean 3 s.)*
 
 **Test determinista del mecanismo (no es la evidencia del criterio).** Con el
 backend guionizado, el e2e de `test_kpi` (semilla 1, 3000 ticks) da **50.0 %
