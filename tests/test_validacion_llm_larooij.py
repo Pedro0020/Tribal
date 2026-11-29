@@ -34,6 +34,7 @@ CAMPOS = {
     "metrica_conductual",
     "sostenida_como_realismo",
     "sostenida_como_mecanismo",
+    "sostenida",
     "falta",
 }
 
@@ -90,8 +91,8 @@ def test_el_veredicto_queda_en_el_manifiesto_y_en_el_vault() -> None:
     assert "encaja como marco" in texto
     assert "vault/01_PROYECTO/afirmaciones-llm-cultura.json" in texto
     assert "11 afirmaciones inventariadas, 8 sobre cultura" in texto
-    assert "3 con ablación" in texto
-    assert "8 sin ablación" in texto
+    assert "ya tienen una ablación medida" in texto
+    assert "siguen sin ablación" in texto
     assert "0 sostenidas como mecanismo social" in texto
 
 
@@ -121,20 +122,33 @@ def test_el_inventario_esta_completo_y_no_finge_ablaciones() -> None:
         assert isinstance(fila["afirma_cultura"], bool)
         assert isinstance(fila["sostenida_como_realismo"], bool)
         assert isinstance(fila["sostenida_como_mecanismo"], bool)
+        assert isinstance(fila["sostenida"], bool)
+        assert {"canal", "semillas", "ticks", "kpi_antes", "kpi_despues", "delta", "fecha"} <= set(
+            fila["ablacion"]
+        )
 
     cultura = [fila for fila in afirmaciones if fila["afirma_cultura"]]
     assert len(cultura) == 8
 
-    # Estado real del 2026-11-21, no el deseado: existen tres controles (A6 y
-    # A11 con `--llm off`; A7 con la mutación del narrador), pero ninguno es la
-    # ablación con el modelo real y ninguna afirmación se sostiene como
-    # mecanismo social. Si una feature posterior añade esa ablación, este test
-    # debe actualizarse a propósito.
-    con_ablacion = [fila for fila in afirmaciones if fila["ablacion"].startswith("sí")]
-    sin_ablacion = [fila for fila in afirmaciones if fila["ablacion"].startswith("no")]
-    assert [fila["id"] for fila in con_ablacion] == ["A6", "A7", "A11"]
-    assert len(sin_ablacion) == 8
+    # ABLACION-001 (2026-11-29): las 8 de cultura ya tienen su canal apagado y
+    # el KPI antes/después medido. A4, A5 y A9 no son de cultura y siguen sin
+    # la ablación que su afirmación pediría.
+    con_ablacion = [fila for fila in afirmaciones if fila["ablacion"]["canal"] is not None]
+    sin_ablacion = [fila for fila in afirmaciones if fila["ablacion"]["canal"] is None]
+    assert {fila["id"] for fila in con_ablacion} == {
+        "A1",
+        "A2",
+        "A3",
+        "A6",
+        "A7",
+        "A8",
+        "A10",
+        "A11",
+    }
+    assert {fila["id"] for fila in sin_ablacion} == {"A4", "A5", "A9"}
     assert all(not fila["sostenida_como_mecanismo"] for fila in afirmaciones)
+    # La regla exige también métrica conductual: la ablación sola no sostiene.
+    assert all(fila["sostenida"] is False for fila in afirmaciones)
     assert all(fila["metrica_conductual"].startswith("no") for fila in cultura)
 
     # Solo A3 (el texto del mito/rito) se sostiene como realismo del diálogo.

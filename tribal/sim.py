@@ -471,7 +471,7 @@ class Simulacion:
             # Experimentar consume el tick: el divergente que prueba un cruce
             # no come ni bebe en ese tick (concepto §9b). Lo decide el motor,
             # así que cuenta como acción de instinto (MEDIR-LLM).
-            if self._intentar_combinacion(individuo):
+            if self.config.combinacion and self._intentar_combinacion(individuo):
                 self._contar_accion(False)
                 continue
             efecto = beneficios[individuo.id]
@@ -532,7 +532,9 @@ class Simulacion:
         self._absorber_social(tras_migracion)
         self._saciar_social()
         self._proponer_si_toca()
-        tradicion = tradiciones.evaluar(self.grafo, self.mundo.tick)
+        tradicion = (
+            tradiciones.evaluar(self.grafo, self.mundo.tick) if self.config.interaccion else None
+        )
         if tradicion is not None:
             self.tradiciones += 1
             autor = next(
@@ -928,6 +930,10 @@ class Simulacion:
                 self.mundo,
                 hitos=self._hitos_individuo.get(individuo.id, ()),
             )
+            # `persona=False` quita del prompt quién decide; la conducta del
+            # individuo sigue siendo la suya (ABLACION-001).
+            if not self.config.persona:
+                contexto.pop("persona", None)
             #: GraphRAG ligero: los recuerdos relevantes viajan como datos del
             #: contexto, nunca dentro del hilo del LLM ni del render. El texto
             #: va en el contexto (D1) y solo lo propio y lo tribal (D3).
@@ -1344,7 +1350,7 @@ class Simulacion:
         dependa de lo que ocurrió y no del azar del muestreo. Sin hueco en la
         cola, el nodo se queda con su descripción del árbol.
         """
-        if self.cola is None or nodo.id not in modulo_relato.NODOS:
+        if self.cola is None or not self.config.relato or nodo.id not in modulo_relato.NODOS:
             return
         peticion = PeticionRelato(
             id=self._peticion_id + 1,
@@ -1408,7 +1414,7 @@ class Simulacion:
         vaya a imponer. Sin cola no se pide nada y el informe se queda sin era;
         con la cola llena, esa era se pierde y el motor no la inventa.
         """
-        if self.cola is None or self.mundo.tick <= 0:
+        if self.cola is None or not self.config.relato or self.mundo.tick <= 0:
             return
         if self.mundo.tick - self._era_pedida_tick < ERA_CADA_TICKS:
             return
@@ -1866,13 +1872,23 @@ class Simulacion:
 
         Se decide aquí y no dentro de `instinto.elegir` para que el mecanismo
         dependa de `SimConfig.reparto` sin cambiar la firma que algunos tests
-        sustituyen con `monkeypatch`.
+        sustituyen con `monkeypatch`. `ensenanza` se propaga igual: apagarlo
+        quita el canal de enseñar sin tocar el resto de la política.
         """
         if self.config.necesidad_social:
-            return instinto.elegir_con_grupo(individuo, self.mundo, reparto=self.config.reparto)
+            return instinto.elegir_con_grupo(
+                individuo,
+                self.mundo,
+                reparto=self.config.reparto,
+                ensenanza=self.config.ensenanza,
+            )
         if self.config.reparto:
-            return instinto.elegir_con_reparto(individuo, self.mundo)
-        return instinto.elegir(individuo, self.mundo)
+            return instinto.elegir_con_reparto(
+                individuo, self.mundo, ensenanza=self.config.ensenanza
+            )
+        if self.config.ensenanza:
+            return instinto.elegir(individuo, self.mundo)
+        return instinto.elegir_sin_ensenanza(individuo, self.mundo)
 
     def _aplicar_accion(
         self,
@@ -1906,6 +1922,8 @@ class Simulacion:
             lenguaje=self.grafo.activo("proto_palabras"),
             anotar=self.transmision,
             movilidad=self.config.movilidad,
+            ensenanza=self.config.ensenanza,
+            imitar=self.config.imitacion,
         )
         if not aplicada:
             return False
@@ -1941,7 +1959,12 @@ class Simulacion:
         if practica.habilidad is not None and not individuo.habilidades.sabe(practica.habilidad):
             return False
         rama = practica.rama
-        conformista = modulo_genoma.temperamento(individuo.genoma) == "conformista"
+        # `imitacion=False` quita el canal de copia sin apagar el uso: el nodo
+        # se sigue practicando, pero nadie cuenta como imitador y no nacen
+        # tradiciones de ahí (ABLACION-001).
+        conformista = (
+            self.config.imitacion and modulo_genoma.temperamento(individuo.genoma) == "conformista"
+        )
         for en_uso in self.grafo.activos_en_rama(rama):
             imito = self.grafo.registrar_uso(
                 en_uso.id,
@@ -2034,7 +2057,7 @@ class Simulacion:
         positivo; el sujeto cuenta su propio hito si está en el top-3 y, si no,
         lo cuenta el individuo con más peso.
         """
-        if self.cola is None:
+        if self.cola is None or not self.config.relato:
             return None
         candidatos = [
             individuo

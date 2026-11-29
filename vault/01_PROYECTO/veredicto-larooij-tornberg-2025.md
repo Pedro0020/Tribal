@@ -78,25 +78,31 @@ queda **no sostenida** con el hueco nombrado; no se rellena con prosa. El
 inventario completo, campo a campo, es
 `vault/01_PROYECTO/afirmaciones-llm-cultura.json`; esta tabla lo resume.
 
-**Resultado: 11 afirmaciones inventariadas, 8 sobre cultura, 3 con ablación (A6,
-A7 y A11) y 8 sin ablación; 0 sostenidas como mecanismo social.** Una (A3) se
-sostiene solo como realismo del texto. Las tres ablaciones existen, pero no son
-la que la regla pide: A6 y A11 usan el control trivial `--llm off` y A7 es una
-mutación documentada, no una corrida publicada con `tribal-llm`.
+**Resultado tras ABLACION-001: 11 afirmaciones inventariadas, 8 sobre cultura; las 8
+de cultura ya tienen una ablación medida con semillas fijas (1-3, 1200 ticks) y las
+3 restantes (A4, A5, A9) siguen sin ablación; 0 sostenidas como mecanismo social.**
+La tabla completa, semilla a semilla, está en `vault/01_PROYECTO/ablaciones.md`.
+A3 y A7 muestran que el texto y la narración desaparecen al apagar `relato`, pero
+ninguna publica aún una métrica conductual; con `script`, la concentración de A7 no
+llega al 50 % en la semilla 2 (0.4). El modelo real (`--llm http`) se corrió el
+2026-11-29 con `--fps 60 --timeout 120` (semillas 1-3 × 1200, dos corridas): el
+servicio contesta, pero **no aporta ningún nodo `llm`** y el delta no se repite
+(+1.5 y 0.0); las decisiones se descartan por tardías. Detalle en
+`ablaciones.md` § `llm` con `http`.
 
 | ID | Afirmación publicada (dónde) | Baseline | Réplicas | Ablación | Métrica conductual | Veredicto |
 |---|---|---|---|---|---|---|
-| A1 | El modelo real no aportó ningún nodo nuevo: 27 activos `{arbol: 23, combinacion: 4, interaccion: 0, llm: 0}` (README §7/§11; artefacto local `tribu.db`) | no sobre `tribu.db`: el control `--llm off` existe (30.3 % vs 50.0 % con `script`), pero no con esta configuración ni con `--llm http` | 1 partida (seed 1, 3000 ticks) | no con esta afirmación: `--llm off` sí existe (30.3 % vs 50.0 %); falta sobre `tribu.db`/modelo real y el canal `relato` | no: `pct_emergentes` mide procedencia | **no sostenida** como capacidad del canal; sí como traza de esa partida |
-| A2 | «La brecha es del modelo, no del KPI» (README §7) | no: el catálogo y el KPI también explican el 14.8 % | 1 partida | no | no | **no sostenida** (atribución causal sin control) |
-| A3 | El mito y el rito llevan texto del modelo y persisten (README «Contenido simbólico»; `test_contenido.py`) | no: el nodo existe sin LLM; cambia el `contenido` | 1 partida por test | no: falta apagar `relato` y comparar | no: no toca origen, autor, tick ni KPI | **sostenida solo como realismo del texto**; no como mecanismo |
+| A1 | El modelo real no aportó ningún nodo nuevo: 27 activos `{arbol: 23, combinacion: 4, interaccion: 0, llm: 0}` (README §7/§11; artefacto local `tribu.db`) | no sobre `tribu.db`: el control `--llm off` existe (30.3 % vs 50.0 % con `script`), pero no con esta configuración ni con `--llm http` | 1 partida (seed 1, 3000 ticks) | **sí (ABLACION-001)**: canal `llm` con `stub`, semillas 1-3 × 1200 ticks: 22.2 → 29.6 (Δ +7.3); 0 nodos `llm` en los dos brazos. Con `http` (1-3 × 1200, fps 60), 0 nodos y Δ +1.5 / 0.0 según la corrida | no: `pct_emergentes` mide procedencia | **no sostenida** como capacidad del canal; sí como traza de esa partida |
+| A2 | «La brecha es del modelo, no del KPI» (README §7) | no: el catálogo y el KPI también explican el 14.8 % | 1 partida | **sí (ABLACION-001)**: canal `llm` con `stub`, 22.2 → 29.6 (Δ +7.3); mueve el KPI pero no separa modelo de catálogo | no | **no sostenida** (atribución causal sin control) |
+| A3 | El mito y el rito llevan texto del modelo y persisten (README «Contenido simbólico»; `test_contenido.py`) | no: el nodo existe sin LLM; cambia el `contenido` | 1 partida por test | **sí (ABLACION-001)**: canal `relato` con `stub`, 1-3 × 1200: líneas narradas 6 → 0, KPI 22.2 → 21.3 (Δ -0.9) | no: falta persistencia y conducta | **sostenida solo como realismo del texto**; no como mecanismo |
 | A4 | Dos individuos con genomas distintos deciden como personas distintas (README «Capa LLM»; `test_persona.py`) | no | no: el test compara prompts, no decisiones | no: falta quitar `persona` | no | **no sostenida**: el test prueba prompts distintos |
 | A5 | El stub decide el 9.5 % y el modelo real el 0.0 % (README «Cuánto decide el LLM»; auditoría §1) | sí: el instinto es el resto; falta el `off` con la misma semilla | 1 por backend; semillas 42 y 1 | no | sí: acciones aplicadas con denominador | **no sostenida** como comparación controlada; sí como traza de cada corrida |
-| A6 | La puerta F2→F3 pasa con `llm_ok` (README F2-006; `gate_f2.py`) | **sí**: `--llm off` a igual semilla/ticks → `success=false` (control negativo) | 5 semillas | **sí**: `--llm off`; es trivial porque el criterio exige `llm >= 1` y el backend es `script`, no `tribal-llm` | no: cuenta nodos/procedencia | **no sostenida** para el modelo real: el `SUCCESS` es del guion |
-| A7 | La narración se concentra en el top-3 (≥50 %) (README F2-006; `gate_f2.py`) | no: falta corrida sin narración; la referencia es el `script` normal | 5 semillas | **sí como mutación documentada**: narrador aleatorio → 0.167 y fallan dos semillas (history.md:1252, :1278) | no: reparto de frases, no conducta | **no sostenida** para el modelo real; propiedad del backend guionizado |
-| A8 | Un nodo `origen=llm` cuenta como cultura emergente (`kpi.py`; README §11) | n/a: definición | n/a | no: no hay KPI sin `llm` | no: mide procedencia | **definición, no medición**; no dice si el nodo se transmite |
+| A6 | La puerta F2→F3 pasa con `llm_ok` (README F2-006; `gate_f2.py`) | **sí**: `--llm off` a igual semilla/ticks → `success=false` (control negativo) | 5 semillas | **sí**: `--llm off` (ya existía) + canal `llm` con `script` 1-3 × 1200: 41.7 → 30.3 (Δ -12.1); con `http`, 0 nodos en dos corridas: la puerta no tiene propuesta real que aceptar | no: cuenta nodos/procedencia | **no sostenida** para el modelo real: el `SUCCESS` es del guion |
+| A7 | La narración se concentra en el top-3 (≥50 %) (README F2-006; `gate_f2.py`) | no: falta corrida sin narración; la referencia es el `script` normal | 5 semillas | **sí (ABLACION-001)**: canal `relato` con `script`, 1-3 × 1200: 5 → 0 líneas; concentración 1.0 / 0.4 / 1.0 (la semilla 2 no llega al 50 %) | no: reparto de frases, no conducta | **no sostenida** para el modelo real; con `script` falla una semilla |
+| A8 | Un nodo `origen=llm` cuenta como cultura emergente (`kpi.py`; README §11) | n/a: definición | n/a | **sí (ABLACION-001)**: canal `llm` con `stub`: Δ +7.3; la definición no se mide | no: mide procedencia | **definición, no medición**; no dice si el nodo se transmite |
 | A9 | `llm eval --backend http` mide la calidad del modelo (README «llm eval») | **sí desde PAPER-005**: instinto 20/20 (batería trivial) | **sí desde PAPER-005**: `--replicas N` (default 1) | no: falta apagar candidatas/esquema | sí: acierto con denominador `corridas` | **no sostenida** como calidad: el baseline acierta 20/20 |
-| A10 | «El LLM hace legible la emergencia; no la fabrica» (README «Principios» §1) | no con el modelo real: `--llm off` existe (30.3 % vs 50.0 %), pero no con `--llm http` | 1 partida | no con esta afirmación: `--llm off` sí existe (30.3 % vs 50.0 %); falta modelo real y conducta | no | **no sostenida** como propiedad medida: es un principio de diseño |
-| A11 | Con el backend guionizado, 5 semillas × 3000 ticks dan 19 nodos `origen=llm` por semilla, `pct_emergentes` 50.0-55.8 % y `veredicto True` (README §11; arquitectura §9.5) | **sí**: `--llm off` → `llm: 0` y 30.3 % frente a 50.0 % (control negativo) | 5 semillas | **sí, por construcción**: `--llm off` → 33 activos, 30.3 % vs 50.0 % y `success=false`; no se corre con el modelo real | no: `pct_emergentes` mide procedencia | **no sostenida** como cultura del modelo real; es el test del mecanismo guionizado |
+| A10 | «El LLM hace legible la emergencia; no la fabrica» (README «Principios» §1) | no con el modelo real: `--llm off` existe (30.3 % vs 50.0 %), pero no con `--llm http` | 1 partida | **sí (ABLACION-001)**: canal `llm` con `stub`, 22.2 → 29.6 (Δ +7.3); con `http`, 0 nodos en dos corridas | no | **no sostenida** como propiedad medida: es un principio de diseño |
+| A11 | Con el backend guionizado, 5 semillas × 3000 ticks dan 19 nodos `origen=llm` por semilla, `pct_emergentes` 50.0-55.8 % y `veredicto True` (README §11; arquitectura §9.5) | **sí**: `--llm off` → `llm: 0` y 30.3 % frente a 50.0 % (control negativo) | 5 semillas | **sí**: canal `llm` con `script` 1-3 × 1200: 41.7 → 30.3 (Δ -12.1); a 1200 ticks da 7 nodos, no 19; con `http`, 0 nodos en dos corridas | no: `pct_emergentes` mide procedencia | **no sostenida** como cultura del modelo real; a 1200 ticks no reproduce las cifras |
 
 Lo que el inventario deja claro, sin adornos:
 
@@ -108,10 +114,13 @@ Lo que el inventario deja claro, sin adornos:
 - **Una partida no es una réplica.** A1, A2, A5 y A10 apoyan afirmaciones
   generales en una sola corrida; el número es válido para esa corrida y para
   nada más.
-- **La ablación existe en 3 de 11, pero no es la que hace falta.** A6 y A11
-  usan `--llm off`, un control trivial (sin canal no puede haber nodos `llm`);
-  A7 es una mutación del narrador. Ninguna corre el modelo real ni mide
-  conducta.
+- **La ablación ya existe en 8 de 11, pero no mide conducta.** Las 8 de cultura
+  tienen su canal apagado con semillas 1-3 × 1200 y el KPI antes/después
+  publicado en `vault/01_PROYECTO/ablaciones.md`. A6 y A11 usan además el
+  `--llm off` trivial; A7 y A3 apagan `relato`; A1/A2/A8/A10 apagan `llm` con
+  `stub`. El canal `llm` también se corrió con el modelo real (`http`, fps 60):
+  0 nodos y delta que no se repite. Ninguna mide conducta: la regla pide las
+  cuatro cosas, no solo una.
 
 ## 5. Qué cambia en los informes
 
@@ -142,21 +151,25 @@ Lo que el inventario deja claro, sin adornos:
 
 ## 7. Pendientes (no implementados en PAPER-005)
 
-1. **Ablación con el modelo real, no solo `--llm off`.** El control negativo
-   existe (`--llm off` → `success=false`; `history.md:1284`) y prueba que el
-   criterio exige el canal, no que `tribal-llm` lo ejerza: falta correr con
-   `--llm http` y comparar contra `script` y `off` a igual semilla, con
-   retención. Es la prueba que hoy falta para A1/A2/A6/A11.
-2. **Ablación del canal `relato`.** Comparar el grafo y el KPI con y sin relato
-   para separar el texto de la cultura (A3). El canal no toca el KPI por
-   diseño, pero eso hay que medirlo, no solo afirmarlo.
-3. **Réplicas del KPI real.** Repetir la corrida de cierre con varias semillas
-   y publicar la distribución, no un solo `14.8 %` (A1/A5/A10).
+1. **Ablación con el modelo real, no solo `off`/`stub`/`script`.** La tabla de
+   ABLACION-001 mide el canal `llm` con `stub`, `script` y `http`
+   (`--fps 60 --timeout 120`, 1-3 × 1200, dos corridas): el modelo real no
+   aporta ningún nodo y sus decisiones llegan fuera de la ventana de 180 ticks.
+   Falta la corrida larga con decisiones aplicadas (`sincrona=True`: 2 nodos /
+   400 ticks / 651 s) y una métrica de retención. Es la prueba que hoy falta
+   para A1/A2/A6/A10/A11.
+2. **Métrica de persistencia y retención del relato.** La ablación de `relato`
+   ya está medida (las líneas narradas caen a 0 y el KPI no se mueve), pero
+   falta medir si el texto persiste en el nodo y si cambia la conducta (A3).
+3. **Réplicas del KPI real.** La tabla ya usa semillas 1-3 × 1200 ticks y dos
+   corridas con `--llm http`; falta repetir la corrida de cierre a 3000 ticks y
+   publicar la distribución entera (A1/A5/A10/A11).
 4. **Métrica conductual de cultura.** Retención, portadores y uso conductual,
    según `kpi-emergencia.md`; hoy ninguna afirmación del inventario la tiene.
 5. **Puerta F2 con el modelo real.** `gate_f2` corre con `script`; su control
-   `--llm off` ya existe (A6), pero es trivial. Mientras no se corra con
-   `--llm http`, su `llm_ok` no dice nada de `tribal-llm`.
+   `--llm off` ya existe (A6), pero es trivial. El modelo real a 1200 ticks no
+   aporta nodos (respuestas fuera de ventana), así que su `llm_ok` no dice nada
+   de `tribal-llm`.
 6. **`llm eval` con una batería no trivial.** El baseline del instinto acierta
    20/20; hace falta un conjunto donde el instinto falle para que el acierto
    del modelo discrimine (A9).

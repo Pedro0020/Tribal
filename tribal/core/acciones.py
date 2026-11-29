@@ -155,6 +155,7 @@ def comer(
     bonus_bayas: float = 1.0,
     bonus_caza: float = 1.0,
     anotar: AnotadorTransmision | None = None,
+    imitar: bool = True,
 ) -> bool:
     """Come bayas o caza al alcance; la caza aporta más energía.
 
@@ -163,7 +164,8 @@ def comer(
     las combinaciones activas llegan de `tribal.culture.beneficios`: son la
     utilidad situacional de la técnica en el mundo de ese tick —escasez del
     recurso y cuántos la saben—, y la cobra quien sabe usarla, sea divergente o
-    no. El temperamento no se mira aquí ni en `beneficios`.
+    no. El temperamento no se mira aquí ni en `beneficios`. `imitar=False` apaga
+    el canal pasivo de imitación (ABLACION-001) sin tocar el bocado.
     """
     comida = recursos.mas_cercano(mundo, individuo, (TipoRecurso.BAYAS, TipoRecurso.CAZA))
     if comida is None or not recursos.en_alcance(individuo, comida):
@@ -175,7 +177,8 @@ def comer(
     habilidad = _habilidad_de(comida.tipo)
     if habilidad is not None and individuo.habilidades.sabe(habilidad):
         aporte *= 1.0 + BONUS_HABILIDAD
-        _imitar(individuo, habilidad, mundo, anotar)
+        if imitar:
+            _imitar(individuo, habilidad, mundo, anotar)
     individuo.necesidades.energia = min(100.0, individuo.necesidades.energia + aporte)
     # El sitio se comparte con quien está cerca: es imitación de lugar, no un
     # mapa transparente. Un parche agotado no se enseña; uno con comida, sí.
@@ -411,6 +414,7 @@ def hablar(
     *,
     lenguaje: bool = False,
     anotar: AnotadorTransmision | None = None,
+    ensenanza: bool = True,
 ) -> bool:
     """Charlar con el vecino: además de habilitar el nodo, puede transmitir."""
     interlocutor = vecino(individuo, mundo)
@@ -419,7 +423,8 @@ def hablar(
     # La conversación es un canal de transmisión más lento que la enseñanza:
     # usa la misma probabilidad y no falla la acción si no prende nada. Sin
     # lenguaje previo no hay procedimiento que contar (§6, §9).
-    ensenar(individuo, mundo, interlocutor, lenguaje=lenguaje, anotar=anotar)
+    if ensenanza:
+        ensenar(individuo, mundo, interlocutor, lenguaje=lenguaje, anotar=anotar)
     return True
 
 
@@ -624,8 +629,14 @@ def aplicar(
     lenguaje: bool = False,
     anotar: AnotadorTransmision | None = None,
     movilidad: float = 1.0,
+    ensenanza: bool = True,
+    imitar: bool = True,
 ) -> bool:
-    """Despacha la acción al verbo que toca. False si no se pudo aplicar."""
+    """Despacha la acción al verbo que toca. False si no se pudo aplicar.
+
+    `ensenanza=False` e `imitar=False` son las palancas de ablación
+    (ABLACION-001): apagan el canal, no un adorno.
+    """
     if accion.nombre == "beber":
         return beber(individuo, mundo)
     if accion.nombre == "comer":
@@ -635,6 +646,7 @@ def aplicar(
             bonus_bayas=bonus_bayas,
             bonus_caza=bonus_caza,
             anotar=anotar,
+            imitar=imitar,
         )
     if accion.nombre == "descansar":
         return descansar(individuo, mundo)
@@ -643,6 +655,8 @@ def aplicar(
             raise ValueError("la accion moverse necesita destino")
         return moverse(individuo, mundo, accion.destino, movilidad=movilidad)
     if accion.nombre == "ensenar":
+        if not ensenanza:
+            return False
         if accion.objetivo is None:
             raise ValueError("la accion ensenar necesita objetivo")
         aprendiz = _por_id(mundo, accion.objetivo)
@@ -656,7 +670,7 @@ def aplicar(
             raise ValueError("la accion compartir necesita objetivo")
         return compartir(individuo, mundo, _por_id(mundo, accion.objetivo))
     if accion.nombre == "hablar":
-        return hablar(individuo, mundo, lenguaje=lenguaje, anotar=anotar)
+        return hablar(individuo, mundo, lenguaje=lenguaje, anotar=anotar, ensenanza=ensenanza)
     if accion.nombre == "tallar":
         return tallar(individuo, mundo)
     if accion.nombre == "frotar_madera":

@@ -11,11 +11,91 @@
       "afirma_cultura": true,
       "baseline": "no sobre `tribu.db`: el control `--llm off` existe en la puerta (seed 1, 3000 ticks → 33 activos y `pct_emergentes` 30.3 % frente a 50.0 % con `script`), pero no se ha repetido con la configuración exacta de esta partida ni con `--llm http`",
       "replicas": "1: una partida (seed 1, 3000 ticks) medida sobre tribu.db",
-      "ablacion": "no con esta afirmación: el control `--llm off` sí existe (seed 1, 3000 ticks → 33 activos, `pct_emergentes` 30.3 % frente a 50.0 % con `script`), pero no se ha corrido sobre `tribu.db` a igual configuración ni con el modelo real; el canal `relato` tampoco se ha apagado",
+      "ablacion": {
+        "canal": "llm",
+        "backend": "stub",
+        "semillas": [
+          1,
+          2,
+          3
+        ],
+        "ticks": 1200,
+        "kpi_antes": 22.2,
+        "kpi_despues": 29.6,
+        "delta": 7.3,
+        "por_semilla": [
+          {
+            "seed": 1,
+            "kpi_antes": 17.9,
+            "kpi_despues": 30.3,
+            "delta": 12.4
+          },
+          {
+            "seed": 2,
+            "kpi_antes": 28.1,
+            "kpi_despues": 30.3,
+            "delta": 2.2
+          },
+          {
+            "seed": 3,
+            "kpi_antes": 20.7,
+            "kpi_despues": 28.1,
+            "delta": 7.4
+          }
+        ],
+        "fecha": "2026-11-29",
+        "nota": "Con el stub encendido no aparece ningún nodo `llm` (0 en las tres semillas) y el KPI es menor que con `--llm off`; el delta mide decisiones del guion, no al modelo real.",
+        "nodos_llm_antes": [
+          0,
+          0,
+          0
+        ],
+        "nodos_llm_despues": [
+          0,
+          0,
+          0
+        ]
+      },
       "metrica_conductual": "no: pct_emergentes cuenta origen por nodo, no conducta",
       "sostenida_como_realismo": false,
       "sostenida_como_mecanismo": false,
-      "falta": "la misma partida con `--llm off` y con `--llm http` a igual semilla/configuración, réplicas entre semillas y ablación del canal `relato`"
+      "falta": "el modelo real no produjo nodos `llm` en dos corridas de 1200 ticks (fps 60, timeout 120): 0 en las seis filas; las decisiones llegan después de la ventana y el delta no se repite (+1.5 y 0.0).",
+      "ablacion_http": {
+        "canal": "llm",
+        "backend": "http",
+        "modelo": "tribal-llm:latest",
+        "semillas": [1, 2, 3],
+        "ticks": 1200,
+        "fps": 60,
+        "timeout_s": 120,
+        "repetible": false,
+        "lectura": "mide una carrera, no una propiedad del modelo",
+        "corridas": [
+          {
+            "id": "A",
+            "delta_medio": 1.5,
+            "por_semilla": [
+              {"seed": 1, "kpi_antes": 28.1, "kpi_despues": 30.3, "delta": 2.2, "nodos_llm": 0, "enviadas": 18, "aplicadas": 0, "descartadas": 18, "segundos": 45.7},
+              {"seed": 2, "kpi_antes": 30.3, "kpi_despues": 30.3, "delta": 0.0, "nodos_llm": 0, "enviadas": 13, "aplicadas": 1, "descartadas": 13, "segundos": 45.5},
+              {"seed": 3, "kpi_antes": 25.8, "kpi_despues": 28.1, "delta": 2.3, "nodos_llm": 0, "enviadas": 10, "aplicadas": 1, "descartadas": 10, "segundos": 45.5}
+            ]
+          },
+          {
+            "id": "B",
+            "delta_medio": 0.0,
+            "por_semilla": [
+              {"seed": 1, "kpi_antes": 28.1, "kpi_despues": 30.3, "delta": 2.2, "nodos_llm": 0, "enviadas": 13, "aplicadas": 2, "descartadas": 10, "segundos": 45.7},
+              {"seed": 2, "kpi_antes": 32.4, "kpi_despues": 30.3, "delta": -2.1, "nodos_llm": 0, "enviadas": 14, "aplicadas": 2, "descartadas": 13, "segundos": 45.3},
+              {"seed": 3, "kpi_antes": 28.1, "kpi_despues": 28.1, "delta": 0.0, "nodos_llm": 0, "enviadas": 11, "aplicadas": 0, "descartadas": 11, "segundos": 45.6}
+            ]
+          }
+        ],
+        "nodos_llm_antes": [0, 0, 0],
+        "nodos_llm_despues": [0, 0, 0],
+        "fecha": "2026-11-29",
+        "nota": "El modelo real está levantado y contesta (/api/chat ~2.7 s; fallos 0 en las decisiones resueltas), pero la decisión del tick 236 se resuelve 4.70 s después y la ventana de validez son 180 ticks (~3.4 s a fps 60): drenar la descarta. 18/0/18 enviadas/aplicadas/descartadas en la semilla 1 y 0 nodos llm en las tres."
+      },
+      "sostenida": false
     },
     {
       "id": "A2",
@@ -25,11 +105,91 @@
       "afirma_cultura": true,
       "baseline": "no: no hay corrida de control; el catálogo y la definición del KPI también explican el 14.8 %",
       "replicas": "1: la misma partida de A1",
-      "ablacion": "no: no se separa el efecto del catálogo del efecto del modelo",
+      "ablacion": {
+        "canal": "llm",
+        "backend": "stub",
+        "semillas": [
+          1,
+          2,
+          3
+        ],
+        "ticks": 1200,
+        "kpi_antes": 22.2,
+        "kpi_despues": 29.6,
+        "delta": 7.3,
+        "por_semilla": [
+          {
+            "seed": 1,
+            "kpi_antes": 17.9,
+            "kpi_despues": 30.3,
+            "delta": 12.4
+          },
+          {
+            "seed": 2,
+            "kpi_antes": 28.1,
+            "kpi_despues": 30.3,
+            "delta": 2.2
+          },
+          {
+            "seed": 3,
+            "kpi_antes": 20.7,
+            "kpi_despues": 28.1,
+            "delta": 7.4
+          }
+        ],
+        "fecha": "2026-11-29",
+        "nota": "Con el stub encendido no aparece ningún nodo `llm` (0 en las tres semillas) y el KPI es menor que con `--llm off`; el delta mide decisiones del guion, no al modelo real.",
+        "nodos_llm_antes": [
+          0,
+          0,
+          0
+        ],
+        "nodos_llm_despues": [
+          0,
+          0,
+          0
+        ]
+      },
       "metrica_conductual": "no: no se mide conducta ni retención",
       "sostenida_como_realismo": false,
       "sostenida_como_mecanismo": false,
-      "falta": "una comparación con el canal apagado y con otra semilla; sin ella la atribución causal no se sostiene"
+      "falta": "una ablación que separe el catálogo del modelo; con el modelo real el brazo encendido apenas aplica decisiones (0-2 por semilla) y no nace ningún nodo `llm` en dos corridas.",
+      "ablacion_http": {
+        "canal": "llm",
+        "backend": "http",
+        "modelo": "tribal-llm:latest",
+        "semillas": [1, 2, 3],
+        "ticks": 1200,
+        "fps": 60,
+        "timeout_s": 120,
+        "repetible": false,
+        "lectura": "mide una carrera, no una propiedad del modelo",
+        "corridas": [
+          {
+            "id": "A",
+            "delta_medio": 1.5,
+            "por_semilla": [
+              {"seed": 1, "kpi_antes": 28.1, "kpi_despues": 30.3, "delta": 2.2, "nodos_llm": 0, "enviadas": 18, "aplicadas": 0, "descartadas": 18, "segundos": 45.7},
+              {"seed": 2, "kpi_antes": 30.3, "kpi_despues": 30.3, "delta": 0.0, "nodos_llm": 0, "enviadas": 13, "aplicadas": 1, "descartadas": 13, "segundos": 45.5},
+              {"seed": 3, "kpi_antes": 25.8, "kpi_despues": 28.1, "delta": 2.3, "nodos_llm": 0, "enviadas": 10, "aplicadas": 1, "descartadas": 10, "segundos": 45.5}
+            ]
+          },
+          {
+            "id": "B",
+            "delta_medio": 0.0,
+            "por_semilla": [
+              {"seed": 1, "kpi_antes": 28.1, "kpi_despues": 30.3, "delta": 2.2, "nodos_llm": 0, "enviadas": 13, "aplicadas": 2, "descartadas": 10, "segundos": 45.7},
+              {"seed": 2, "kpi_antes": 32.4, "kpi_despues": 30.3, "delta": -2.1, "nodos_llm": 0, "enviadas": 14, "aplicadas": 2, "descartadas": 13, "segundos": 45.3},
+              {"seed": 3, "kpi_antes": 28.1, "kpi_despues": 28.1, "delta": 0.0, "nodos_llm": 0, "enviadas": 11, "aplicadas": 0, "descartadas": 11, "segundos": 45.6}
+            ]
+          }
+        ],
+        "nodos_llm_antes": [0, 0, 0],
+        "nodos_llm_despues": [0, 0, 0],
+        "fecha": "2026-11-29",
+        "nota": "Mismo motivo que A1: la respuesta del modelo llega después de la ventana de 180 ticks y se descarta; el delta del KPI no es del modelo."
+      },
+      "sostenida": false
     },
     {
       "id": "A3",
@@ -39,11 +199,56 @@
       "afirma_cultura": true,
       "baseline": "no: el nodo simbólico existe también sin LLM; solo cambia su `contenido`",
       "replicas": "1: cada test corre una partida; no hay barrido de semillas para el relato",
-      "ablacion": "no: no hay corrida con el canal `relato` apagado comparada contra una encendida",
+      "ablacion": {
+        "canal": "relato",
+        "backend": "stub",
+        "semillas": [
+          1,
+          2,
+          3
+        ],
+        "ticks": 1200,
+        "kpi_antes": 22.2,
+        "kpi_despues": 21.3,
+        "delta": -0.9,
+        "por_semilla": [
+          {
+            "seed": 1,
+            "kpi_antes": 17.9,
+            "kpi_despues": 17.9,
+            "delta": 0.0
+          },
+          {
+            "seed": 2,
+            "kpi_antes": 28.1,
+            "kpi_despues": 28.1,
+            "delta": 0.0
+          },
+          {
+            "seed": 3,
+            "kpi_antes": 20.7,
+            "kpi_despues": 17.9,
+            "delta": -2.8
+          }
+        ],
+        "fecha": "2026-11-29",
+        "nota": "Las líneas narradas caen de 6 a 0 en las tres semillas; el KPI no cambia en dos de tres. El relato explica el texto, no la cultura.",
+        "lineas_narradas_antes": [
+          6,
+          6,
+          6
+        ],
+        "lineas_narradas_despues": [
+          0,
+          0,
+          0
+        ]
+      },
       "metrica_conductual": "no: el relato no toca origen, autor, tick ni el KPI",
       "sostenida_como_realismo": true,
       "sostenida_como_mecanismo": false,
-      "falta": "ablación del canal `relato` y una métrica de retención o conducta; hoy solo prueba que el modelo habla"
+      "falta": "una métrica de retención o conducta del relato; la ablación de `relato` ya está medida (6→0 líneas) y el KPI no se mueve.",
+      "sostenida": false
     },
     {
       "id": "A4",
@@ -53,11 +258,23 @@
       "afirma_cultura": false,
       "baseline": "no: no se corre el mismo estado sin `persona`",
       "replicas": "no: el test compara prompts, no decisiones repetidas",
-      "ablacion": "no: no se apaga la persona del prompt",
+      "ablacion": {
+        "canal": null,
+        "backend": null,
+        "semillas": [],
+        "ticks": null,
+        "kpi_antes": null,
+        "kpi_despues": null,
+        "delta": null,
+        "por_semilla": [],
+        "fecha": null,
+        "nota": "La tabla de ABLACION-001 mide el canal `persona` (el prompt deja de llevar quién decide), pero no la afirmación de A4: no compara decisiones ni repite con semillas."
+      },
       "metrica_conductual": "no: no se mide acuerdo con una referencia ni efecto posterior",
       "sostenida_como_realismo": false,
       "sostenida_como_mecanismo": false,
-      "falta": "el test solo prueba prompts distintos; falta comparar decisiones y repetir con semillas"
+      "falta": "el test solo prueba prompts distintos; falta comparar decisiones y repetir con semillas.",
+      "sostenida": false
     },
     {
       "id": "A5",
@@ -67,11 +284,23 @@
       "afirma_cultura": false,
       "baseline": "sí: el instinto es el resto de acciones; el `off` no se corre con la misma semilla",
       "replicas": "1 por backend; semillas distintas (stub 42, http 1)",
-      "ablacion": "no: no se apaga ningún canal; se comparan backends",
+      "ablacion": {
+        "canal": null,
+        "backend": null,
+        "semillas": [],
+        "ticks": null,
+        "kpi_antes": null,
+        "kpi_despues": null,
+        "delta": null,
+        "por_semilla": [],
+        "fecha": null,
+        "nota": "No se mide A5: la tabla compara `llm` stub/script contra off, no el acuerdo de decisiones entre backends a igual semilla."
+      },
       "metrica_conductual": "sí: acciones aplicadas por origen, con denominador",
       "sostenida_como_realismo": false,
       "sostenida_como_mecanismo": false,
-      "falta": "misma semilla y réplicas por backend; el 0.0 % es una traza de una corrida corta"
+      "falta": "misma semilla y réplicas por backend; el 0.0 % es una traza de una corrida corta.",
+      "sostenida": false
     },
     {
       "id": "A6",
@@ -81,11 +310,91 @@
       "afirma_cultura": true,
       "baseline": "sí: `--llm off` a igual semilla y ticks → `success=false` (control negativo); el backend es `script`, no `tribal-llm`",
       "replicas": "5: semillas 1-5, 3000 ticks (README F2-006)",
-      "ablacion": "sí: `--llm off` a igual semilla/ticks → `success=false` (control negativo; history.md:1284 y reviewer-F2-006.md:56-58). Es trivial porque el criterio exige `llm >= 1` y el canal ejercitado es `script`, no el modelo real",
+      "ablacion": {
+        "canal": "llm",
+        "backend": "script",
+        "semillas": [
+          1,
+          2,
+          3
+        ],
+        "ticks": 1200,
+        "kpi_antes": 41.7,
+        "kpi_despues": 29.6,
+        "delta": -12.1,
+        "por_semilla": [
+          {
+            "seed": 1,
+            "kpi_antes": 45.5,
+            "kpi_despues": 30.3,
+            "delta": -15.2
+          },
+          {
+            "seed": 2,
+            "kpi_antes": 41.7,
+            "kpi_despues": 30.3,
+            "delta": -11.4
+          },
+          {
+            "seed": 3,
+            "kpi_antes": 37.8,
+            "kpi_despues": 28.1,
+            "delta": -9.7
+          }
+        ],
+        "fecha": "2026-11-29",
+        "nota": "Con el backend guionizado el KPI cae al apagar el canal: sin `llm` no hay nodos `origen=llm` ni narración. Es el mecanismo, no el modelo real.",
+        "nodos_llm_antes": [
+          7,
+          7,
+          7
+        ],
+        "nodos_llm_despues": [
+          0,
+          0,
+          0
+        ]
+      },
       "metrica_conductual": "no: cuenta nodos y procedencia, no conducta",
       "sostenida_como_realismo": false,
       "sostenida_como_mecanismo": false,
-      "falta": "correr la puerta con `--llm http` y una métrica conductual; el control `--llm off` existe pero es trivial y el `SUCCESS` es del guion"
+      "falta": "correr la puerta con `--llm http`: la ablación del canal `llm` con el modelo real da 0 nodos en dos corridas de 1200 ticks (respuestas fuera de ventana), así que no hay propuesta real que la puerta pueda aceptar.",
+      "ablacion_http": {
+        "canal": "llm",
+        "backend": "http",
+        "modelo": "tribal-llm:latest",
+        "semillas": [1, 2, 3],
+        "ticks": 1200,
+        "fps": 60,
+        "timeout_s": 120,
+        "repetible": false,
+        "lectura": "mide una carrera, no una propiedad del modelo",
+        "corridas": [
+          {
+            "id": "A",
+            "delta_medio": 1.5,
+            "por_semilla": [
+              {"seed": 1, "kpi_antes": 28.1, "kpi_despues": 30.3, "delta": 2.2, "nodos_llm": 0, "enviadas": 18, "aplicadas": 0, "descartadas": 18, "segundos": 45.7},
+              {"seed": 2, "kpi_antes": 30.3, "kpi_despues": 30.3, "delta": 0.0, "nodos_llm": 0, "enviadas": 13, "aplicadas": 1, "descartadas": 13, "segundos": 45.5},
+              {"seed": 3, "kpi_antes": 25.8, "kpi_despues": 28.1, "delta": 2.3, "nodos_llm": 0, "enviadas": 10, "aplicadas": 1, "descartadas": 10, "segundos": 45.5}
+            ]
+          },
+          {
+            "id": "B",
+            "delta_medio": 0.0,
+            "por_semilla": [
+              {"seed": 1, "kpi_antes": 28.1, "kpi_despues": 30.3, "delta": 2.2, "nodos_llm": 0, "enviadas": 13, "aplicadas": 2, "descartadas": 10, "segundos": 45.7},
+              {"seed": 2, "kpi_antes": 32.4, "kpi_despues": 30.3, "delta": -2.1, "nodos_llm": 0, "enviadas": 14, "aplicadas": 2, "descartadas": 13, "segundos": 45.3},
+              {"seed": 3, "kpi_antes": 28.1, "kpi_despues": 28.1, "delta": 0.0, "nodos_llm": 0, "enviadas": 11, "aplicadas": 0, "descartadas": 11, "segundos": 45.6}
+            ]
+          }
+        ],
+        "nodos_llm_antes": [0, 0, 0],
+        "nodos_llm_despues": [0, 0, 0],
+        "fecha": "2026-11-29",
+        "nota": "El canal `llm` con el modelo real no aporta ningún nodo a 1200 ticks: las decisiones llegan después de la ventana. La puerta F2→F3 con `http` queda sin correr por ese motivo, no por falta de modelo."
+      },
+      "sostenida": false
     },
     {
       "id": "A7",
@@ -95,11 +404,66 @@
       "afirma_cultura": true,
       "baseline": "no: no hay corrida con la narración apagada; la referencia es el `script` normal",
       "replicas": "5: semillas 1-5",
-      "ablacion": "sí como mutación documentada, no como corrida publicada: narrador aleatorio → 0.167 y fallan dos semillas (history.md:1252 y :1278; reviewer-F2-006.md:66-67)",
+      "ablacion": {
+        "canal": "relato",
+        "backend": "script",
+        "semillas": [
+          1,
+          2,
+          3
+        ],
+        "ticks": 1200,
+        "kpi_antes": 41.7,
+        "kpi_despues": 41.7,
+        "delta": 0.0,
+        "por_semilla": [
+          {
+            "seed": 1,
+            "kpi_antes": 45.5,
+            "kpi_despues": 45.5,
+            "delta": 0.0
+          },
+          {
+            "seed": 2,
+            "kpi_antes": 41.7,
+            "kpi_despues": 41.7,
+            "delta": 0.0
+          },
+          {
+            "seed": 3,
+            "kpi_antes": 37.8,
+            "kpi_despues": 37.8,
+            "delta": 0.0
+          }
+        ],
+        "fecha": "2026-11-29",
+        "nota": "Con el backend guionizado la narración también desaparece (5→0 líneas) sin mover el KPI; la concentración top-3 fue 1.0, 0.4 y 1.0: la semilla 2 no llega al 50 %.",
+        "lineas_narradas_antes": [
+          5,
+          5,
+          5
+        ],
+        "lineas_narradas_despues": [
+          0,
+          0,
+          0
+        ],
+        "concentracion_top3_antes": [
+          1.0,
+          0.4,
+          1.0
+        ],
+        "concentracion_top3_despues": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
       "metrica_conductual": "no: mide reparto de frases, no conducta social",
       "sostenida_como_realismo": false,
       "sostenida_como_mecanismo": false,
-      "falta": "correr con `--llm http` y una métrica conductual; la mutación prueba que el criterio muerde, no que el modelo real narre así"
+      "falta": "correr la narración con `--llm http`; con `script`, la semilla 2 da concentración 0.4 < 0.5.",
+      "sostenida": false
     },
     {
       "id": "A8",
@@ -109,11 +473,56 @@
       "afirma_cultura": true,
       "baseline": "n/a: es una definición, no una medición",
       "replicas": "n/a: no depende de una partida",
-      "ablacion": "no: el KPI no tiene una versión sin `llm` en el numerador",
+      "ablacion": {
+        "canal": "llm",
+        "backend": "stub",
+        "semillas": [
+          1,
+          2,
+          3
+        ],
+        "ticks": 1200,
+        "kpi_antes": 22.2,
+        "kpi_despues": 29.6,
+        "delta": 7.3,
+        "por_semilla": [
+          {
+            "seed": 1,
+            "kpi_antes": 17.9,
+            "kpi_despues": 30.3,
+            "delta": 12.4
+          },
+          {
+            "seed": 2,
+            "kpi_antes": 28.1,
+            "kpi_despues": 30.3,
+            "delta": 2.2
+          },
+          {
+            "seed": 3,
+            "kpi_antes": 20.7,
+            "kpi_despues": 28.1,
+            "delta": 7.4
+          }
+        ],
+        "fecha": "2026-11-29",
+        "nota": "Con el stub encendido no aparece ningún nodo `llm` (0 en las tres semillas) y el KPI es menor que con `--llm off`; el delta mide decisiones del guion, no al modelo real.",
+        "nodos_llm_antes": [
+          0,
+          0,
+          0
+        ],
+        "nodos_llm_despues": [
+          0,
+          0,
+          0
+        ]
+      },
       "metrica_conductual": "no: mide procedencia",
       "sostenida_como_realismo": false,
       "sostenida_como_mecanismo": false,
-      "falta": "no es una afirmación empírica: `pct_emergentes` mide de dónde viene el nodo, no si se transmite (vault/01_PROYECTO/kpi-emergencia.md)"
+      "falta": "no es una afirmación empírica: `pct_emergentes` mide de dónde viene el nodo, no si se transmite.",
+      "sostenida": false
     },
     {
       "id": "A9",
@@ -123,11 +532,23 @@
       "afirma_cultura": false,
       "baseline": "sí desde PAPER-005: `baseline` publica el instinto (20/20 con el backend competente)",
       "replicas": "sí desde PAPER-005: `--replicas N`; por defecto 1",
-      "ablacion": "no: no se apaga el filtro de candidatas ni el esquema restringido",
+      "ablacion": {
+        "canal": null,
+        "backend": null,
+        "semillas": [],
+        "ticks": null,
+        "kpi_antes": null,
+        "kpi_despues": null,
+        "delta": null,
+        "por_semilla": [],
+        "fecha": null,
+        "nota": "No se mide A9: falta apagar candidatas/esquema; no es un canal de la tabla."
+      },
       "metrica_conductual": "sí: acierto contra la acción esperada, con denominador `corridas`",
       "sostenida_como_realismo": false,
       "sostenida_como_mecanismo": false,
-      "falta": "el baseline acierta 20/20: el eval mide el contrato, no la calidad; falta una batería donde el instinto falle y ablaciones de candidatas/esquema"
+      "falta": "el baseline acierta 20/20: el eval mide el contrato, no la calidad; falta una batería donde el instinto falle y ablaciones de candidatas/esquema.",
+      "sostenida": false
     },
     {
       "id": "A10",
@@ -137,11 +558,91 @@
       "afirma_cultura": true,
       "baseline": "no con el modelo real: el control `--llm off` existe (seed 1, 3000 ticks → `pct_emergentes` 30.3 % frente a 50.0 % con `script`), pero no hay una corrida con `--llm http` que fabrique y otra que no",
       "replicas": "1: la partida de cierre",
-      "ablacion": "no con esta afirmación: el control `--llm off` sí existe (seed 1, 3000 ticks → `pct_emergentes` 30.3 % frente a 50.0 % con `script`), pero no se ha corrido con el modelo real ni con una métrica conductual",
+      "ablacion": {
+        "canal": "llm",
+        "backend": "stub",
+        "semillas": [
+          1,
+          2,
+          3
+        ],
+        "ticks": 1200,
+        "kpi_antes": 22.2,
+        "kpi_despues": 29.6,
+        "delta": 7.3,
+        "por_semilla": [
+          {
+            "seed": 1,
+            "kpi_antes": 17.9,
+            "kpi_despues": 30.3,
+            "delta": 12.4
+          },
+          {
+            "seed": 2,
+            "kpi_antes": 28.1,
+            "kpi_despues": 30.3,
+            "delta": 2.2
+          },
+          {
+            "seed": 3,
+            "kpi_antes": 20.7,
+            "kpi_despues": 28.1,
+            "delta": 7.4
+          }
+        ],
+        "fecha": "2026-11-29",
+        "nota": "Con el stub encendido no aparece ningún nodo `llm` (0 en las tres semillas) y el KPI es menor que con `--llm off`; el delta mide decisiones del guion, no al modelo real.",
+        "nodos_llm_antes": [
+          0,
+          0,
+          0
+        ],
+        "nodos_llm_despues": [
+          0,
+          0,
+          0
+        ]
+      },
       "metrica_conductual": "no: la evidencia es que el motor valida y escribe el grafo; no se mide cultura",
       "sostenida_como_realismo": false,
       "sostenida_como_mecanismo": false,
-      "falta": "medir con `--llm http` y con el canal apagado a igual semilla, más una métrica conductual; el control `--llm off` ya existe pero no prueba que `tribal-llm` fabrique o no cultura"
+      "falta": "con el modelo real no se aplica ninguna decisión a tiempo: 0 nodos `llm` en dos corridas de 1200 ticks (0-2 decisiones aplicadas por semilla), así que no hay corrida con `http` que lo pruebe.",
+      "ablacion_http": {
+        "canal": "llm",
+        "backend": "http",
+        "modelo": "tribal-llm:latest",
+        "semillas": [1, 2, 3],
+        "ticks": 1200,
+        "fps": 60,
+        "timeout_s": 120,
+        "repetible": false,
+        "lectura": "mide una carrera, no una propiedad del modelo",
+        "corridas": [
+          {
+            "id": "A",
+            "delta_medio": 1.5,
+            "por_semilla": [
+              {"seed": 1, "kpi_antes": 28.1, "kpi_despues": 30.3, "delta": 2.2, "nodos_llm": 0, "enviadas": 18, "aplicadas": 0, "descartadas": 18, "segundos": 45.7},
+              {"seed": 2, "kpi_antes": 30.3, "kpi_despues": 30.3, "delta": 0.0, "nodos_llm": 0, "enviadas": 13, "aplicadas": 1, "descartadas": 13, "segundos": 45.5},
+              {"seed": 3, "kpi_antes": 25.8, "kpi_despues": 28.1, "delta": 2.3, "nodos_llm": 0, "enviadas": 10, "aplicadas": 1, "descartadas": 10, "segundos": 45.5}
+            ]
+          },
+          {
+            "id": "B",
+            "delta_medio": 0.0,
+            "por_semilla": [
+              {"seed": 1, "kpi_antes": 28.1, "kpi_despues": 30.3, "delta": 2.2, "nodos_llm": 0, "enviadas": 13, "aplicadas": 2, "descartadas": 10, "segundos": 45.7},
+              {"seed": 2, "kpi_antes": 32.4, "kpi_despues": 30.3, "delta": -2.1, "nodos_llm": 0, "enviadas": 14, "aplicadas": 2, "descartadas": 13, "segundos": 45.3},
+              {"seed": 3, "kpi_antes": 28.1, "kpi_despues": 28.1, "delta": 0.0, "nodos_llm": 0, "enviadas": 11, "aplicadas": 0, "descartadas": 11, "segundos": 45.6}
+            ]
+          }
+        ],
+        "nodos_llm_antes": [0, 0, 0],
+        "nodos_llm_despues": [0, 0, 0],
+        "fecha": "2026-11-29",
+        "nota": "No se puede sostener que el modelo real haga legible la emergencia sin una corrida en la que sus decisiones se apliquen: a fps 60 se descartan por tardías."
+      },
+      "sostenida": false
     },
     {
       "id": "A11",
@@ -151,11 +652,91 @@
       "afirma_cultura": true,
       "baseline": "sí: `--llm off` a igual semilla/ticks no produce nodos `llm` (seed 1, 3000 ticks → `llm: 0` y `pct_emergentes` 30.3 % frente a 50.0 % con `script`; control negativo, history.md:1284)",
       "replicas": "5: semillas 1-5, 3000 ticks",
-      "ablacion": "sí, por construcción: `--llm off` a igual semilla/ticks (seed 1, 3000 ticks) → 33 activos `{arbol: 23, combinacion: 5, interaccion: 5, llm: 0}`, `pct_emergentes` **30.3 %** frente al **50.0 %** del `script`, y `success=false`; no se apaga solo el catálogo ni se corre con el modelo real",
+      "ablacion": {
+        "canal": "llm",
+        "backend": "script",
+        "semillas": [
+          1,
+          2,
+          3
+        ],
+        "ticks": 1200,
+        "kpi_antes": 41.7,
+        "kpi_despues": 29.6,
+        "delta": -12.1,
+        "por_semilla": [
+          {
+            "seed": 1,
+            "kpi_antes": 45.5,
+            "kpi_despues": 30.3,
+            "delta": -15.2
+          },
+          {
+            "seed": 2,
+            "kpi_antes": 41.7,
+            "kpi_despues": 30.3,
+            "delta": -11.4
+          },
+          {
+            "seed": 3,
+            "kpi_antes": 37.8,
+            "kpi_despues": 28.1,
+            "delta": -9.7
+          }
+        ],
+        "fecha": "2026-11-29",
+        "nota": "Con el backend guionizado el KPI cae al apagar el canal: sin `llm` no hay nodos `origen=llm` ni narración. Es el mecanismo, no el modelo real.",
+        "nodos_llm_antes": [
+          7,
+          7,
+          7
+        ],
+        "nodos_llm_despues": [
+          0,
+          0,
+          0
+        ]
+      },
       "metrica_conductual": "no: `pct_emergentes` mide procedencia por origen",
       "sostenida_como_realismo": false,
       "sostenida_como_mecanismo": false,
-      "falta": "correr el KPI con `--llm http` y una métrica de retención o conducta; el contraste 30.3 % vs 50.0 % es del `script` y el README ya avisa de que no es la evidencia del criterio"
+      "falta": "a 1200 ticks el script da 7 nodos `llm` y 37.8-45.5 %, no 19 y 50-55.8 %; con el modelo real, 0 nodos en dos corridas de 1200 ticks y delta que no se repite: falta la corrida larga y con decisiones aplicadas.",
+      "ablacion_http": {
+        "canal": "llm",
+        "backend": "http",
+        "modelo": "tribal-llm:latest",
+        "semillas": [1, 2, 3],
+        "ticks": 1200,
+        "fps": 60,
+        "timeout_s": 120,
+        "repetible": false,
+        "lectura": "mide una carrera, no una propiedad del modelo",
+        "corridas": [
+          {
+            "id": "A",
+            "delta_medio": 1.5,
+            "por_semilla": [
+              {"seed": 1, "kpi_antes": 28.1, "kpi_despues": 30.3, "delta": 2.2, "nodos_llm": 0, "enviadas": 18, "aplicadas": 0, "descartadas": 18, "segundos": 45.7},
+              {"seed": 2, "kpi_antes": 30.3, "kpi_despues": 30.3, "delta": 0.0, "nodos_llm": 0, "enviadas": 13, "aplicadas": 1, "descartadas": 13, "segundos": 45.5},
+              {"seed": 3, "kpi_antes": 25.8, "kpi_despues": 28.1, "delta": 2.3, "nodos_llm": 0, "enviadas": 10, "aplicadas": 1, "descartadas": 10, "segundos": 45.5}
+            ]
+          },
+          {
+            "id": "B",
+            "delta_medio": 0.0,
+            "por_semilla": [
+              {"seed": 1, "kpi_antes": 28.1, "kpi_despues": 30.3, "delta": 2.2, "nodos_llm": 0, "enviadas": 13, "aplicadas": 2, "descartadas": 10, "segundos": 45.7},
+              {"seed": 2, "kpi_antes": 32.4, "kpi_despues": 30.3, "delta": -2.1, "nodos_llm": 0, "enviadas": 14, "aplicadas": 2, "descartadas": 13, "segundos": 45.3},
+              {"seed": 3, "kpi_antes": 28.1, "kpi_despues": 28.1, "delta": 0.0, "nodos_llm": 0, "enviadas": 11, "aplicadas": 0, "descartadas": 11, "segundos": 45.6}
+            ]
+          }
+        ],
+        "nodos_llm_antes": [0, 0, 0],
+        "nodos_llm_despues": [0, 0, 0],
+        "fecha": "2026-11-29",
+        "nota": "El modelo real no aportó ningún nodo `llm` a 1200 ticks: las respuestas llegan después de la ventana de 180 ticks. No se publica como caída del KPI: el delta positivo no viene de nodos del modelo."
+      },
+      "sostenida": false
     }
   ]
 }

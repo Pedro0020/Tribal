@@ -1,10 +1,10 @@
 # 🏹 Tribal
 
 ![Python](https://img.shields.io/badge/Python-3.12+-blue?logo=python&logoColor=white)
-![Version](https://img.shields.io/badge/Version-0.1.73-green)
+![Version](https://img.shields.io/badge/Version-0.1.74-green)
 ![Author](https://img.shields.io/badge/Author-Pedro0020-blueviolet)
 
-**Versión:** 0.1.73
+**Versión:** 0.1.74
 
 > Una banda de homínidos despierta en un mundo hostil sin nada y, generación tras generación, **la civilización aparece sola**.
 
@@ -1628,6 +1628,35 @@ procedencia, no transmisión ni conducta. No demuestra que el canal del modelo n
 pueda generar cultura; demuestra que en esa corrida no dejó ningún nodo activo.
 El inventario de afirmaciones y sus huecos está en
 [`veredicto-larooij-tornberg-2025.md`](vault/01_PROYECTO/veredicto-larooij-tornberg-2025.md).
+
+## Ablaciones de los canales de cultura (ABLACION-001)
+
+Cada canal que sostiene una afirmación de cultura se apaga de uno en uno
+(`ensenanza`, `imitacion`, `combinacion`, `interaccion`, `persona`, `relato`,
+`llm`) y se mide el KPI antes/después con semillas fijas (1-3 × 1200 ticks). La
+tabla completa, con los deltas por semilla, está en
+[`ablaciones.md`](vault/01_PROYECTO/ablaciones.md); se reproduce con
+`uv run python -m tribal report ablacion --canal todos --seeds 1-3 --ticks 1200`.
+
+Resultado: **8 de las 8 afirmaciones de cultura tienen ablación medida; A4, A5 y
+A9 siguen sin ablación; 0 se sostienen como mecanismo social.** Apagar `llm`
+(`script`) o `imitacion`/`interaccion`/`combinacion` mueve el KPI; `ensenanza` y
+`relato` no lo mueven y se publica el delta exacto.
+
+El modelo real (`--llm http`, `tribal-llm:latest`) se midió el 2026-11-29 con
+`--fps 60 --timeout 120`, dos corridas de las semillas 1-3: el servicio contesta
+(`/api/chat` ~2,7 s, sin fallos de JSON), pero a 1200 ticks **aporta 0 nodos
+`llm` en las seis filas** y el delta no se repite (+2,2/+0,0/+2,3 en una corrida,
++2,2/-2,1/+0,0 en la otra). El motivo medido es la ventana: pedir la decisión en
+el tick 236 y recibirla 4,70 s después no cabe en los 180 ticks de validez
+(≈ 3,4 s a 60 fps) y `drenar` la descarta (18 enviadas, 0 aplicadas, 18
+descartadas). Con `sincrona=True` sí se aplican (2 nodos en 400 ticks, 651 s),
+pero 3 × 1200 ticks no caben. Las afirmaciones sobre `tribal-llm` siguen no
+sostenidas, y ahora con el número delante.
+
+`report ablacion` acepta `--fps` y `--timeout` y los pasa a `run(pausa_s=...)` y
+a `ClienteLLM(timeout=...)`; sin `--fps` con `--llm http` avisa de que la fila
+no mide el modelo.
 
 ## Configuración y semilla
 

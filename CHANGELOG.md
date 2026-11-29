@@ -12,6 +12,7 @@ añade aquí una entrada por cada feature cerrada del arnés.
 
 ### Añadido
 
+- ablacion medida de los canales que sostienen cultura (ABLACION-001)
 - modelo social con prestigio propio y eleccion en el canal real (SOCIAL-2)
 - medir la puerta F2 con el modelo real y publicar la cifra vigente (F2-HTTP)
 - paquete de reproduccion con decision tape (PAPER-025)

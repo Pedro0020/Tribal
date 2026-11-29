@@ -109,6 +109,16 @@ class SimConfig:
     #: Apagada por defecto: encenderla cambia la trayectoria de las corridas de
     #: crisis y F1/F2, así que se mide como un brazo más, no como el default.
     necesidad_social: bool = False
+    #: Canales culturales que la ablación (ABLACION-001) apaga de uno en uno.
+    #: Nacen encendidos: `True` es el comportamiento de siempre. Apagar uno
+    #: quita el mecanismo entero —no un multiplicador cosmético— para medir si
+    #: la afirmación que lo usa cae al retirarlo.
+    ensenanza: bool = True
+    imitacion: bool = True
+    combinacion: bool = True
+    interaccion: bool = True
+    persona: bool = True
+    relato: bool = True
     #: Modelo de pensamiento por saliencia (§10b): cuántos individuos con
     #: dilema pueden lanzar una petición LLM en el mismo tick. El instinto
     #: cubre a los demás; el presupuesto en vuelo de la cola es otro tope.
@@ -237,6 +247,10 @@ def validar(config: SimConfig, origen: str = "config") -> None:
             f"{origen}: necesidad_social debe ser true o false "
             f"(recibido {config.necesidad_social!r})"
         )
+    for nombre in ("ensenanza", "imitacion", "combinacion", "interaccion", "persona", "relato"):
+        valor = getattr(config, nombre)
+        if not isinstance(valor, bool):
+            raise ValueError(f"{origen}: {nombre} debe ser true o false (recibido {valor!r})")
     if isinstance(config.movilidad, bool) or not isinstance(config.movilidad, (int, float)):
         raise ValueError(f"{origen}: movilidad debe ser un número (recibido {config.movilidad!r})")
     if config.movilidad <= 0:

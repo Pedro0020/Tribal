@@ -41,6 +41,12 @@ CLAVES = {
     "movilidad",
     "familias",
     "necesidad_social",
+    "ensenanza",
+    "imitacion",
+    "combinacion",
+    "interaccion",
+    "persona",
+    "relato",
 }
 
 
@@ -86,6 +92,12 @@ def test_los_defaults_son_los_documentados() -> None:
         "movilidad": 1.0,
         "familias": 0,
         "necesidad_social": False,
+        "ensenanza": True,
+        "imitacion": True,
+        "combinacion": True,
+        "interaccion": True,
+        "persona": True,
+        "relato": True,
     }
     assert set(config.a_json()) == CLAVES
 

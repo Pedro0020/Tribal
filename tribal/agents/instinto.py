@@ -93,31 +93,47 @@ def elegir(individuo: Individuo, mundo: Mundo) -> Accion:
     return _elegir_base(individuo, mundo, reparto=False, buscar_grupo=False)
 
 
-def elegir_con_reparto(individuo: Individuo, mundo: Mundo) -> Accion:
+def elegir_sin_ensenanza(individuo: Individuo, mundo: Mundo) -> Accion:
+    """La misma política con el canal de enseñanza apagado (ABLACION-001).
+
+    Existe como entrada propia para no cambiar la firma de `elegir`, que varios
+    tests sustituyen con `monkeypatch`.
+    """
+    return _elegir_base(individuo, mundo, reparto=False, buscar_grupo=False, ensenanza=False)
+
+
+def elegir_con_reparto(individuo: Individuo, mundo: Mundo, *, ensenanza: bool = True) -> Accion:
     """La misma política con el reparto encendido (`SimConfig.reparto`).
 
     En el tramo ocioso, después de transmitir y cuidar, quien tiene excedente
     da una ración al vecino con hambre. No gana nada por dar: comparte el
     riesgo de que a cualquiera le toque un mal día.
     """
-    return _elegir_base(individuo, mundo, reparto=True, buscar_grupo=False)
+    return _elegir_base(individuo, mundo, reparto=True, buscar_grupo=False, ensenanza=ensenanza)
 
 
-def elegir_con_grupo(individuo: Individuo, mundo: Mundo, *, reparto: bool = False) -> Accion:
+def elegir_con_grupo(
+    individuo: Individuo, mundo: Mundo, *, reparto: bool = False, ensenanza: bool = True
+) -> Accion:
     """La política con la necesidad social encendida (`SimConfig.necesidad_social`).
 
     Cuando la carencia social aprieta y no hay un congénere a distancia social,
     se va hacia el más próximo antes de practicar o pasear. `reparto` conserva
     la búsqueda de a quién dar si el mecanismo de Winterhalder está activo.
     """
-    return _elegir_base(individuo, mundo, reparto=reparto, buscar_grupo=True)
+    return _elegir_base(individuo, mundo, reparto=reparto, buscar_grupo=True, ensenanza=ensenanza)
 
 
 def _elegir_base(
-    individuo: Individuo, mundo: Mundo, *, reparto: bool, buscar_grupo: bool
+    individuo: Individuo,
+    mundo: Mundo,
+    *,
+    reparto: bool,
+    buscar_grupo: bool,
+    ensenanza: bool = True,
 ) -> Accion:
     """Cuerpo de la política; `reparto` busca a quién dar y `buscar_grupo` enciende
-    la rama de la necesidad social."""
+    la rama de la necesidad social; `ensenanza=False` quita el canal de enseñar."""
     amenaza = depredador_cercano(individuo, mundo)
     if amenaza is not None and not nec.agotado(individuo.necesidades):
         return Accion("huir", amenaza=(amenaza.x, amenaza.y))
@@ -177,7 +193,7 @@ def _elegir_base(
     # el que se practica: primero transmitir, luego cuidar y, si no hay nada de
     # eso, una práctica del lugar donde está.
     if not _urgente(individuo):
-        aprendiz = acciones.candidato_a_ensenar(individuo, mundo)
+        aprendiz = acciones.candidato_a_ensenar(individuo, mundo) if ensenanza else None
         if aprendiz is not None:
             return Accion("ensenar", objetivo=aprendiz.id)
 

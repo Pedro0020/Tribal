@@ -6,7 +6,8 @@ arranca la simulación en ventana o en modo headless, `report culture` resume
 el árbol de conocimiento de una corrida headless corta, `report diary` publica
 los últimos hitos narrados, `report gate-f1` / `report gate-f2` publican los
 barridos de las puertas F1→F2 y F2→F3 con su veredicto, `report kpi` publica el
-criterio de hecho de `objetivo.md` §3, `world reset` archiva o borra la partida
+criterio de hecho de `objetivo.md` §3, `report ablacion` mide un canal cultural
+con y sin él, `world reset` archiva o borra la partida
 y crea una tribu nueva (§17) y `export obsidian` vuelca el grafo de una partida
 a Markdown para la bóveda de la tribu.
 """
@@ -35,6 +36,8 @@ from tribal.calibracion import (
 from tribal.calibracion import calibrar as calibrar_abc
 from tribal.config import MAX_INDIVIDUOS, MIN_INDIVIDUOS, SimConfig
 from tribal.culture import graphlets
+from tribal.culture.ablacion import CANALES, TICKS_POR_DEFECTO
+from tribal.culture.ablacion import correr as correr_ablacion
 from tribal.culture.consulta import consultar
 from tribal.culture.kpi import KPI
 from tribal.culture.kpi import evaluar as evaluar_kpi
@@ -471,6 +474,66 @@ def build_parser() -> argparse.ArgumentParser:
     )
     kpi.add_argument("--db", type=Path, required=True, help="Base SQLite de la partida.")
     kpi.add_argument("--json", action="store_true", help="Informe como un único objeto JSON.")
+
+    ablacion = informes.add_parser(
+        "ablacion",
+        help="A/B de un canal cultural: KPI con el canal y sin él, semilla a semilla.",
+        description=(
+            "Corre la misma semilla y la misma configuración salvo el canal apagado "
+            "y publica los hitos, `pct_fuera_seed`, `pct_emergentes`, el veredicto y "
+            "los nodos por origen de los dos brazos. No promedia el veredicto: cada "
+            "semilla va en su fila. Los canales son `llm`, `ensenanza`, `imitacion`, "
+            "`combinacion`, `interaccion`, `persona` y `relato` (`todos` los recorre)."
+        ),
+    )
+    ablacion.add_argument(
+        "--canal",
+        default="llm",
+        choices=[*CANALES, "todos"],
+        help="Canal a ablacionar, o `todos` (default llm).",
+    )
+    ablacion.add_argument(
+        "--seeds",
+        default="1-3",
+        help="Semillas a correr: `1-3`, `1,3,5` o una mezcla (default 1-3).",
+    )
+    ablacion.add_argument(
+        "--ticks",
+        type=int,
+        default=TICKS_POR_DEFECTO,
+        help=f"Ticks por corrida (default {TICKS_POR_DEFECTO}).",
+    )
+    ablacion.add_argument(
+        "--llm",
+        choices=("off", "stub", "script", "http"),
+        default=None,
+        help=(
+            "Capa del brazo encendido. Por defecto `off`; para `llm`, `persona` y "
+            "`relato` el default es `stub` porque sin prompt no hay canal que apagar. "
+            "`script` reproduce el backend guionizado de A6/A11."
+        ),
+    )
+    ablacion.add_argument(
+        "--crisis",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="Corre en crisis (default). `--no-crisis` mide la calma.",
+    )
+    ablacion.add_argument(
+        "--fps",
+        type=float,
+        default=0.0,
+        help="Cadencia headless: `--fps 60` duerme 1/60 s entre ticks y da margen a que "
+        "llegue la respuesta del modelo (default 0 = sin pausa).",
+    )
+    ablacion.add_argument(
+        "--timeout",
+        type=float,
+        default=None,
+        help="Timeout de cada inferencia HTTP en segundos (default 3.0; con `--llm http` "
+        "el cold start del modelo pide más, p. ej. 120).",
+    )
+    ablacion.add_argument("--json", action="store_true", help="Informe como JSON.")
 
     gate = informes.add_parser(
         "gate-f1",
@@ -978,6 +1041,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             return _report_db(args)
         if args.report == "kpi":
             return _report_kpi(args)
+        if args.report == "ablacion":
+            return _report_ablacion(args)
         return _report(args)
     if args.command == "export":
         return _export_obsidian(args)
@@ -1550,6 +1615,55 @@ def _report_kpi(args: argparse.Namespace) -> int:
         print(json.dumps({"db": str(args.db), **kpi.a_json()}, ensure_ascii=True))
     else:
         print(kpi.texto(args.db))
+    return 0
+
+
+def _report_ablacion(args: argparse.Namespace) -> int:
+    """`report ablacion`: A/B de un canal con semillas fijas y sin promedios.
+
+    Cada canal se corre con la misma semilla y configuración salvo su flag. El
+    canal `llm` compara su backend encendido contra `off`; `persona` y `relato`
+    necesitan prompt en los dos brazos, así que por defecto usan `stub`. Con
+    `--llm http` hace falta `--fps`: sin pausa la ventana de dilema dura décimas
+    de segundo y la respuesta del modelo nunca llega.
+    """
+    if args.llm == "http" and args.fps == 0:
+        print(
+            "aviso: sin --fps la ventana de dilema dura décimas de segundo y las "
+            "decisiones del modelo llegarán tarde; usa --fps 60 para medir en tiempo real",
+            file=sys.stderr,
+        )
+    try:
+        semillas = parsear_semillas(args.seeds)
+        config = SimConfig(crisis=args.crisis)
+        canales = list(CANALES) if args.canal == "todos" else [args.canal]
+        resultados = []
+        for canal in canales:
+            llm = args.llm or ("stub" if canal in ("llm", "persona", "relato") else "off")
+            resultados.append(
+                correr_ablacion(
+                    canal,
+                    semillas,
+                    args.ticks,
+                    llm=llm,
+                    config=config,
+                    fps=args.fps,
+                    timeout=args.timeout,
+                )
+            )
+    except (ValueError, OSError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+
+    if args.json:
+        payload = (
+            resultados[0].a_json()
+            if len(resultados) == 1
+            else [resultado.a_json() for resultado in resultados]
+        )
+        print(json.dumps(payload, ensure_ascii=True))
+    else:
+        print("\n\n".join(resultado.texto() for resultado in resultados))
     return 0
 
 

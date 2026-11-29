@@ -2895,3 +2895,36 @@ CONTADOR HONESTO: con_eleccion solo con >=2 visibles; por_prestigio exige presti
 ```
 
 </details>
+
+## ABLACION-001 — Ablacion de los canales que sostienen las afirmaciones de cultura
+
+- **Cerrada:** 2026-11-29
+- **Verificación:** ./init.sh en verde · 815 passed in 600.86s (0:10:00)
+- **Certeza del reviewer:** 0.87
+- **Cambios:** tribal/culture/ablacion.py (nuevo: 7 canales, correr A/B por semilla); tribal/config.py (flags ensenanza/imitacion/combinacion/interaccion/persona/relato, True por defecto); tribal/core/acciones.py; tribal/sim.py; tribal/cli.py (report ablacion --fps/--timeout); tests/test_ablacion.py (nuevo); tests/test_config.py; tests/test_validacion_llm_larooij.py; vault/01_PROYECTO/ablaciones.md (nuevo); vault/01_PROYECTO/afirmaciones-llm-cultura.json; vault/01_PROYECTO/veredicto-larooij-tornberg-2025.md; README.md
+- **Decisiones:** La ablacion http NO se maquilla: 0 nodos llm, 18/0/18, delta no repetible (A +1.5, B 0.0) y se guarda como dos corridas con repetible=false; el motivo 'no hay modelo' era falso y se sustituyo por la medida de ventana/cola. Los canales que no caen (ensenanza +0.5/0/0, persona 1/3) se publican como no sostenidas con el delta exacto, no se ajusta el umbral. A7 no llega al 50 % en la semilla 2 y se escribe. Se corrigio un 41.7->29.6 erroneo a 30.3. La infraestructura reutiliza gate_f2._crear_cola en vez de duplicar el timeout.
+- **Pendiente:** _(nada)_
+
+<details><summary>Evidencia</summary>
+
+```
+VEREDICTO REVIEWER (ronda 3): aprobado | Certeza: 0.87
+$ harness gate -> success=true, 815 passed in 608s | uv run pytest -q -> 1471 passed, 15 skipped in 693.6s
+$ ruff / format / mypy -> limpios (141 ficheros) | 7 mutaciones propias + 2 del cableado: todas caen
+$ test_divergencia + test_final -> verdes en la suite
+ABLACIONES MEDIDAS (semillas 1-3, 1200 ticks, --llm off salvo llm):
+  imitacion   -10.2 / -12.4  (cae)
+  interaccion -10.2 / -12.4  (cae)
+  combinacion  -9.9 / -15.5  (cae)
+  llm script   -9.7 / -15.2  (cae)
+  relato        6 -> 0 lineas narradas, KPI intacto
+  ensenanza    +0.5 / 0 / 0  (NO cae; publicado como no sostenida)
+  persona      1 de 3 semillas (NO cae; publicado)
+  A7: concentracion 1.0 / 0.4 / 1.0 -> la semilla 2 no llega al 50 % (publicado)
+LLM HTTP REAL (--canal llm --llm http --seeds 1-3 --ticks 1200 --fps 60 --timeout 120, 45.3-45.7 s/semilla):
+  0 nodos llm en las 6 filas; estadisticas 18 enviadas / 0 aplicadas / 18 descartadas / 0 fallos
+  el modelo contesta (2.7 s/chat); la decision del tick 236 se resuelve a 4.70 s, fuera de la ventana (~3.4 s a 60 fps)
+  delta NO repetible: corrida A +2.2/0.0/+2.3 (media 1.5), corrida B +2.2/-2.1/0.0 (media 0.0) -> repetible: false, mide
+```
+
+</details>
