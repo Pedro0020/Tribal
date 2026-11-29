@@ -40,6 +40,7 @@ CLAVES = {
     "ticks_telemetria",
     "movilidad",
     "familias",
+    "necesidad_social",
 }
 
 
@@ -84,6 +85,7 @@ def test_los_defaults_son_los_documentados() -> None:
         "ticks_telemetria": 60,
         "movilidad": 1.0,
         "familias": 0,
+        "necesidad_social": False,
     }
     assert set(config.a_json()) == CLAVES
 

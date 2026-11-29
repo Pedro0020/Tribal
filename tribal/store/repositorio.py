@@ -202,13 +202,13 @@ class Repositorio:
                 ),
             )
             conexion.executemany(
-                "INSERT INTO individuos (id, nombre, edad, sexo, energia, salud, sed, genoma, "
-                "habilidades, personalidad, divergencia, saliencia, estado, x, y, madurez, "
-                "cooldown_reproduccion, huyendo, movido, paseo, ultimo_recurso, ultimo_parche, "
-                "ultimo_parche_migracion, intencion_llm, experiencia_local, copias_sociales, "
-                "copias_utiles, experiencia_demostradores) "
+                "INSERT INTO individuos (id, nombre, edad, sexo, energia, salud, sed, social, "
+                "genoma, habilidades, personalidad, divergencia, saliencia, prestigio, estado, "
+                "x, y, madurez, cooldown_reproduccion, huyendo, movido, paseo, ultimo_recurso, "
+                "ultimo_parche, ultimo_parche_migracion, intencion_llm, experiencia_local, "
+                "copias_sociales, copias_utiles, experiencia_demostradores) "
                 "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, "
-                "?, ?, ?, ?, ?)",
+                "?, ?, ?, ?, ?, ?, ?)",
                 [_fila_individuo(individuo) for individuo in mundo.individuos],
             )
             conexion.executemany(
@@ -505,11 +505,13 @@ def _fila_individuo(individuo: Individuo) -> tuple[Any, ...]:
         individuo.necesidades.energia,
         individuo.necesidades.salud,
         individuo.necesidades.sed,
+        individuo.necesidades.social,
         _json(genoma),
         _json(sorted(individuo.habilidades.conocidas)),
         _json({"temperamento": temperamento(individuo.genoma)}),
         individuo.genoma.divergencia,
         individuo.saliencia,
+        individuo.prestigio,
         "vivo" if individuo.vivo else "muerto",
         individuo.x,
         individuo.y,
@@ -614,9 +616,9 @@ def _leer_individuos(conexion: sqlite3.Connection) -> list[Individuo]:
     """Individuos completos, en orden de id, listos para el motor."""
     individuos = []
     for fila in conexion.execute(
-        "SELECT id, sexo, genoma, habilidades, saliencia, x, y, madurez, "
+        "SELECT id, sexo, genoma, habilidades, saliencia, prestigio, x, y, madurez, "
         "cooldown_reproduccion, huyendo, movido, paseo, ultimo_recurso, ultimo_parche, "
-        "ultimo_parche_migracion, intencion_llm, energia, salud, sed, estado, edad, "
+        "ultimo_parche_migracion, intencion_llm, energia, salud, sed, social, estado, edad, "
         "experiencia_local, copias_sociales, copias_utiles, experiencia_demostradores "
         "FROM individuos ORDER BY id"
     ):
@@ -629,6 +631,7 @@ def _leer_individuos(conexion: sqlite3.Connection) -> list[Individuo]:
                     energia=float(fila["energia"]),
                     sed=float(fila["sed"]),
                     salud=float(fila["salud"]),
+                    social=float(fila["social"]),
                 ),
                 x=float(fila["x"]),
                 y=float(fila["y"]),
@@ -645,6 +648,7 @@ def _leer_individuos(conexion: sqlite3.Connection) -> list[Individuo]:
                 ultimo_parche_migracion=int(fila["ultimo_parche_migracion"]),
                 intencion_llm=_intencion(fila["intencion_llm"]),
                 saliencia=float(fila["saliencia"]),
+                prestigio=float(fila["prestigio"]),
                 experiencia_local=int(fila["experiencia_local"]),
                 copias_sociales=int(fila["copias_sociales"]),
                 copias_utiles=int(fila["copias_utiles"]),
@@ -808,6 +812,8 @@ _COLUMNAS_SAVE: dict[str, tuple[tuple[str, str], ...]] = {
     "individuos": (
         ("x", "REAL NOT NULL DEFAULT 0"),
         ("y", "REAL NOT NULL DEFAULT 0"),
+        ("social", "REAL NOT NULL DEFAULT 0"),
+        ("prestigio", "REAL NOT NULL DEFAULT 0"),
         ("madurez", "INTEGER NOT NULL DEFAULT 300"),
         ("cooldown_reproduccion", "INTEGER NOT NULL DEFAULT 0"),
         ("huyendo", "INTEGER NOT NULL DEFAULT 0"),

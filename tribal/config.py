@@ -104,6 +104,11 @@ class SimConfig:
     #: hasta ahora); el grupo cambia la red de contactos sin tocar el genoma.
     movilidad: float = 1.0
     familias: int = 0
+    #: Necesidad social (SOCIAL-2): cuando la carencia llega a `UMBRAL_SOCIAL`,
+    #: el individuo busca al congénere más próximo antes de practicar o pasear.
+    #: Apagada por defecto: encenderla cambia la trayectoria de las corridas de
+    #: crisis y F1/F2, así que se mide como un brazo más, no como el default.
+    necesidad_social: bool = False
     #: Modelo de pensamiento por saliencia (§10b): cuántos individuos con
     #: dilema pueden lanzar una petición LLM en el mismo tick. El instinto
     #: cubre a los demás; el presupuesto en vuelo de la cola es otro tope.
@@ -227,6 +232,11 @@ def validar(config: SimConfig, origen: str = "config") -> None:
         )
     if not isinstance(config.reparto, bool):
         raise ValueError(f"{origen}: reparto debe ser true o false (recibido {config.reparto!r})")
+    if not isinstance(config.necesidad_social, bool):
+        raise ValueError(
+            f"{origen}: necesidad_social debe ser true o false "
+            f"(recibido {config.necesidad_social!r})"
+        )
     if isinstance(config.movilidad, bool) or not isinstance(config.movilidad, (int, float)):
         raise ValueError(f"{origen}: movilidad debe ser un número (recibido {config.movilidad!r})")
     if config.movilidad <= 0:

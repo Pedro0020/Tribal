@@ -1,10 +1,10 @@
 # 🏹 Tribal
 
 ![Python](https://img.shields.io/badge/Python-3.12+-blue?logo=python&logoColor=white)
-![Version](https://img.shields.io/badge/Version-0.1.72-green)
+![Version](https://img.shields.io/badge/Version-0.1.73-green)
 ![Author](https://img.shields.io/badge/Author-Pedro0020-blueviolet)
 
-**Versión:** 0.1.72
+**Versión:** 0.1.73
 
 > Una banda de homínidos despierta en un mundo hostil sin nada y, generación tras generación, **la civilización aparece sola**.
 
@@ -908,8 +908,8 @@ vez de lanzar. Sin capa LLM el índice no se crea y el resumen publica
 ## Ejecutar (Fase 0)
 
 La Fase 0 es una tribu de 8–15 individuos en un mapa top-down de 60×34 tiles
-(480×272 px) con tres necesidades —energía, sed y salud— que evolucionan por
-tick. Cada individuo nace con un **genoma** de ocho rasgos heredables
+(480×272 px) con cuatro necesidades —energía, sed, salud y social— que
+evolucionan por tick. Cada individuo nace con un **genoma** de ocho rasgos heredables
 (velocidad, metabolismo, longevidad, fuerza, resistencia, inteligencia, salud
 y divergencia) que modula cuánto avanza, cuánto gasta y cuánto vive. Las
 parejas adultas y bien alimentadas tienen crías junto al agua, que heredan la
@@ -1167,6 +1167,35 @@ antes de las palabras se puede señalar, pero no contar un procedimiento. La
 imitación pasiva no depende del lenguaje ni del temperamento: quien ve usar una
 habilidad a ≤2 tiles puede copiarla, y los conformistas también imitan.
 
+**Prestigio propio y elección de modelo (SOCIAL-2).** El prestigio no se deriva
+de la saliencia: es un estado del individuo (`tribal/agents/prestigio.py`) que
+sube al enseñar (+0,5) o cuidar a un herido (+0,3) y decae `0,999` por tick, con
+techo 10. Cuando quien observa tiene **dos o más practicantes visibles** de la
+misma habilidad, copia al de más prestigio (desempatan cercanía e `id`); con uno
+solo, la imitación es la de siempre y no cuenta como elección. La elección vale
+para los dos canales: quien ve usar una habilidad y el conformista que practica
+un nodo copiado. El resumen lo publica en `imitaciones_con_eleccion` /
+`imitaciones_por_prestigio`.
+`prestigio_medio` y `prestigio_max` miden el estado de la tribu.
+
+**Necesidad social.** `Necesidades.social` (0 saciada, 100 aislado) sube 0,08
+por tick y se sacia cuando hay un congénere a ≤2 tiles. Al llegar a 60 y no
+tener a nadie cerca, el individuo **busca al más próximo** antes de practicar o
+pasear: la carencia cambia la conducta, no la salud. El resumen la publica en
+`media_social`. La rama es opt-in (`"necesidad_social": true` en el `--config`):
+encendida por defecto movía la invariante de crisis de `test_divergencia`
+(3/5 extinciones en crisis frente a 0 en calma), el mismo fallo que registra
+`history.md` para el intento anterior; apagada, la carencia se sigue midiendo
+pero no altera la trayectoria de F1/F2. Para el criterio de imitación con
+elección se corre con el flag encendido.
+
+```bash
+echo '{"individuos": 15, "familias": 3, "crisis": true, "depredadores": 0,
+       "necesidad_social": true}' > social.json
+uv run python -m tribal run --llm off --ticks 8000 --seed 6 \
+  --config social.json --db social.db --fresh --json
+```
+
 `report culture` todavía no lee una partida guardada, así que el informe sale
 de simular `--ticks` ticks (600 por defecto) en headless con la semilla y el
 `--config` pedidos: mismo seed y mismos ticks, mismo informe. Salida real de
@@ -1328,9 +1357,9 @@ sumando `--ticks` a los ya vividos. La semilla, la configuración y el estado de
 RNG salen de la base, así que reanudar no admite cambiarlos: 300 ticks + cerrar
 + reanudar otros 300 produce el mismo `resumen()` y el mismo `report kpi` que
 600 seguidos (mismo seed, sin LLM). El volcado incluye individuos completos
-(genoma, necesidades, habilidades, edad, cooldown, saliencia, posición, paseo e
-intención), mundo (tiles, recursos, parches, depredadores, estación), grafo,
-diario, telemetría y los contadores de la simulación.
+(genoma, necesidades, habilidades, edad, cooldown, saliencia, prestigio,
+posición, paseo e intención), mundo (tiles, recursos, parches, depredadores,
+estación), grafo, diario, telemetría y los contadores de la simulación.
 
 ```bash
 uv run python -m tribal run --headless --ticks 300 --db tribu.db   # primera sesión

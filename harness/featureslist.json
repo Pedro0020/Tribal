@@ -1624,8 +1624,11 @@
         "en una partida con densidad suficiente imitaciones_con_eleccion > 0 (hoy 0/70 porque casi nunca hay dos practicantes visibles)",
         "la muerte del ultimo portador apaga el nodo (ya demostrado en social-wip) sin mover las invariantes de crisis de test_divergencia"
       ],
-      "status": "pending",
-      "depends_on": []
+      "status": "done",
+      "depends_on": [],
+      "started": "2026-11-29",
+      "review_rounds": 1,
+      "closed": "2026-11-29"
     },
     {
       "id": "ABLACION-001",

@@ -2867,3 +2867,31 @@ MUTACIONES: 12/12 caen (M1-M7 ronda 1; M9 llm_cola, M10 kpi, M11 descarte vacio,
 ```
 
 </details>
+
+## SOCIAL-2 — Modelo social propio: necesidad social y prestigio explicito
+
+- **Cerrada:** 2026-11-29
+- **Verificación:** ./init.sh en verde · 801 passed in 593.49s (0:09:53)
+- **Certeza del reviewer:** 0.92
+- **Cambios:** tribal/core/modelos.py (Necesidades.social, Individuo.prestigio); tribal/agents/necesidades.py; tribal/agents/instinto.py (buscar_grupo); tribal/agents/prestigio.py (nuevo); tribal/core/acciones.py (elegir_practicante, _imitar); tribal/sim.py (_practicar elige por prestigio, contadores); tribal/culture/transmision.py; tribal/config.py; tribal/store/esquema.py + repositorio.py (migracion); tests/test_social.py (nuevo); tests/test_cli_run.py; tests/test_config.py; README.md
+- **Decisiones:** La necesidad social nace opt-in (necesidad_social=False) porque encendida por defecto mueve test_divergencia a (0,3); apagada, la corrida 1200/seed1 es identica a HEAD en todo lo medible. Prestigio es estado propio con decaimiento x0.999/tick, NO derivado de saliencia: mutar prestigio->saliencia tumba los tests de los dos canales. El criterio 3 no se cumplia porque anotar_eleccion solo vivia en _imitar (1/346946); se aplica la MISMA funcion al canal real _practicar sin cambiar cuando se imita (eso es TRANSMISION-VIVA). En la celda densa el flag es inerte por saturacion (media_social 1.78), y se publica tal cual: el criterio se sostiene en 15/1.0/0, no en la densa.
+- **Pendiente:** _(nada)_
+
+<details><summary>Evidencia</summary>
+
+```
+VEREDICTO REVIEWER (ronda 2): aprobado | Certeza: 0.92
+$ harness gate -> success=true, 801 passed in 665s | uv run pytest -q -> 1457 passed, 15 skipped
+$ test_divergencia -k crisis -> 11 passed, invariante (extinciones_calma, extinciones_crisis) == (1, 1)
+$ ruff / mypy -> limpios | 7 mutaciones: 6 caen, la 7a (prestigio->saliencia) tumba los tests de ambos canales
+ANTES (ronda 2, sin eleccion en el canal real): 346946 imitaciones, imitaciones_con_eleccion = 1
+DESPUES (seed 6, 4000 ticks, crisis, depredadores 0, --llm off --fresh, 2/2 identicas):
+  celda 15/1.0/0 con necesidad social: imitaciones 152711, con_eleccion 87105, por_prestigio 80332, poblacion 32
+  celda 15/1.0/0 sin necesidad social: imitaciones  93253, con_eleccion 44322, por_prestigio 41713, poblacion 17
+  celda densa 15/1.0/3: ON == OFF (media_social 1.78, la carencia nunca llega a 60: flag inerte por saturacion)
+  `_imitar` aporta 161 de 87105 elecciones; el resto las decide el canal `_practicar` con la MISMA funcion `elegir_practicante`
+DEFAULT INTACTO: --llm off --ticks 1200 --seed 1 -> 12206 imitaciones, pct_fuera_seed 81.8, nodos 18/0/4 (worktree en HEAD 68bcb70)
+CONTADOR HONESTO: con_eleccion solo con >=2 visibles; por_prestigio exige prestigios distintos (empates a 0 no cuentan). Default: 7304 con_eleccion / 0 por_prestigio porque prestigio_medio = 0.0 (nadie ensena)
+```
+
+</details>

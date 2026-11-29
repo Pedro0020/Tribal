@@ -511,6 +511,12 @@ def _imitar(
 ) -> None:
     """Quien ve usar una habilidad puede copiarla (concepto §3).
 
+    Con más de un practicante de la misma habilidad a la vista del observador,
+    el modelo se elige por **prestigio** (desempata la cercanía y luego el id):
+    es el estado propio de `agents.prestigio`, no la saliencia. Con uno solo, la
+    imitación es la de siempre y no cuenta como elección, así que una partida
+    sin dos practicantes visibles se comporta igual que antes.
+
     Cada observador que podía copiar y no lo consiguió deja un evento
     `perdido`: la imitación pasiva es el canal de baja fidelidad del que habla
     Lewis & Laland (2012), y sin contar los fallos no se podría medir.
@@ -518,12 +524,22 @@ def _imitar(
     for observador in mundo.individuos:
         if observador.id == modelo.id or observador.habilidades.sabe(habilidad):
             continue
-        distancia = recursos.distancia(observador.x, observador.y, modelo.x, modelo.y)
-        if distancia > RADIO_IMITACION:
+        distancia_modelo = recursos.distancia(observador.x, observador.y, modelo.x, modelo.y)
+        if distancia_modelo > RADIO_IMITACION:
             continue
+        practicantes = _practicantes_visibles(observador, modelo, habilidad, mundo)
+        elegido, por_prestigio = elegir_practicante(observador, practicantes)
+        if len(practicantes) > 1 and anotar is not None:
+            anotar.anotar_eleccion(por_prestigio=por_prestigio)
+        # La probabilidad de copiar sigue dependiendo de la demostración que se
+        # está viendo (el que come), no del modelo elegido: así la elección no
+        # altera las tiradas de azar ni la conducta, solo a quién se atribuye
+        # la copia. Con un solo practicante el resultado es idéntico al de antes.
         probabilidad = min(
             1.0,
-            PROB_IMITACION * observador.genoma.inteligencia * _cercania(distancia, RADIO_IMITACION),
+            PROB_IMITACION
+            * observador.genoma.inteligencia
+            * _cercania(distancia_modelo, RADIO_IMITACION),
         )
         if mundo.azar.random() < probabilidad:
             aprendida = observador.habilidades.aprender(habilidad)
@@ -534,16 +550,59 @@ def _imitar(
             anotar,
             "imitacion",
             habilidad,
-            modelo.id,
+            elegido.id,
             observador.id,
             resultado,
             mundo.tick,
         )
 
 
+def _practicantes_visibles(
+    observador: Individuo, modelo: Individuo, habilidad: str, mundo: Mundo
+) -> list[Individuo]:
+    """Quienes saben `habilidad` y están dentro del radio de imitación del observador.
+
+    El modelo que se está viendo usar la técnica siempre entra; se añaden los
+    demás portadores a la vista. El radio se mide desde el observador, no desde
+    el modelo: es lo que ve él.
+    """
+    practicantes = [modelo]
+    for otro in mundo.individuos:
+        if otro.id in (modelo.id, observador.id):
+            continue
+        if not otro.habilidades.sabe(habilidad):
+            continue
+        if recursos.distancia(observador.x, observador.y, otro.x, otro.y) > RADIO_IMITACION:
+            continue
+        practicantes.append(otro)
+    return practicantes
+
+
 def _cercania(distancia: float, radio: float) -> float:
     """1.0 encima del modelo, 0.5 en el borde del radio de aprendizaje."""
     return 1.0 - 0.5 * distancia / radio
+
+
+def elegir_practicante(
+    observador: Individuo, practicantes: list[Individuo]
+) -> tuple[Individuo, bool]:
+    """El practicante de más prestigio a la vista; desempata cercanía y luego id.
+
+    Devuelve también si el prestigio decidió: hay prestigios distintos y ganó el
+    máximo. Es la elección que comparten los dos canales de imitación —quien ve
+    usar una habilidad (`_imitar`) y quien practica un nodo copiado
+    (`Simulacion._practicar`)—, para que no puedan divergir.
+    """
+    elegido = max(
+        practicantes,
+        key=lambda otro: (
+            otro.prestigio,
+            -recursos.distancia(observador.x, observador.y, otro.x, otro.y),
+            -otro.id,
+        ),
+    )
+    prestigios = {otro.prestigio for otro in practicantes}
+    return elegido, len(prestigios) > 1 and elegido.prestigio == max(prestigios)
 
 
 def _habilidad_de(tipo: TipoRecurso) -> str | None:

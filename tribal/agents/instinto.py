@@ -22,6 +22,11 @@ sed, la cría ni el genoma.
 
 La decisión no aplica nada al mundo: eso lo hace el motor. Lo único que
 actualiza es la memoria del último parche de comida visto.
+
+La **necesidad social** (`SimConfig.necesidad_social`, apagada por defecto) es
+una rama más: cuando la carencia llega a `UMBRAL_SOCIAL` y no hay un congénere a
+distancia social, se va hacia el más próximo antes de practicar o pasear. No
+toca la salud ni la comida: cambia a dónde se va.
 """
 
 from __future__ import annotations
@@ -82,8 +87,10 @@ def elegir(individuo: Individuo, mundo: Mundo) -> Accion:
 
     Es la política de siempre, sin reparto de excedente: los tests y los
     llamadores que no piden el mecanismo de Winterhalder (1986) no cambian.
+    La necesidad social tiene su propia entrada (`elegir_con_grupo`) para no
+    cambiar esta firma: hay tests que la sustituyen con `monkeypatch`.
     """
-    return _elegir_base(individuo, mundo, reparto=False)
+    return _elegir_base(individuo, mundo, reparto=False, buscar_grupo=False)
 
 
 def elegir_con_reparto(individuo: Individuo, mundo: Mundo) -> Accion:
@@ -93,11 +100,24 @@ def elegir_con_reparto(individuo: Individuo, mundo: Mundo) -> Accion:
     da una ración al vecino con hambre. No gana nada por dar: comparte el
     riesgo de que a cualquiera le toque un mal día.
     """
-    return _elegir_base(individuo, mundo, reparto=True)
+    return _elegir_base(individuo, mundo, reparto=True, buscar_grupo=False)
 
 
-def _elegir_base(individuo: Individuo, mundo: Mundo, *, reparto: bool) -> Accion:
-    """Cuerpo de la política; `reparto` decide si se busca a quién dar."""
+def elegir_con_grupo(individuo: Individuo, mundo: Mundo, *, reparto: bool = False) -> Accion:
+    """La política con la necesidad social encendida (`SimConfig.necesidad_social`).
+
+    Cuando la carencia social aprieta y no hay un congénere a distancia social,
+    se va hacia el más próximo antes de practicar o pasear. `reparto` conserva
+    la búsqueda de a quién dar si el mecanismo de Winterhalder está activo.
+    """
+    return _elegir_base(individuo, mundo, reparto=reparto, buscar_grupo=True)
+
+
+def _elegir_base(
+    individuo: Individuo, mundo: Mundo, *, reparto: bool, buscar_grupo: bool
+) -> Accion:
+    """Cuerpo de la política; `reparto` busca a quién dar y `buscar_grupo` enciende
+    la rama de la necesidad social."""
     amenaza = depredador_cercano(individuo, mundo)
     if amenaza is not None and not nec.agotado(individuo.necesidades):
         return Accion("huir", amenaza=(amenaza.x, amenaza.y))
@@ -140,6 +160,18 @@ def _elegir_base(individuo: Individuo, mundo: Mundo, *, reparto: bool) -> Accion
         vecino = _mas_cercano(mundo, individuo)
         if vecino is not None:
             return Accion("huir", amenaza=(vecino.x, vecino.y))
+
+    # La carencia social no resta salud: cambia a dónde se va. Sin un congénere
+    # a distancia social, se busca al más cercano antes de practicar o pasear.
+    # Es opt-in (`SimConfig.necesidad_social`): encendida por defecto movía la
+    # invariante de crisis de `test_divergencia` (3/5 extinciones en crisis).
+    if buscar_grupo and nec.social_critica(individuo.necesidades):
+        congenere = _mas_cercano(mundo, individuo)
+        if congenere is not None and (
+            recursos.distancia(individuo.x, individuo.y, congenere.x, congenere.y)
+            > acciones.DISTANCIA_SOCIAL
+        ):
+            return Accion("moverse", destino=(congenere.x, congenere.y))
 
     # El tramo ocioso —sin sed, hambre, agotamiento ni heridas— es el único en
     # el que se practica: primero transmitir, luego cuidar y, si no hay nada de

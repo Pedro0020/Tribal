@@ -44,11 +44,17 @@ class TipoRecurso(IntEnum):
 
 @dataclass(slots=True)
 class Necesidades:
-    """`sed` crece con el tiempo (0 saciado, 100 deshidratado); `salud` es la vida."""
+    """`sed` crece con el tiempo (0 saciado, 100 deshidratado); `salud` es la vida.
+
+    `social` es la carencia de congéneres (0 saciada, 100 aislado): sube con el
+    tiempo y baja cuando hay alguien a distancia social. No resta salud; cambia
+    a dónde se va cuando no hay nada urgente que atender.
+    """
 
     energia: float = 100.0
     sed: float = 0.0
     salud: float = 100.0
+    social: float = 0.0
 
 
 @dataclass(slots=True)
@@ -112,6 +118,9 @@ class Individuo:
     #: Peso narrativo ganado por hitos (concepto §10b); no se hereda y no
     #: depende del genoma. Sube en `tribal.agents.saliencia` y decae por tick.
     saliencia: float = 0.0
+    #: Reputación ganada ayudando o enseñando (`tribal.agents.prestigio`). Es un
+    #: estado propio: no se deriva de la saliencia ni de la conducta del tick.
+    prestigio: float = 0.0
 
 
 @dataclass(slots=True)

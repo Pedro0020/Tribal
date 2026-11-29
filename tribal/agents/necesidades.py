@@ -13,6 +13,9 @@ from tribal.core.modelos import Genoma, Necesidades
 #: Puntos de sed por tick (y de energía, que se gasta más despacio).
 SED_POR_TICK = 0.16
 ENERGIA_POR_TICK = 0.15
+#: Carencia social por tick: más lenta que la sed, para que agruparse sea una
+#: decisión periódica y no un tic que tape la búsqueda de comida.
+SOCIAL_POR_TICK = 0.08
 #: Salud que se pierde por tick mientras sed o energía están al límite.
 DANO_SALUD = 0.6
 #: Recuperación de salud por tick cuando las necesidades están cubiertas.
@@ -24,6 +27,10 @@ UMBRAL_SED = 60.0
 UMBRAL_ENERGIA = 45.0
 UMBRAL_AGOTAMIENTO = 10.0
 UMBRAL_SALUD = 20.0
+#: Carencia social a partir de la cual se busca al grupo.
+UMBRAL_SOCIAL = 60.0
+#: Puntos que quita tener un congénere a distancia social.
+SACIADO_SOCIAL = 60.0
 
 
 def evolucionar(
@@ -32,6 +39,7 @@ def evolucionar(
     tasa_sed: float = SED_POR_TICK,
     tasa_energia: float = ENERGIA_POR_TICK,
     tasa_salud: float = DANO_SALUD,
+    tasa_social: float = SOCIAL_POR_TICK,
 ) -> None:
     """Un tick de homeostasis. El metabolismo escala el desgaste y la resistencia la sed.
 
@@ -43,10 +51,21 @@ def evolucionar(
         100.0, necesidades.sed + tasa_sed * genoma.metabolismo * factor_resistencia(genoma)
     )
     necesidades.energia = max(0.0, necesidades.energia - tasa_energia * genoma.metabolismo)
+    necesidades.social = min(100.0, necesidades.social + tasa_social)
     if necesidades.sed >= 100.0 or necesidades.energia <= 0.0:
         necesidades.salud = max(0.0, necesidades.salud - tasa_salud * genoma.metabolismo)
     else:
         necesidades.salud = min(100.0, necesidades.salud + RECUPERACION_SALUD)
+
+
+def saciar_social(necesidades: Necesidades, congenere_cerca: bool) -> None:
+    """Baja la carencia social si hay alguien a distancia social.
+
+    La proximidad la resuelve el motor, que es quien conoce las posiciones; aquí
+    solo se aplica la regla: un congénere cerca sacia, uno lejos no.
+    """
+    if congenere_cerca:
+        necesidades.social = max(0.0, necesidades.social - SACIADO_SOCIAL)
 
 
 def factor_resistencia(genoma: Genoma) -> float:
@@ -69,3 +88,8 @@ def agotado(necesidades: Necesidades) -> bool:
 
 def salud_critica(necesidades: Necesidades) -> bool:
     return necesidades.salud <= UMBRAL_SALUD
+
+
+def social_critica(necesidades: Necesidades) -> bool:
+    """True si lleva demasiado tiempo sin un congénere cerca."""
+    return necesidades.social >= UMBRAL_SOCIAL

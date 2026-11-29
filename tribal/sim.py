@@ -14,7 +14,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, cast
 
-from tribal.agents import instinto, necesidades, saliencia
+from tribal.agents import instinto, necesidades, prestigio, saliencia
 from tribal.config import SimConfig
 from tribal.core import acciones, recursos
 from tribal.core import depredador as modulo_depredador
@@ -383,6 +383,7 @@ class Simulacion:
         #: que los hitos de este tick vuelvan a sumar. Determinista y sin azar.
         for individuo in self.mundo.individuos:
             saliencia.decaer(individuo)
+            prestigio.decaer(individuo)
         en_crisis = self._en_crisis()
         #: Dos crisis separadas (Deffner et al., 2020): la temporal cambia el
         #: sitio (capacidad y regeneración) y la espacial mueve los recursos.
@@ -518,8 +519,10 @@ class Simulacion:
             # gana peso por que le ayuden.
             if aplicada and accion.nombre == "ensenar":
                 self._premiar(individuo, "ensenanza")
+                prestigio.subir(individuo, "ensenanza")
             elif aplicada and accion.nombre == "cuidar":
                 self._premiar(individuo, "rescate")
+                prestigio.subir(individuo, "rescate")
             # Un nodo nuevo como mucho por tick: el árbol avanza al ritmo de la
             # tribu, no de golpe en el primer tick en que alguien come. Practicar
             # se cuenta siempre, descubra nodo o no: así se mide la imitación.
@@ -527,6 +530,7 @@ class Simulacion:
                 descubierto = True
 
         self._absorber_social(tras_migracion)
+        self._saciar_social()
         self._proponer_si_toca()
         tradicion = tradiciones.evaluar(self.grafo, self.mundo.tick)
         if tradicion is not None:
@@ -1711,6 +1715,21 @@ class Simulacion:
                 )
             self._social_visto[individuo.id] = actual
 
+    def _saciar_social(self) -> None:
+        """Sacia la carencia social de quien tiene un congénere a distancia social.
+
+        Se mide al final del tick, sobre las posiciones ya movidas: acercarse
+        tiene que servir para algo en el mismo tick en que se llega.
+        """
+        for individuo in self.mundo.individuos:
+            cerca = any(
+                otro.id != individuo.id
+                and recursos.distancia(individuo.x, individuo.y, otro.x, otro.y)
+                <= acciones.DISTANCIA_SOCIAL
+                for otro in self.mundo.individuos
+            )
+            necesidades.saciar_social(individuo.necesidades, cerca)
+
     def _cooldowns_migracion(self) -> tuple[int, int]:
         """Espera (mínima, máxima) entre migraciones de un mismo parche.
 
@@ -1849,6 +1868,8 @@ class Simulacion:
         dependa de `SimConfig.reparto` sin cambiar la firma que algunos tests
         sustituyen con `monkeypatch`.
         """
+        if self.config.necesidad_social:
+            return instinto.elegir_con_grupo(individuo, self.mundo, reparto=self.config.reparto)
         if self.config.reparto:
             return instinto.elegir_con_reparto(individuo, self.mundo)
         return instinto.elegir(individuo, self.mundo)
@@ -1936,10 +1957,20 @@ class Simulacion:
                 # (2012), a nivel de nodo y sin tocar el efecto del mundo.
                 habilidad = transmision.HABILIDAD_POR_NODO.get(en_uso.id)
                 fiel = habilidad is None or individuo.habilidades.sabe(habilidad)
+                # Mismo mecanismo de elección que `core.acciones._imitar`: con
+                # ≥2 practicantes visibles del nodo se copia al de más prestigio
+                # y se cuenta; con uno, el emisor es el autor del nodo, como
+                # siempre. No consume azar, así que no mueve las tiradas.
+                emisor = en_uso.autor
+                visibles = self._practicantes_visibles_nodo(individuo, en_uso.id)
+                if len(visibles) > 1:
+                    elegido, por_prestigio = acciones.elegir_practicante(individuo, visibles)
+                    self.transmision.anotar_eleccion(por_prestigio=por_prestigio)
+                    emisor = elegido.id
                 self.transmision.anotar(
                     canal="imitacion",
                     rasgo=en_uso.id,
-                    emisor=en_uso.autor,
+                    emisor=emisor,
                     receptor=individuo.id,
                     resultado="integro" if fiel else "degradado",
                     tick=self.mundo.tick,
@@ -1966,6 +1997,23 @@ class Simulacion:
         # pone el modelo (E3) y el motor lo valida al aplicarlo.
         self._solicitar_relato(nodo, individuo)
         return True
+
+    def _practicantes_visibles_nodo(self, observador: Individuo, nodo_id: str) -> list[Individuo]:
+        """Vivos al alcance que pueden ejercer el nodo, como `transmision.portadores`.
+
+        Un nodo sin habilidad lo puede ejercer cualquiera (práctica situacional):
+        es el mismo criterio con el que `sostener` decide si la técnica sigue
+        viva. El radio es el de imitación, medido desde quien imita.
+        """
+        habilidad = transmision.HABILIDAD_POR_NODO.get(nodo_id)
+        return [
+            otro
+            for otro in self.mundo.individuos
+            if otro.id != observador.id
+            and (habilidad is None or otro.habilidades.sabe(habilidad))
+            and recursos.distancia(observador.x, observador.y, otro.x, otro.y)
+            <= acciones.RADIO_IMITACION
+        ]
 
     def _hito_nodo(self, nodo: Nodo, individuo: Individuo) -> None:
         """El nodo que representa el hecho —fuego, palabra, rito o caza— (§10)."""
@@ -2128,6 +2176,13 @@ class Simulacion:
         media_sed = (
             sum(individuo.necesidades.sed for individuo in vivos) / len(vivos) if vivos else 0.0
         )
+        media_social = (
+            sum(individuo.necesidades.social for individuo in vivos) / len(vivos) if vivos else 0.0
+        )
+        prestigio_medio = (
+            sum(individuo.prestigio for individuo in vivos) / len(vivos) if vivos else 0.0
+        )
+        prestigio_max = max((individuo.prestigio for individuo in vivos), default=0.0)
         media_genes = {
             rasgo: round(
                 sum(getattr(individuo.genoma, rasgo) for individuo in vivos) / len(vivos), 3
@@ -2183,6 +2238,9 @@ class Simulacion:
             "muertes": self.muertes,
             "media_energia": round(media_energia, 2),
             "media_sed": round(media_sed, 2),
+            "media_social": round(media_social, 2),
+            "prestigio_medio": round(prestigio_medio, 3),
+            "prestigio_max": round(prestigio_max, 3),
             "media_genes": media_genes,
             "habilidades_distintas": len({h for skills in habilidades.values() for h in skills}),
             "habilidades": habilidades,
@@ -2231,6 +2289,10 @@ class Simulacion:
             "diferencial_seleccion": round(self._diferencial_seleccion(), 3),
             "tradiciones": self.tradiciones,
             "imitaciones": imitaciones,
+            #: Copias de una técnica con más de un practicante visible: cuántas
+            #: hubo y cuántas eligió por prestigio (criterio SOCIAL-2).
+            "imitaciones_con_eleccion": self.transmision.imitaciones_con_eleccion,
+            "imitaciones_por_prestigio": self.transmision.imitaciones_por_prestigio,
             #: Fidelidad y pérdida por evento y canal —enseñanza e imitación
             #: separadas— y la genealogía de las combinaciones (Lewis & Laland,
             #: 2012): de qué rasgos nace cada cruce, no solo cuántos hay.

@@ -112,6 +112,10 @@ class AnotadorTransmision(Protocol):
         tick: int,
     ) -> None: ...
 
+    def anotar_eleccion(self, *, por_prestigio: bool) -> None:
+        """Una imitación con más de un practicante visible y quién decidió."""
+        ...
+
 
 @dataclass(frozen=True, slots=True)
 class Evento:
@@ -152,6 +156,10 @@ class Registro:
         self.por_rasgo: dict[str, dict[str, int]] = {}
         self._ultimos: list[Evento] = []
         self._max_ultimos = ultimos
+        #: Elecciones de modelo con ≥2 practicantes visibles y cuántas de ellas
+        #: las decidió el prestigio (no la cercanía ni un empate).
+        self.imitaciones_con_eleccion = 0
+        self.imitaciones_por_prestigio = 0
 
     def anotar(
         self,
@@ -176,6 +184,12 @@ class Registro:
         fila[resultado] += 1
         self._ultimos.append(evento)
         del self._ultimos[: -self._max_ultimos]
+
+    def anotar_eleccion(self, *, por_prestigio: bool) -> None:
+        """Cuenta una imitación en la que había más de un modelo a la vista."""
+        self.imitaciones_con_eleccion += 1
+        if por_prestigio:
+            self.imitaciones_por_prestigio += 1
 
     def eventos(self, canal: Canal) -> int:
         return sum(self.cuenta[canal].values())
@@ -208,6 +222,8 @@ class Registro:
             "canales": canales,
             "por_rasgo": {rasgo: dict(fila) for rasgo, fila in sorted(self.por_rasgo.items())},
             "ultimos": [evento.a_json() for evento in self._ultimos],
+            "imitaciones_con_eleccion": self.imitaciones_con_eleccion,
+            "imitaciones_por_prestigio": self.imitaciones_por_prestigio,
         }
 
     def a_contadores(self) -> dict[str, Any]:
@@ -216,6 +232,8 @@ class Registro:
             "canales": {canal: dict(fila) for canal, fila in self.cuenta.items()},
             "por_rasgo": {rasgo: dict(fila) for rasgo, fila in self.por_rasgo.items()},
             "ultimos": [evento.a_json() for evento in self._ultimos],
+            "imitaciones_con_eleccion": self.imitaciones_con_eleccion,
+            "imitaciones_por_prestigio": self.imitaciones_por_prestigio,
         }
 
     @classmethod
@@ -237,6 +255,8 @@ class Registro:
             registro.por_rasgo[str(rasgo)] = {
                 resultado: int(fila.get(resultado, 0)) for resultado in RESULTADOS
             }
+        registro.imitaciones_con_eleccion = int(datos.get("imitaciones_con_eleccion", 0))
+        registro.imitaciones_por_prestigio = int(datos.get("imitaciones_por_prestigio", 0))
         for bruto in datos.get("ultimos", [])[:MAX_ULTIMOS]:
             registro._ultimos.append(
                 Evento(
