@@ -13,10 +13,13 @@ censo.
 from __future__ import annotations
 
 import json
+from typing import Any
 
 import pytest
 
 from tribal.cli import main
+from tribal.config import SimConfig
+from tribal.culture import ramas
 from tribal.culture.arbol import Nodo
 from tribal.culture.grafo import Grafo
 from tribal.culture.propuestas import Propuesta, PropuestaInvalida, parsear, validar
@@ -24,8 +27,12 @@ from tribal.gate_f2 import (
     CONCENTRACION_MINIMA,
     K_NODOS_FUERA,
     ORIGENES_FUERA,
+    backend_guionizado,
     medir_semilla,
 )
+from tribal.llm.cliente import ClienteLLM
+from tribal.llm.cola import ColaLLM
+from tribal.sim import run
 
 
 def _grafo(*nodos: str) -> Grafo:
@@ -244,6 +251,47 @@ def test_los_tres_con_mas_saliencia_concentran_la_narracion(seed: int) -> None:
         (saliencia for _, saliencia in fila.top3), reverse=True
     )
     assert fila.concentracion >= CONCENTRACION_MINIMA
+
+
+def test_backend_diverso_funda_un_cluster_en_partida_real() -> None:
+    """El guion diverso nace un clúster fuera de las cinco familias del catálogo.
+
+    La partida es real (`run`, no un unit test): semilla 1, 500 ticks, crisis
+    (sin crisis el motor no pide propuestas). En el grafo del tick 101 solo
+    cinco pares quedan por debajo de `ramas.UMBRAL`, y el guion solo llega a
+    proponer dos: `bifaz`+`ritual` funda en el tick 101 y `bifaz`+`friccion` en
+    el 301. Los otros tres nunca se proponen.
+
+    Golden frágil, conocido: esos pares puntúan 0.241-0.249, a menos de 0.01 del
+    umbral. Un cambio mínimo en `ramas.etiquetar` o en el léxico mueve el
+    resultado y este test cae. No se arregla moviendo `UMBRAL`: hay que remedir
+    el censo de pares y actualizar `PARES_E2E` y el escenario a la vez.
+    """
+
+    def corrida() -> tuple[dict[str, Any], tuple[str, ...]]:
+        simulacion = run(
+            500,
+            1,
+            headless=True,
+            config=SimConfig(seed=1, individuos=12, crisis=True),
+            cola=ColaLLM(ClienteLLM(transporte=backend_guionizado(diverso=True)), sincrona=True),
+        )
+        return simulacion.grafo.a_json(), ramas.ramas_del_grafo(simulacion.grafo)
+
+    uno, etiquetas_uno = corrida()
+    otro, etiquetas_otro = corrida()
+
+    # Reproducible byte a byte con la misma semilla y el mismo backend.
+    assert json.dumps(uno, sort_keys=True) == json.dumps(otro, sort_keys=True)
+    assert etiquetas_uno == etiquetas_otro
+
+    derivadas = [etiqueta for etiqueta in etiquetas_uno if etiqueta not in ramas.FAMILIAS]
+    assert "llm_2542a0be2be7" in derivadas
+    nodos = {nodo["id"]: nodo for nodo in uno["nodos"]}
+    fundado = nodos["llm_2542a0be2be7"]
+    assert fundado["rama"] == "llm_2542a0be2be7"
+    assert fundado["titulo"] == "Cruce de bifaz y ritual"
+    assert fundado["origen"] == "llm"
 
 
 def test_gate_f2_sincrono_es_determinista() -> None:

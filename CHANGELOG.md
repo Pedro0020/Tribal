@@ -12,6 +12,7 @@ añade aquí una entrada por cada feature cerrada del arnés.
 
 ### Añadido
 
+- fundar un cluster nuevo en partida real con backend diverso (RAMAS-E2E)
 - alcance y velocidad de difusion por la red, con y sin migracion (DIFUSION)
 - fuerza de conformidad por mayoria medida antes y despues de migrar (CONFORMIDAD)
 - ensenanza e imitacion vivas fuera de la crisis, opt-in (TRANSMISION-VIVA)

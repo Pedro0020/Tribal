@@ -1701,8 +1701,11 @@
         "el escenario es reproducible con semilla fija y esta en test",
         "se documenta por que el backend guionizado no lo producia"
       ],
-      "status": "pending",
-      "depends_on": []
+      "status": "done",
+      "depends_on": [],
+      "started": "2026-11-30",
+      "review_rounds": 0,
+      "closed": "2026-11-30"
     },
     {
       "id": "SESGO-PROPUESTA",

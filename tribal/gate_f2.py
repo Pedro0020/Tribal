@@ -65,6 +65,18 @@ ORIGENES_FUERA: tuple[str, ...] = ORIGENES_EMERGENTES
 #: Un backend guionizado intercala un rechazo cada seis propuestas: uno por
 #: prerrequisito inexistente y otro por id ya descubierto.
 CADENCIA_RECHAZO = 6
+#: Pares con los que el guion diverso **abre** la exploración. Medidos contra la
+#: ventana previa a la imitación (tick 101, semilla 1): solo estos cinco textos
+#: quedan por debajo de `ramas.UMBRAL` antes de que la co-transmisión amplíe los
+#: candidatos y suba el coseno de todos los pares por encima de 0.25. Después de
+#: ellos el guion sigue con el resto de pares en orden de hash.
+PARES_E2E: tuple[tuple[str, str], ...] = (
+    ("bifaz", "ritual"),
+    ("bifaz", "friccion"),
+    ("friccion", "raedera"),
+    ("friccion", "ritual"),
+    ("raedera", "ritual"),
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -455,7 +467,7 @@ def _fila(simulacion: Simulacion, *, seed: int, ticks: int, crisis: bool, llm: s
     )
 
 
-def backend_guionizado() -> Transporte:
+def backend_guionizado(*, diverso: bool = False) -> Transporte:
     """Backend determinista de la puerta: propuestas válidas, imposibles y frases.
 
     No hay estado global ni red: cada petición se responde por su contenido. El
@@ -463,8 +475,15 @@ def backend_guionizado() -> Transporte:
     reproducible. Las propuestas del catálogo se leen de `combinaciones.py`; las
     nuevas combinan dos nodos activos cualesquiera (la puerta es local) y la era
     se resume a partir de los clústeres que trae el propio contexto.
+
+    Con `diverso=True` el guion **no reinicia** en el primer par de cada turno:
+    guarda los pares ya propuestos y avanza por el producto cartesiano, de modo
+    que la partida explora cruces que el orden lexicográfico por defecto nunca
+    llega a tocar. Es un fixture de test; la puerta publicada usa el default.
     """
-    estado = {"propuestas": 0}
+    estado: dict[str, Any] = {"propuestas": 0}
+    if diverso:
+        estado["pares"] = set()
 
     def transporte(
         _metodo: str,
@@ -482,7 +501,9 @@ def backend_guionizado() -> Transporte:
             return _sobre({"texto": _frase(prompt)})
         if "requisitos" in propiedades:
             estado["propuestas"] += 1
-            return _sobre(_propuesta(_estado(prompt), estado["propuestas"]))
+            return _sobre(
+                _propuesta(_estado(prompt), estado["propuestas"], usados=estado.get("pares"))
+            )
         candidatas = _candidatas(prompt)
         if not candidatas:
             return 500, b'{"error": "sin candidatas"}'
@@ -498,8 +519,14 @@ def backend_guionizado() -> Transporte:
     return transporte
 
 
-def _propuesta(estado: Mapping[str, Any], n: int) -> dict[str, Any]:
-    """Una propuesta por turno: catálogo primero, luego un cruce nuevo."""
+def _propuesta(
+    estado: Mapping[str, Any], n: int, *, usados: set[tuple[str, str]] | None = None
+) -> dict[str, Any]:
+    """Una propuesta por turno: catálogo primero, luego un cruce nuevo.
+
+    Con `usados` (backend diverso) cada par se propone una sola vez y el guion
+    avanza al siguiente; sin él, se reinicia en el primero en cada turno.
+    """
     activos = [
         nodo
         for nodo in estado.get("nodos_activos", [])
@@ -535,10 +562,24 @@ def _propuesta(estado: Mapping[str, Any], n: int) -> dict[str, Any]:
         for segundo in sorted(base)
         if primero < segundo
     ]
+    if usados is not None:
+        # El orden lexicográfico agota primero todas las parejas del id menor
+        # (siempre `ahuyentar_depredadores`) y una partida corta nunca sale de
+        # ese bloque. El guion diverso abre con los pares que fundan antes de
+        # que la imitación cierre la ventana y sigue por el hash del id nuevo:
+        # determinista, sin azar, y reparte la muestra por todo el espacio.
+        preferidos = [par for par in PARES_E2E if par[0] in base and par[1] in base]
+        resto = [par for par in pares if par not in preferidos]
+        resto.sort(key=lambda par: _id_nuevo(*par))
+        pares = preferidos + resto
     for primero, segundo in pares:
         nodo_id = _id_nuevo(primero, segundo)
         if nodo_id in existentes or nodo_id in ARBOL or nodo_id in COMBINACIONES:
             continue
+        if usados is not None:
+            if (primero, segundo) in usados:
+                continue
+            usados.add((primero, segundo))
         return {
             "id": nodo_id,
             "requisitos": [primero, segundo],

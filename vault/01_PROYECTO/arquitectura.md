@@ -984,6 +984,41 @@ La narración de F2 se estabilizó midiendo el **área acumulada** de saliencia
 `xfail`; `tests/test_tradiciones.py` fija el tope, el apagado y la exclusión de
 `llm`.
 
+### 9.6 Ramas derivadas de punta a punta (RAMAS-E2E, 2026-11-30)
+
+`RAMAS-EMERGENTES` probó que `ramas.etiquetar` funda un clúster cuando el texto
+no se parece a ninguno de los que toca, pero solo en `tests/test_ramas.py`: la
+partida real con el guion por defecto no lo producía. Las causas, medidas:
+
+- `_propuesta` recorre los pares de nodos activos **en orden lexicográfico**;
+  como `ahuyentar_depredadores` es el primer id, las ~19 propuestas aceptadas de
+  3000 ticks se quedan en ese bloque y no exploran el resto.
+- `validar` ancla el texto a los dos padres (`Une <titulo> y <titulo>`), así que
+  el cruce hereda el vocabulario de su clúster. Fuerza bruta sobre los 378 pares
+  de `ARBOL`+`COMBINACIONES`: 46 puntúan <0.25 (peor 0.203,
+  `arte_rupestre`+`chaman`), pero **ninguno incluye `ahuyentar_depredadores`**.
+- La co-transmisión amplía los candidatos con los clústers que comparten
+  imitadores y sube el coseno de casi todos los pares, pero no reduce el censo
+  de los que fundan: en el grafo del tick 101 son exactamente cinco pares, y de
+  ellos el guion solo llega a proponer dos. Por eso hay dos clústeres y no uno:
+  `bifaz`+`ritual` funda en el tick 101 y `bifaz`+`friccion` en el 301; los
+  otros tres pares nunca se proponen.
+
+El fixture `backend_guionizado(diverso=True)` (determinista, sin azar) abre con
+esos cinco pares y sigue explorando el resto por hash. Partida real: semilla 1,
+500 ticks, crisis, 12 individuos → nacen `llm_2542a0be2be7` (`bifaz`+`ritual`,
+tick 101) y `llm_a1219276c786` (`bifaz`+`friccion`, tick 301), ambos con
+etiqueta derivada; el test
+`test_backend_diverso_funda_un_cluster_en_partida_real` comprueba que dos
+corridas dan el mismo grafo byte a byte. El default (`llm="script"`) no cambia:
+siguen siendo 18 nodos `llm`, 50.0 % de emergentes y las cinco familias.
+
+**Golden frágil, conocido.** Los cinco pares puntúan 0.241-0.249: a menos de
+0.01 del `UMBRAL` de 0.25. Un cambio mínimo en `ramas.etiquetar` o en el léxico
+(`EmbedderHashing`) mueve el resultado y el test cae. No se arregla moviendo el
+umbral —eso solo desplaza el borde—; si el golden se rompe, hay que remedir el
+censo de pares y actualizar `PARES_E2E` y el escenario a la vez.
+
 ---
 
 ## 10. Referencias

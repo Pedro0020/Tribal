@@ -3013,3 +3013,30 @@ MUTACIONES: M1 muestreo, M2 null->0.0, M3 selector por maximo, M6 velocidad 0.0 
 ```
 
 </details>
+
+## RAMAS-E2E — Fundar una rama nueva de punta a punta
+
+- **Cerrada:** 2026-11-30
+- **Verificación:** ./init.sh en verde · 834 passed in 626.66s (0:10:26)
+- **Certeza del reviewer:** 0.82
+- **Cambios:** tribal/gate_f2.py (backend_guionizado(diverso=False), PARES_E2E, sin tocar el guion por defecto); tests/test_puerta_f2.py (e2e real, dos corridas byte a byte); README.md; vault/01_PROYECTO/arquitectura.md 9.6
+- **Decisiones:** El e2e demuestra que el motor funda en partida real, no descubrimiento autonomo: el fixture conoce la respuesta. Se publica con ese matiz y no se presenta como emergencia espontanea. PARES_E2E es censo (5 pares con coseno <0.25 en el grafo del tick 101), no los que funcionaron: 3 de 5 nunca se proponen. No se toco etiquetar/validar/UMBRAL para que funde, y el guion por defecto conserva sus cifras. El golden es fragil (margenes a <0.01 del umbral) y se anota como conocido, sin mover el umbral.
+- **Pendiente:** _(nada)_
+
+<details><summary>Evidencia</summary>
+
+```
+VEREDICTO REVIEWER: aprobado | Certeza: 0.82
+$ harness gate -> success=true, 834 passed, 0 warnings | uv run pytest -q -> 1490 passed, 15 skipped (707 s)
+$ ruff + mypy -> limpios | test_ramas + test_era + test_puerta_f2 -> 33 passed
+PARTIDA REAL (semilla 1, 500 ticks, crisis, 12 individuos, backend diverso):
+  llm_2542a0be2be7: bifaz + ritual, tick 101, etiqueta derivada fuera de las 5 familias (rama == id)
+  llm_a1219276c786: bifaz + friccion, tick 301, idem
+  Dos corridas -> grafo.a_json() identico y mismas etiquetas
+CENSO, NO AMARRE: en el grafo del tick 101 hay exactamente 5 pares con coseno < 0.25 y son los 5 de PARES_E2E; el 6o (bifaz+raedera) queda fuera y 3 de los 5 nunca llegan a proponerse
+GUION POR DEFECTO INTACTO: medir_semilla(1,3000,script) -> 46 nodos, 18 llm, 19/30 aceptadas, 87.0/50.0, rechazos {duplicado 5, prerrequisito 6}; git diff tribal/culture/ VACIO (etiquetar, validar y UMBRAL 0.25 sin tocar)
+MUTACIONES: PARES_E2E=() -> 0 derivadas y test rojo; orden invertido -> otros ids y test rojo
+TEXTO CORREGIDO: README y arquitectura 9.6 describen los DOS clusters (101 y 301), no uno; golden fragil anotado (margenes 0.241-0.249, <0.01 del umbral)
+```
+
+</details>

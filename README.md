@@ -1,10 +1,10 @@
 # 🏹 Tribal
 
 ![Python](https://img.shields.io/badge/Python-3.12+-blue?logo=python&logoColor=white)
-![Version](https://img.shields.io/badge/Version-0.1.77-green)
+![Version](https://img.shields.io/badge/Version-0.1.78-green)
 ![Author](https://img.shields.io/badge/Author-Pedro0020-blueviolet)
 
-**Versión:** 0.1.77
+**Versión:** 0.1.78
 
 > Una banda de homínidos despierta en un mundo hostil sin nada y, generación tras generación, **la civilización aparece sola**.
 
@@ -1158,6 +1158,27 @@ modelo caen en el clúster que tocan —su texto es casi el mismo en todas— y 
 aparece ninguna rama nueva: el umbral solo se cruza cuando el texto no comparte
 nada con lo que lo sostiene. El mecanismo está probado en
 `tests/test_ramas.py`, que sí funda ramas.
+
+**Por qué el guion no lo producía.** Tres cosas, medidas (2026-11-30): (1)
+`_propuesta` recorre los pares de nodos activos en orden lexicográfico y
+`ahuyentar_depredadores` es el primer id, así que las ~19 propuestas aceptadas
+no salen de ese bloque; (2) `validar` ancla el texto a los padres («Une X y Y»),
+de modo que 46 de los 378 pares de `ARBOL`+`COMBINACIONES` puntúan <0.25 (peor
+0.203, `arte_rupestre`+`chaman`), pero ninguno incluye `ahuyentar_depredadores`;
+y (3) la co-transmisión amplía los candidatos a los clústers que comparten
+imitadores y sube el coseno de casi todos los pares, pero no reduce el censo de
+los que fundan: en el grafo del tick 101 son exactamente cinco pares, y de ellos
+el guion solo llega a proponer dos —`bifaz`+`ritual`, que funda en el tick 101,
+y `bifaz`+`friccion`, que funda en el 301—; los otros tres nunca se proponen.
+
+El fixture `backend_guionizado(diverso=True)` (determinista, sin azar) abre con
+esos cinco pares y después sigue explorando el resto por hash. Partida real
+(semilla 1, 500 ticks, crisis, 12 individuos): nacen dos clústeres derivados,
+`llm_2542a0be2be7` (`bifaz`+`ritual`, tick 101) y `llm_a1219276c786`
+(`bifaz`+`friccion`, tick 301), ambos con etiqueta fuera de las cinco familias.
+`tests/test_puerta_f2.py::test_backend_diverso_funda_un_cluster_en_partida_real`
+comprueba que dos corridas dan el mismo grafo byte a byte. El default
+(`llm="script"`) no cambia.
 
 ```bash
 uv run python -m tribal report culture             # legible
@@ -2360,7 +2381,11 @@ El backend guionizado no inventa desde cero: propone combinaciones del catálogo
 (`combinaciones.py`) cuando sus dos requisitos ya están activos, propone cruces
 nuevos de dos nodos activos cualesquiera (la puerta es local: no hay adyacencia
 de ramas que comprobar), e intercala propuestas imposibles (prerrequisitos
-inexistentes o un id ya descubierto). El motor
+inexistentes o un id ya descubierto). La variante
+`backend_guionizado(diverso=True)` no reinicia en el primer par de cada turno:
+abre con los pares que fundan un clúster antes de que la imitación cierre la
+ventana (`RAMAS-E2E`) y sigue explorando el resto por hash, siempre sin azar.
+El motor
 **valida** con `tribal/culture/propuestas.py`: un id del catálogo o un `comb_*`
 de la regla de plausibilidad nace con `origen="combinacion"`; un cruce del
 modelo nace con `origen="llm"`, que también es nivel 1 de §8b. Un `comb_*` **no
