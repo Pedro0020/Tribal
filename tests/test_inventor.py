@@ -41,6 +41,7 @@ from tribal.culture.propuestas import Propuesta, PropuestaInvalida, validar
 from tribal.gate_f2 import backend_guionizado
 from tribal.llm.cliente import ClienteLLM
 from tribal.llm.cola import ColaLLM
+from tribal.llm.esquema import SISTEMA_PROPUESTA
 from tribal.sim import Simulacion, run
 
 #: La propuesta del invento: dos padres activos (`lasca` y `conservar_brasas`)
@@ -377,3 +378,94 @@ def test_el_canal_del_inventor_es_determinista() -> None:
         return simulacion.grafo.a_json()
 
     assert corrida() == corrida()
+
+
+def test_el_contexto_del_inventor_no_manda_rama_ni_nivel() -> None:
+    """Criterio 1 estructural: el prompt no etiqueta cada nodo con su clúster.
+
+    `nodos_activos` conserva el `id` (es lo que necesita el inventor y lo que
+    leen los backends falsos) pero deja de viajar con `rama` y `nivel`: la
+    etiqueta la deriva `ramas.etiquetar` al nacer y no es una categoría que el
+    modelo use para sesgar el cruce.
+    """
+    simulacion, cuerpos = _simulacion_con_catalogo()
+    simulacion.mundo.azar = cast(Any, _AzarFijo(0.0, 0.0))
+    assert simulacion._intentar_combinacion(simulacion.mundo.individuos[0])
+
+    estado = _estado_del_prompt(cast(str, cuerpos[0]["messages"][-1]["content"]))
+    activos = estado["nodos_activos"]
+    assert activos, "el inventor recibe los nodos activos por id"
+    assert all(set(nodo) == {"id"} for nodo in activos)
+
+
+def _pedir_propuesta(transporte: Any, estado: dict[str, Any]) -> dict[str, Any]:
+    """Pide una propuesta al backend guionizado con ese contexto."""
+    cuerpo = {
+        "format": {"properties": {"requisitos": {}}},
+        "messages": [{"role": "user", "content": "Estado: " + json.dumps(estado) + "\n"}],
+    }
+    codigo, respuesta = transporte("POST", "http://llm", cuerpo, 1.0)
+    assert codigo == 200
+    return cast(dict[str, Any], json.loads(json.loads(respuesta)["message"]["content"]))
+
+
+def test_el_backend_guionizado_no_lee_rama_ni_nivel() -> None:
+    """Criterio 3: el reparto es no-op por construcción, no una igualdad medida.
+
+    `gate_f2._propuesta` filtra los activos por `id` (`gate_f2.py:530-535`) y
+    compone el par solo con ids: ni `script` ni `diverse` miran `rama`/`nivel`.
+    Mismo contexto con y sin esos campos → misma propuesta en cada turno.
+    """
+    ricos = [
+        {"id": "lasca", "rama": "litica", "nivel": 0},
+        {"id": "bifaz", "rama": "litica", "nivel": 0},
+        {"id": "observar_rayo", "rama": "fuego", "nivel": 0},
+        {"id": "conservar_brasas", "rama": "fuego", "nivel": 0},
+    ]
+    pobres = [{"id": nodo["id"]} for nodo in ricos]
+
+    for diverso in (False, True):
+        uno = backend_guionizado(diverso=diverso)
+        otro = backend_guionizado(diverso=diverso)
+        for _ in range(8):
+            estado_uno = {"nodos_activos": [dict(nodo) for nodo in pobres], "nodos": []}
+            estado_otro = {"nodos_activos": [dict(nodo) for nodo in ricos], "nodos": []}
+            assert _pedir_propuesta(uno, estado_uno) == _pedir_propuesta(otro, estado_otro)
+
+
+def test_el_prompt_de_propuesta_no_restringe_rama_ni_adyacencia() -> None:
+    """Criterio 1 de SESGO-PROPUESTA: la restricción de rama no está en el prompt.
+
+    La puerta es local (`propuestas.validar`); el prompt no filtra por rama,
+    adyacencia ni nivel. Mutación: añadir «solo de la misma rama» a
+    `SISTEMA_PROPUESTA` pone este test en rojo.
+    """
+    prompt = SISTEMA_PROPUESTA.lower()
+    for restriccion in ("rama", "adyac", "nivel"):
+        assert restriccion not in prompt, f"el prompt vuelve a restringir por {restriccion!r}"
+
+
+def test_la_validacion_local_acepta_padres_de_ramas_distintas() -> None:
+    """Criterio 2: ni la misma rama ni la adyacencia son puerta.
+
+    `validar` solo exige dos padres activos; la rama resultante la deriva
+    `ramas.etiquetar` del texto, no se compara con la de los padres.
+    """
+    grafo = _grafo_con("lasca", "observar_rayo")
+    assert grafo.nodos["lasca"].rama == "litica"
+    assert grafo.nodos["observar_rayo"].rama == "fuego"
+
+    nodo = validar(
+        Propuesta(
+            id="llm_canto_piedra",
+            requisitos=("lasca", "observar_rayo"),
+            titulo="Canto a la piedra que arde",
+            contenido="La lasca golpea la brasa y el grupo canta lo que ve arder.",
+        ),
+        grafo,
+        autor=1,
+        tick=2,
+    )
+
+    assert nodo.origen == "llm"
+    assert nodo.requisitos == ("lasca", "observar_rayo")

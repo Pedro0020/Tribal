@@ -1,10 +1,10 @@
 # 🏹 Tribal
 
 ![Python](https://img.shields.io/badge/Python-3.12+-blue?logo=python&logoColor=white)
-![Version](https://img.shields.io/badge/Version-0.1.78-green)
+![Version](https://img.shields.io/badge/Version-0.1.79-green)
 ![Author](https://img.shields.io/badge/Author-Pedro0020-blueviolet)
 
-**Versión:** 0.1.78
+**Versión:** 0.1.79
 
 > Una banda de homínidos despierta en un mundo hostil sin nada y, generación tras generación, **la civilización aparece sola**.
 
@@ -1180,6 +1180,58 @@ esos cinco pares y después sigue explorando el resto por hash. Partida real
 comprueba que dos corridas dan el mismo grafo byte a byte. El default
 (`llm="script"`) no cambia.
 
+### Sesgo de las propuestas por clúster (`SESGO-PROPUESTA`, 2026-11-30)
+
+El prompt ya no restringía desde `RAMAS-EMERGENTES`: `SISTEMA_PROPUESTA` no
+contiene rama, adyacencia ni nivel, y dos tests lo fijan —el prompt sin esas
+palabras (mutación «solo de la misma rama» → rojo) y `propuestas.validar`
+aceptando padres de ramas distintas (mutación «misma rama» → rojo)—. La
+validación local sigue siendo la única puerta.
+
+Se retiró `rama`/`nivel` del contexto **por coherencia**, con efecto no medible:
+es un **no-op por construcción**, porque los backends que producen propuestas
+aceptadas en la puerta no leen esos campos. `gate_f2._propuesta` filtra los
+activos por `id` (`gate_f2.py:530-535`) y compone el par solo con ids, tanto en
+`script` como en `diverse`. La tabla lo confirma: el reparto de propuestas
+aceptadas por clúster es el mismo con el contexto viejo (`{id, rama, nivel}`) y
+el nuevo (`{id}`) —mismo hash de la lista (id, clúster) por semilla.
+
+| semilla | aceptadas | reparto por clúster | hash viejo = nuevo |
+|---|---|---|---|
+| 1 | 3 | `lenguaje` 1 · `llm_2542a0be2be7` 1 · `llm_a1219276c786` 1 | `015daa72c7e5` |
+| 2 | 3 | `lenguaje` 1 · `llm_2542a0be2be7` 1 · `llm_a1219276c786` 1 | `015daa72c7e5` |
+| 3 | 3 | `llm_2542a0be2be7` 1 · `llm_2f36221adb6e` 1 · `llm_a1219276c786` 1 | `4f7143fbd8d8` |
+
+`backend_guionizado(diverso=True)`, 600 ticks, crisis, 12 individuos. El único
+canal que podría repartir distinto es un modelo real, y con el modelo local no
+hay propuestas aceptadas que repartir: en `ABLACION-001`, con `--llm http --fps
+60 --timeout 120` y 1200 ticks, la cola da **18 enviadas / 0 aplicadas / 18
+descartadas** por ventana (`history.md:2925`) —la decisión tarda 4.70 s y la
+ventana es ~3.4 s—. El servicio responde; lo que no llega es la respuesta dentro
+de la ventana.
+
+El anclaje «Une <título> y <título>» de `validar` **se probó y se revirtió**.
+Semillas 1-3, 1200 ticks, crisis, nodos `llm` por rama resultante:
+
+| backend | semilla | HEAD | sin el anclaje |
+|---|---|---|---|
+| script | 1 | fuego 7 | litica 7 |
+| script | 2 | fuego 7 | litica 6 + 1 fundada |
+| script | 3 | fuego 7 | litica 3 + 4 fundadas |
+| diverse | 1 | lenguaje 5 + litica 2 | litica 7 |
+| diverse | 3 | lenguaje 2 + litica 1 + 2 fundadas | litica 6 + 1 fundada |
+
+No reduce la concentración: la mueve de `fuego` a `litica` con el guion y
+colapsa el reparto de `diverse`; además pone en rojo dos tests ajenos
+(`test_una_propuesta_nueva_plausible_nace_como_llm` y
+`test_backend_diverso_funda_un_cluster_en_partida_real`). Por eso no se aplica.
+KPI igual en las dos variantes: `pct_fuera_seed` 87.9 / 83.3 / 83.8,
+`pct_emergentes` 45.5 / 41.7 / 37.8, 4/4 hitos y veredicto `False`. Lo que queda
+es que `etiquetar` solo deja competir los clústers que tocan los padres, con
+`UMBRAL = 0.25`; está fuera de esta feature porque tocar cualquiera de los dos
+mueve el censo dorado de pares (0.241-0.249, a menos de 0.01 del umbral) y
+exige remedir y actualizar `PARES_E2E` y el escenario a la vez.
+
 ```bash
 uv run python -m tribal report culture             # legible
 uv run python -m tribal report culture --json      # nodos, pct_fuera_seed, novedad, efecto, trayectoria y graphlets
@@ -2040,9 +2092,9 @@ con el backend de la puerta son **idénticas antes y después** de la feature: e
 ticks, crisis) y el primero nacía en el **tick 101** con `caceria_dirigida` y
 `canto_ritual` todavía sin descubrir. Lo que arregla E2 es la intención: el
 inventor propone sobre lo que la tribu tiene y el catálogo deja de ser la
-primera opción; no multiplica los inventos. El sesgo vivo de contenido está en
-`SISTEMA_PROPUESTA` («misma rama o adyacentes»), y eso pertenece a
-`RAMAS-EMERGENTES`.
+primera opción; no multiplica los inventos. El sesgo de rama no estaba en
+`SISTEMA_PROPUESTA` —lo quitó `RAMAS-EMERGENTES` y hoy un test lo fija— sino en
+el contexto y en el anclaje del texto; `SESGO-PROPUESTA` (abajo) mide qué queda.
 
 Un divergente sano que gasta el tick experimentando ofrece el cruce al
 **inventor** (`_solicitar_propuesta_llm`) antes de intentar el catálogo, haya o
@@ -2051,8 +2103,8 @@ el primer tick de la ventana de 100 y existe para que el nivel 1 no dependa del
 censo de divergentes, así que se lleva casi todas las peticiones: el
 experimento de un divergente abre el turno solo cuando cae en ese mismo tick
 (semilla 1: 0 de 6 a 600 ticks, 2 de 30 a 3000). El catálogo no viaja en el
-prompt: el modelo recibe los nodos activos (id, rama, nivel) y los ids ya
-descubiertos, y la lista curada se queda en la validación del motor
+prompt: el modelo recibe los ids de los nodos activos y los ya descubiertos, y
+la lista curada se queda en la validación del motor
 (`propuestas.validar`), que es la misma puerta para toda propuesta —los dos
 padres activos, comprobados antes que la plantilla— con el catálogo como caso
 particular. En el mismo experimento, y con la probabilidad de siempre (15 % por

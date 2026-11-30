@@ -1716,8 +1716,11 @@
         "la validacion local sigue siendo la unica puerta",
         "se mide el reparto de propuestas por cluster antes y despues y no empeora el KPI"
       ],
-      "status": "pending",
-      "depends_on": []
+      "status": "done",
+      "depends_on": [],
+      "started": "2026-11-30",
+      "review_rounds": 1,
+      "closed": "2026-11-30"
     },
     {
       "id": "EMERGENCIA-MEDIDA",

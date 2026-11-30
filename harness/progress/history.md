@@ -3040,3 +3040,24 @@ TEXTO CORREGIDO: README y arquitectura 9.6 describen los DOS clusters (101 y 301
 ```
 
 </details>
+
+## SESGO-PROPUESTA — Quitar el sesgo de SISTEMA_PROPUESTA
+
+- **Cerrada:** 2026-11-30
+- **Verificación:** ./init.sh en verde · 838 passed in 631.68s (0:10:31)
+- **Certeza del reviewer:** 0.92
+- **Cambios:** tribal/sim.py (nodos_activos del prompt de propuesta sin rama/nivel); tests/test_inventor.py (3 tests de no restriccion + no-op por construccion); README.md; vault/01_PROYECTO/arquitectura.md 9.7; .opencode/agents/reviewer.md y .claude/agents/reviewer.md (automejora del arnes, 2 reglas)
+- **Decisiones:** La feature es un no-op por construccion y se publica como tal, no como mejora: el prompt ya no restringia desde RAMAS-EMERGENTES y el unico backend que propone no lee rama/nivel. El criterio 3 no se puede medir como efecto porque el backend guionizado solo lee id; se publica el reparto real con diverse y la igualdad byte a byte como ausencia de efecto, no como medicion. El modelo real no aporta propuestas aplicadas por ventana (18/0/18) y el servicio SI responde: se corrige el motivo falso repetido dos veces. El sesgo vivo (etiquetar + UMBRAL 0.25) queda fuera de alcance con motivo. Se anaden 2 reglas al reviewer por los dos fallos repetidos (commit de arnes declarado).
+- **Pendiente:** _(nada)_
+
+<details><summary>Evidencia</summary>
+
+```
+VEREDICTO REVIEWER (ronda 2): aprobado | Certeza: 0.92
+$ harness gate -> success=true, 838 passed in 633s | uv run pytest -q -> 1494 passed, 15 skipped (709 s)
+$ ruff + format + mypy -> limpios
+CRITERIO 1 (verificado, ya se cumplia): SISTEMA_PROPUESTA no menciona rama/adyacencia desde RAMAS-EMERGENTES.
+  Mutacion: anadir solo
+```
+
+</details>

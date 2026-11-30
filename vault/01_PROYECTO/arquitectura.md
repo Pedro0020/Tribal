@@ -824,21 +824,22 @@ uv run python -m tribal report gate-f2 --seeds 1-5 --ticks 3000 --crisis \
 ```
 
 **Canal de propuestas.** `tribal/culture/propuestas.py` es la frontera entre el
-modelo y el grafo. El LLM devuelve `{id, rama, requisitos, titulo, contenido}` y
-el motor decide:
+modelo y el grafo. El LLM devuelve `{id, requisitos, titulo, contenido}` —sin
+`rama`: el modelo no elige categoría— y el motor decide:
 
 - id del catálogo (`combinaciones.py`): se comprueba que los requisitos no se
   hayan cambiado y se delega en `Grafo.descubrir`, que vuelve a validar los
   prerrequisitos y escribe `origen="combinacion"`;
-- id nuevo: los dos requisitos tienen que estar **activos** y ser de la misma
-  rama o de ramas adyacentes en `RAMAS`; la rama del nodo es una de las dos. El
-  nodo nace con `autor`, `tick`, `nivel = max(niveles) + 1`, contenido anclado a
-  los dos requisitos y un efecto de sed derivado de los dos ids. Un `comb_*`
-  nace como `combinacion` (regla de plausibilidad) y **no puede encadenarse**:
-  sus requisitos no pueden ser otro `comb_*` ni un `llm_*`. El resto de cruces
-  nuevos nace como `llm` (nivel 1 de §8b);
-- cualquier otra cosa se rechaza con un motivo (`prerrequisito`, `rama`,
-  `duplicado`, `cadena`, `formato`, `catalogo`) y se cuenta en `propuestas_llm`.
+- id nuevo: los dos requisitos tienen que estar **activos**; no hay puerta de
+  misma rama ni de adyacencia. La rama del nodo la deriva
+  `ramas.etiquetar` del texto al nacer. El nodo nace con `autor`, `tick`,
+  `nivel = max(niveles) + 1`, contenido anclado a los dos requisitos y un efecto
+  de sed derivado de los dos ids. Un `comb_*` nace como `combinacion` (regla de
+  plausibilidad) y **no puede encadenarse**: sus requisitos no pueden ser otro
+  `comb_*` ni un `llm_*`. El resto de cruces nuevos nace como `llm` (nivel 1 de
+  §8b);
+- cualquier otra cosa se rechaza con un motivo (`prerrequisito`, `duplicado`,
+  `cadena`, `formato`, `catalogo`) y se cuenta en `propuestas_llm`.
 
 La petición se dispara cuando un divergente experimenta en crisis y, además,
 hay un **turno de invención por reloj** cada `PROPUESTA_CADA_TICKS = 100`: una
@@ -1018,6 +1019,48 @@ siguen siendo 18 nodos `llm`, 50.0 % de emergentes y las cinco familias.
 (`EmbedderHashing`) mueve el resultado y el test cae. No se arregla moviendo el
 umbral —eso solo desplaza el borde—; si el golden se rompe, hay que remedir el
 censo de pares y actualizar `PARES_E2E` y el escenario a la vez.
+
+### 9.7 Sesgo de las propuestas por clúster (SESGO-PROPUESTA, 2026-11-30)
+
+`SISTEMA_PROPUESTA` ya no restringía a rama/adyacentes/nivel: lo quitó
+`RAMAS-EMERGENTES`. Queda fijado por dos tests —el prompt no contiene `rama`,
+`adyac` ni `nivel` (mutación «solo de la misma rama» → rojo) y `validar` acepta
+padres de ramas distintas (mutación «puerta de misma rama» → rojo)—: la
+validación local es la única puerta.
+
+Se retiró `rama`/`nivel` del contexto por coherencia (`nodos_activos` va con
+`{id}`, fijado por `test_el_contexto_del_inventor_no_manda_rama_ni_nivel`), con
+efecto **no medible**: es un no-op por construcción porque los backends que
+producen propuestas aceptadas no leen esos campos. `gate_f2._propuesta` filtra
+los activos por `id` (`gate_f2.py:530-535`) y compone el par solo con ids, en
+`script` y en `diverse`; el reparto de propuestas aceptadas por clúster es el
+mismo con el contexto viejo y el nuevo. El único canal que podría repartir
+distinto es un modelo real, y con el modelo local no hay propuestas aceptadas
+que repartir: `ABLACION-001` (1200 ticks, `--llm http --fps 60 --timeout 120`)
+mide 18 enviadas / 0 aplicadas / 18 descartadas por ventana (`history.md:2925`),
+decisión 4.70 s frente a una ventana de ~3.4 s.
+
+Se probó también quitar el anclaje «Une <título> y <título>» de `validar` y se
+revirtió. Nodos `llm` por rama resultante:
+
+| backend | semilla | HEAD | sin anclaje |
+|---|---|---|---|
+| script | 1 | fuego 7 | litica 7 |
+| script | 2 | fuego 7 | litica 6 + 1 fundada |
+| script | 3 | fuego 7 | litica 3 + 4 fundadas |
+| diverse | 1 | lenguaje 5 + litica 2 | litica 7 |
+| diverse | 3 | lenguaje 2 + litica 1 + 2 fundadas | litica 6 + 1 fundada |
+
+Mueve la concentración de `fuego` a `litica`, colapsa el reparto de `diverse` y
+rompe dos tests ajenos
+(`test_una_propuesta_nueva_plausible_nace_como_llm`,
+`test_backend_diverso_funda_un_cluster_en_partida_real`). El KPI no cambia en
+ninguna variante: `pct_fuera_seed` 87.9 / 83.3 / 83.8, `pct_emergentes` 45.5 /
+41.7 / 37.8, 4/4 hitos, veredicto `False`. La causa que queda —`etiquetar` solo
+deja competir los clústers que tocan los padres, con `UMBRAL = 0.25`— no se toca
+en esta feature: cambiar cualquiera de los dos mueve el censo dorado de pares
+(0.241-0.249, a <0.01 del umbral) y exige remedir y actualizar `PARES_E2E` y el
+escenario a la vez.
 
 ---
 

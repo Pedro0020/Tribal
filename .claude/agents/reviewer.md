@@ -39,6 +39,8 @@ Después, uno por uno:
 | ¿Se ha tocado algo fuera del alcance? | El diff no incluye reformateos ni refactors no pedidos |
 | ¿Hay abstracción anticipada? | Nada extraído a interfaz con una sola implementación real |
 | ¿Hay secretos o rutas absolutas? | `uv run python -m agents run secrets scan` |
+| ¿Un 0 medido se atribuye a «no hay servicio»? | `curl -s localhost:11434/api/tags` + ABLACION-001 (`history.md:2905,2925`): el servicio responde; el 0 es 18/0/18 por ventana/cola. Atribuirlo al modelo es motivo de rechazo (ya pasó dos veces) |
+| ¿«Idéntico byte a byte» se vende como medición? | Si el backend determinista no lee el campo que se cambió, la igualdad es por construcción: no es medición. Exige el reparto medido o la frase «no-op por construcción» |
 
 Complementa con los agentes del proyecto en vez de revisar a ojo:
 

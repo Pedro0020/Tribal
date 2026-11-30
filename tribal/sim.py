@@ -1265,10 +1265,11 @@ class Simulacion:
 
         La dispara el experimento de un divergente o el turno de invención por
         reloj; una petición por tick como mucho. El contexto son datos planos
-        —ids, ramas y niveles— de lo que la tribu ya tiene. El catálogo **no**
-        viaja en el prompt: se queda en la validación del motor
-        (`propuestas.validar`), para que el inventor proponga en vez de copiar
-        la lista curada.
+        —los ids de lo que la tribu ya tiene— sin `rama` ni `nivel`: la rama la
+        deriva `ramas.etiquetar` al nacer y no es una categoría que el modelo
+        elija (SESGO-PROPUESTA). El catálogo **no** viaja en el prompt: se queda
+        en la validación del motor (`propuestas.validar`), para que el inventor
+        proponga en vez de copiar la lista curada.
         """
         if self.cola is None:
             return
@@ -1280,9 +1281,7 @@ class Simulacion:
             "seed": self.mundo.seed,
             "tick": self.mundo.tick,
             "individuo": individuo.id,
-            "nodos_activos": [
-                {"id": nodo.id, "rama": nodo.rama, "nivel": nodo.nivel} for nodo in activos
-            ],
+            "nodos_activos": [{"id": nodo.id} for nodo in activos],
             "nodos": sorted(self.grafo.nodos),
         }
         peticion = PeticionNodo(
