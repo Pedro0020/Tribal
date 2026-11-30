@@ -1,10 +1,10 @@
 # 🏹 Tribal
 
 ![Python](https://img.shields.io/badge/Python-3.12+-blue?logo=python&logoColor=white)
-![Version](https://img.shields.io/badge/Version-0.1.76-green)
+![Version](https://img.shields.io/badge/Version-0.1.77-green)
 ![Author](https://img.shields.io/badge/Author-Pedro0020-blueviolet)
 
-**Versión:** 0.1.76
+**Versión:** 0.1.77
 
 > Una banda de homínidos despierta en un mundo hostil sin nada y, generación tras generación, **la civilización aparece sola**.
 
@@ -122,6 +122,31 @@ por origen, diario, memoria, la red de interacción (`red`: densidad de
 contactos por pareja posible y heterogeneidad de los parches) y los contadores
 del LLM. Las secciones §4-§6 leen
 esa misma base; §7 la sustituye por la corrida real con `--fresh`.
+
+La difusión se publica dentro de `red` (`red.difusion`, 2026-11-30): cada 25
+ticks cuenta los vivos que saben la habilidad del primer nodo con habilidad
+descubierto y de ahí saca alcance (`alcance_max`), primer portador
+(`tick_primer_portador`), tick al 50 % de la población (`tick_50`) y velocidad
+(portadores por 100 ticks hasta ese 50 %). Solo se mide en las cinco
+combinaciones: en el resto del árbol `portadores` es la población entera y no
+distingue difusión. Sin nodo con habilidad la serie está vacía y el alcance es
+`null`, no `0.0`.
+
+12 individuos, 1200 ticks, sin LLM. Con migración (`crisis` espacial, sin
+temporal) y sin ella (`migracion=false`):
+
+| Semilla | Alcance máx. con migración | Alcance máx. sin migración | `tick_50` |
+|---|---|---|---|
+| 42 | 0.4000 (`turnos_de_vigilia`) | 0.3333 | — |
+| 1 | 0.0833 (`cuchillo_al_fuego`) | 0.0833 | — |
+| 2 | 0.3125 (`cuchillo_al_fuego`) | 0.3125 | — |
+
+Ninguna combinación llega a la mitad de la tribu en 1200 ticks, así que
+`tick_50` y `velocidad` salen `null`: el umbral no se cruza, no es un cálculo
+roto. El contraste con/sin migración es plano salvo la semilla 42 y **no es
+pareado** (misma semilla diverge en la primera migración). Tabla completa,
+serie y límites en
+[`vault/01_PROYECTO/veredicto-garg-2021.md`](vault/01_PROYECTO/veredicto-garg-2021.md).
 
 Para volver a mirar esa partida sin simular:
 

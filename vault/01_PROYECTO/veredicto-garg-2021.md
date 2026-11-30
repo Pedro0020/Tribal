@@ -108,3 +108,53 @@ et al., ni que estos números sean una medición de redes humanas. Son la traza
 del mecanismo en el motor, reproducible con la semilla.
 
 Tests: `tests/test_red_garg.py`.
+
+## 6. Difusión: alcance y velocidad por la red (2026-11-30)
+
+`PAPER-004` midió la red pero no lo que la recorre. `DIFUSION` añade
+`resumen()["red"]["difusion"]`: cada `TICKS_MUESTREO=25` ticks anota cuántos
+vivos saben la habilidad del **primer nodo con habilidad** de la partida
+—orden `(tick, id)`— y cuántos vivos hay. De ahí salen `alcance_max`
+(portadores / población viva), `tick_primer_portador`, `tick_50` (primer tick
+con ≥50 % de vivos) y `velocidad` (portadores nuevos por 100 ticks entre el
+primer portador y el 50 %). Sin nodo con habilidad la serie está vacía y
+`alcance_max` es `null`, no `0.0`.
+
+**Límite de la medida.** Solo vale para las cinco combinaciones
+(`HABILIDAD_POR_NODO`): el resto del árbol es práctica situacional y
+`transmision.portadores` devuelve la población viva entera, así que no
+distingue difusión. `cazar` sirve a `turnos_de_vigilia` y `caceria_dirigida`:
+la serie es de la habilidad, no del nodo. La muestra cae en múltiplos de 25
+ticks, de modo que los hitos tienen esa resolución.
+
+Medición con 12 individuos, 1200 ticks, sin LLM, semillas 42/1/2. Con
+migración: `crisis=True, crisis_espacial=True, crisis_temporal=False`; sin
+migración: `migracion=False`.
+
+| Semilla | Régimen | Migraciones | Nodo seguido | Alcance máx. | `tick_50` | Velocidad | Serie (tick:portadores) |
+|---|---|---|---|---|---|---|---|
+| 42 | con migración | 3 | `turnos_de_vigilia` | 0.4000 | — | — | 25:1 · 500:3 · 825:5 · 1175:7 · 1200:8 |
+| 42 | sin migración | 0 | `turnos_de_vigilia` | 0.3333 | — | — | 25:1 · 500:3 · 825:5 · 1200:6 |
+| 1 | con migración | 2 | `cuchillo_al_fuego` | 0.0833 | — | — | 25:1 · … · 1200:1 |
+| 1 | sin migración | 0 | `cuchillo_al_fuego` | 0.0833 | — | — | 25:1 · … · 1200:1 |
+| 2 | con migración | 4 | `cuchillo_al_fuego` | 0.3125 | — | — | 25:1 · 400:2 · 475:4 · 850:5 · 1200:5 |
+| 2 | sin migración | 0 | `cuchillo_al_fuego` | 0.3125 | — | — | 25:1 · 400:2 · 475:4 · 850:5 · 1200:5 |
+
+Lectura honesta:
+
+- **Ningún nodo alcanza la mitad de la tribu en 1200 ticks** con los defaults
+  (`transmision_viva=false`). Por eso `tick_50` y `velocidad` salen `null` en
+  las seis corridas: no es un fallo del cálculo, es que el umbral no se cruza.
+  El alcance máximo va de 8.3 % (semilla 1) a 40 % (semilla 42 con migración).
+- **El contraste con/sin migración es plano** salvo la semilla 42, donde la
+  curva final difiere (0.4000 frente a 0.3333). No es un efecto atribuible: no
+  es una comparación pareada. Misma semilla es idéntica hasta la primera
+  migración y después el RNG diverge (`recursos._reubicar` consume `shuffle`).
+- **El cuello de botella es el número de portadores, no la densidad de
+  contactos.** La semilla 1 se queda en un solo portador 1200 ticks; la red
+  existe, pero la habilidad no se copia.
+- Los tres casos publicados son positivos porque el primer nodo con habilidad
+  aparece (ticks 13, 6 y 15). No hubo semilla sin nodo que publicar como
+  `null`; ese caso lo fija `tests/test_difusion.py`.
+
+Tests: `tests/test_difusion.py`.

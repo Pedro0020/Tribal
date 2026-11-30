@@ -2985,3 +2985,31 @@ UTF-8: test_conformidad_fuerza.py con mojibake count 0 (verificado leyendo bytes
 ```
 
 </details>
+
+## DIFUSION — Difusion de informacion por la red de interaccion
+
+- **Cerrada:** 2026-11-30
+- **Verificación:** ./init.sh en verde · 833 passed in 627.03s (0:10:27)
+- **Certeza del reviewer:** 0.9
+- **Cambios:** tribal/culture/difusion.py (nuevo: serie cada 25 ticks, alcance, tick_50, velocidad, persistencia); tribal/sim.py (_medir_difusion, resumen red.difusion); tests/test_difusion.py (nuevo, 10 tests); README.md; vault/01_PROYECTO/veredicto-garg-2021.md
+- **Decisiones:** La velocidad se publica n/a (sin 0.0) porque ningun nodo cruza el 50 % en 1200 ticks: es una no-medida declarada, no un cero. La comparacion con/sin migracion NO es pareada tras el primer shuffle y se dice; en seeds 1 y 2 el alcance es identico (plano) y se publica plano. El nodo elegido es el mismo en los dos brazos (verificado). El denominador es vivos del tick y esta declarado, para que una caida de poblacion no infle el alcance. La instrumentacion no consume azar: resumen sin difusion es byte-identico a HEAD. Dos mutaciones supervivientes de la ronda 1 (persistencia vacia, intervalo=1) se cerraron con tests que caen.
+- **Pendiente:** _(nada)_
+
+<details><summary>Evidencia</summary>
+
+```
+VEREDICTO REVIEWER (ronda 2): aprobado | Certeza: 0.9
+$ harness gate -> success=true, 833 passed | uv run pytest -q -> 1489 passed, 15 skipped (705 s)
+$ ruff + mypy -> limpios | test_divergencia + test_final -> verdes
+DIFUSION MEDIDA (semillas fijas, 12 ind., 1200 ticks, --llm off):
+  seed 42: alcance 0.4000 (turnos_de_vigilia) con migracion / 0.3333 sin migracion; tick_50 null
+  seed  1: 0.0833 (cuchillo_al_fuego) con / 0.0833 sin; tick_50 null
+  seed  2: 0.3125 (cuchillo_al_fuego) con / 0.3125 sin; tick_50 null
+  Ningun nodo cruza el 50 % en 1200 ticks -> velocidad n/a (no 0.0). Resultado plano en seeds 1 y 2, y se publica plano.
+  Nodo comparable entre brazos en las 6 corridas (verificado por el reviewer). Denominador = vivos del tick, declarado.
+  seed 42 difiere y se declara NO PAREADO (el RNG diverge en la primera migracion).
+INSTRUMENTACION INERTE: resumen() sin difusion byte-identico a HEAD con el muestreo apagado (1200 ticks, 3 migraciones).
+MUTACIONES: M1 muestreo, M2 null->0.0, M3 selector por maximo, M6 velocidad 0.0 sin tick_50, M4 persistencia vacia, M5 TICKS_MUESTREO=1/1000 y FIFO sin tope -> TODAS caen.
+```
+
+</details>

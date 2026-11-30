@@ -30,9 +30,18 @@ from tribal.core.modelos import (
     TipoTile,
 )
 from tribal.culture import beneficios as modulo_beneficios
+from tribal.culture import (
+    difusion,
+    lenguaje,
+    novedad,
+    ramas,
+    social,
+    tradiciones,
+    transmision,
+    trayectoria,
+)
 from tribal.culture import efecto as modulo_efecto
 from tribal.culture import era as modulo_era
-from tribal.culture import lenguaje, novedad, ramas, social, tradiciones, transmision, trayectoria
 from tribal.culture import propuestas as modulo_propuestas
 from tribal.culture import relato as modulo_relato
 from tribal.culture.arbol import Nodo
@@ -231,6 +240,10 @@ class Simulacion:
         #: sistema que dejó de producir novedad puede seguir teniendo un grafo
         #: grande.
         self.trayectoria = trayectoria.Trayectoria()
+        #: Difusión (Garg et al., 2021): cuántos vivos saben la habilidad del
+        #: primer nodo con habilidad y en cuántos ticks llega a la mitad. Solo
+        #: lectura: se muestrea cada `difusion.TICKS_MUESTREO` sin azar.
+        self.difusion = difusion.Difusion()
         #: Fidelidad de la transmisión por evento y canal (Lewis & Laland, 2012):
         #: cada intento de enseñar o imitar deja su resultado. Viaja con la
         #: partida guardada para que reanudar no reinicie la cuenta.
@@ -558,6 +571,7 @@ class Simulacion:
         tradiciones.sostener(self.grafo, self.mundo.tick)
         self._reproducir()
         self._medir_red()
+        self._medir_difusion()
         self.agrupamiento_max = max(self.agrupamiento_max, self._junto_al_agua())
         self._pedir_era_si_toca()
 
@@ -696,6 +710,9 @@ class Simulacion:
             # partida para que reanudar 300 + 300 dé la misma trayectoria que
             # 600 seguidos, incluido el acumulado de patrones nuevos.
             "trayectoria": self.trayectoria.a_contadores(),
+            # Clave nueva desde DIFUSION: la serie viaja con la partida para que
+            # reanudar no reinicie el alcance ni la velocidad.
+            "difusion": self.difusion.a_contadores(),
         }
 
     def _aplicar_contadores(self, datos: dict[str, Any]) -> None:
@@ -847,6 +864,9 @@ class Simulacion:
         # Clave nueva desde PAPER-013: una partida guardada antes arranca con la
         # serie vacía y su primer tramo sin datos, como una partida nueva.
         self.trayectoria = trayectoria.Trayectoria.desde_contadores(datos.get("trayectoria"))
+        # Clave nueva desde DIFUSION: una partida guardada antes arranca con la
+        # serie vacía, que es justo lo que publica «sin nodo con habilidad».
+        self.difusion = difusion.Difusion.desde_contadores(datos.get("difusion"))
 
     @classmethod
     def reanudar(
@@ -1645,6 +1665,18 @@ class Simulacion:
             self._ticks_densidad += 1
         self._hetero_suma += _heterogeneidad_parches(self.mundo)
 
+    def _medir_difusion(self) -> None:
+        """Anota la difusión del primer nodo con habilidad cada `TICKS_MUESTREO`.
+
+        Muestrea después de la red y de la reproducción, sobre las posiciones y
+        habilidades ya resueltas del tick. Es solo lectura: no consume azar ni
+        cambia el estado, así que la trayectoria de la partida no depende de que
+        esta instrumentación esté encendida.
+        """
+        if not self.difusion.toca(self.mundo.tick):
+            return
+        self.difusion.observar(self.grafo, self.mundo, self.mundo.tick)
+
     def _medir_novedad(self) -> None:
         """Novedad del estado actual frente al archivo de formas anteriores.
 
@@ -2395,6 +2427,10 @@ class Simulacion:
                 "heterogeneidad": (
                     round(self._hetero_suma / self._ticks_red, 4) if self._ticks_red else None
                 ),
+                #: Difusión (Garg et al., 2021): alcance, primer portador, tick
+                #: al 50 % y velocidad del primer nodo con habilidad. Vacío y
+                #: `alcance_max=None` si la partida no descubrió ninguno.
+                "difusion": self.difusion.a_json(),
             },
             #: Crisis separadas (Deffner et al., 2020): cada eje con sus ticks y
             #: las migraciones, que son la medida de la espacial. La temporal no
