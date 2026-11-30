@@ -1,10 +1,10 @@
 # 🏹 Tribal
 
 ![Python](https://img.shields.io/badge/Python-3.12+-blue?logo=python&logoColor=white)
-![Version](https://img.shields.io/badge/Version-0.1.74-green)
+![Version](https://img.shields.io/badge/Version-0.1.75-green)
 ![Author](https://img.shields.io/badge/Author-Pedro0020-blueviolet)
 
-**Versión:** 0.1.74
+**Versión:** 0.1.75
 
 > Una banda de homínidos despierta en un mundo hostil sin nada y, generación tras generación, **la civilización aparece sola**.
 
@@ -1835,7 +1835,8 @@ lo que hizo, no lo que es.
 `resumen()["transmision"]` mide la fidelidad de la transmisión **por evento**,
 con la división de Lewis & Laland (2012). `canales` separa `ensenanza` de
 `imitacion` y cada uno publica `integro`, `degradado`, `perdido`, `eventos`,
-`fidelidad` y `perdida`; `por_rasgo` lleva el mismo desglose por habilidad o
+`fidelidad` y `perdida`; sin eventos no hay denominador y las dos tasas salen
+`null` (n/a), nunca `0.0`. `por_rasgo` lleva el mismo desglose por habilidad o
 nodo y `ultimos` guarda los 40 eventos más recientes con emisor y receptor. Una
 copia es `degradada` cuando el conformista imita un nodo sin saber la habilidad
 que lo sostiene. `genealogia` separa los nodos activos por `invencion` (sin
@@ -1851,6 +1852,37 @@ a la mitad, la sed sube un 25 % para todos y los divergentes intentan cruces;
 `sequia_ticks` limita la sequía a esos ticks (`0` = toda la partida). **Sin
 crisis no hay intentos ni nodos `combinacion`**: en calma prospera la tradición,
 y el motor no gasta ticks en experimentar.
+
+**TRANSMISION-VIVA** (`--transmision-viva`, apagada por defecto) enciende en
+calma las dos piezas que faltaban. Sin crisis no había habilidad que enseñar:
+todo vivo nace solo con `recolectar` y las combinaciones, la única otra vía,
+exigen sequía. Con el flag, quien descubre un nodo aprende el oficio de su rama
+—`HABILIDAD_POR_FAMILIA`— y quien ve a un vecino practicarlo (tallar, frotar
+madera, hablar, cuidar, pintar) puede imitarlo, no solo quien lo ve comer.
+Apagado (`--no-transmision-viva`, el default) no mueve ninguna trayectoria ni
+cifra publicada.
+
+Medido en calma (sin `--crisis`), `--llm off`, 1200 ticks, seeds 1-3
+(2026-11-30):
+
+```bash
+uv run python -m tribal run --headless --ticks 1200 --seed N --llm off \
+  --db data/viva.db --fresh --transmision-viva --json
+```
+
+| seed | enseñanza flag off | enseñanza flag on | imitación flag off | imitación flag on | imitación de habilidad flag on |
+|------|--------------------|-------------------|--------------------|-------------------|--------------------------------|
+| 1 | 0 / n/a | 106 / 0.368 | 12206 / 1.000 | 16027 / 0.999 | 22 (4 íntegras, 18 perdidas) |
+| 2 | 0 / n/a | 105 / 0.267 | 19122 / 1.000 | 17638 / 0.999 | 15 (5, 10) |
+| 3 | 0 / n/a |  48 / 0.354 |   704 / 1.000 |  8693 / 1.000 |  6 (2, 4) |
+
+El cambio de **fidelidad** es el de la enseñanza: con el flag apagado no hay
+denominador (n/a, no 0.0); con el flag, 0.368 / 0.267 / 0.354. En la imitación
+no cambia la lectura: **aparece el canal de habilidad** (0 → 22 / 15 / 6
+eventos); la fidelidad del canal de imitación sigue en ~0.999 porque el grueso
+son copias de nodo. El mecanismo es de la calma: en crisis la transmisión ya
+tenía sus dos fuentes y el guard `_en_crisis()` lo deja intacto (`test_divergencia`
+(1,1) y el bloque de 8 eventos / 0.375).
 
 La **reproducción** no subvenciona la crisis: el umbral es el mismo en calma y
 en sequía (65 de energía) y la cría nace con 50 que paga la madre —y nunca más

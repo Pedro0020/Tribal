@@ -1655,8 +1655,11 @@
         "la fidelidad publicada cambia por ello y el antes/despues se documenta",
         "determinismo por semilla intacto"
       ],
-      "status": "pending",
-      "depends_on": []
+      "status": "done",
+      "depends_on": [],
+      "started": "2026-11-29",
+      "review_rounds": 1,
+      "closed": "2026-11-30"
     },
     {
       "id": "CONFORMIDAD",

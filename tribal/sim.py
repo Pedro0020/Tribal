@@ -1998,11 +1998,36 @@ class Simulacion:
                     resultado="integro" if fiel else "degradado",
                     tick=self.mundo.tick,
                 )
+        # Ver practicar un oficio es lo que lo transmite: quien mira a un
+        # vecino tallar, frotar madera, hablar, cuidar o pintar puede copiar el
+        # oficio de esa rama aunque nadie esté comiendo. Sin esto la imitación de
+        # habilidad solo existía pegada a `comer` y en calma no había canal.
+        #
+        # TRANSMISION-VIVA nace apagada: encendida solo en calma, porque en
+        # crisis la transmisión ya tiene sus dos fuentes (las combinaciones
+        # reparten habilidad y `comer` imita), y añadir ahí tiradas nuevas
+        # desplazaba la medición de crisis publicada (PAPER-001: 8 eventos,
+        # fidelidad 0.375) y la puerta de extinciones de `test_divergencia`.
+        oficio = modulo_beneficios.HABILIDAD_POR_FAMILIA.get(rama)
+        viva = self.config.transmision_viva and not self._en_crisis()
+        if (
+            viva
+            and self.config.imitacion
+            and oficio is not None
+            and individuo.habilidades.sabe(oficio)
+        ):
+            acciones._imitar(individuo, oficio, self.mundo, self.transmision)
         if not descubrir:
             return False
         nodo = self.grafo.avanzar(rama, autor=individuo.id, tick=self.mundo.tick)
         if nodo is None:
             return False
+        # Descubrir una técnica enseña su oficio a quien la descubrió: es la
+        # única fuente de heterogeneidad en calma, porque sin crisis no hay
+        # combinaciones que repartan habilidades. Con ella hay algo que enseñar
+        # y que imitar; sin ella el canal nace seco.
+        if viva and oficio is not None:
+            individuo.habilidades.aprender(oficio)
         # Hito narrativo: ser el primero de la tribu en un escalón de la rama
         # —el primer fuego, la primera palabra, el primer líder— (concepto §10b).
         self._premiar(individuo, "primer_nodo")

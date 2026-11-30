@@ -199,24 +199,37 @@ class Registro:
         return tuple(self._ultimos)
 
     def fidelidad(self, canal: Canal) -> float:
-        """Fracción de eventos en que el rasgo llegó íntegro (0.0 sin eventos)."""
+        """Fracción de eventos en que el rasgo llegó íntegro (0.0 sin eventos).
+
+        Sin eventos no hay denominador: `a_json` publica `None` (n/a) en vez de
+        este 0.0, que solo vale para operar, no para publicar.
+        """
         total = self.eventos(canal)
         return self.cuenta[canal]["integro"] / total if total else 0.0
 
     def perdida(self, canal: Canal) -> float:
-        """Fracción de eventos en que el rasgo no llegó (0.0 sin eventos)."""
+        """Fracción de eventos en que el rasgo no llegó (0.0 sin eventos).
+
+        Igual que `fidelidad`: sin eventos el informe publica `None`, no 0.0.
+        """
         total = self.eventos(canal)
         return self.cuenta[canal]["perdido"] / total if total else 0.0
 
     def a_json(self) -> dict[str, Any]:
-        """Agregados por canal con sus tasas, por rasgo y los últimos eventos."""
+        """Agregados por canal con sus tasas, por rasgo y los últimos eventos.
+
+        Una tasa sin denominador no se publica como 0.0: `fidelidad` y
+        `perdida` salen `None` (n/a) cuando el canal no tiene eventos.
+        """
         canales = {}
         for canal in CANALES:
+            eventos = self.eventos(canal)
+            con_denominador = eventos > 0
             canales[canal] = {
                 **self.cuenta[canal],
-                "eventos": self.eventos(canal),
-                "fidelidad": round(self.fidelidad(canal), 3),
-                "perdida": round(self.perdida(canal), 3),
+                "eventos": eventos,
+                "fidelidad": round(self.fidelidad(canal), 3) if con_denominador else None,
+                "perdida": round(self.perdida(canal), 3) if con_denominador else None,
             }
         return {
             "canales": canales,

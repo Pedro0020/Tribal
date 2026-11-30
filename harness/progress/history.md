@@ -2928,3 +2928,31 @@ LLM HTTP REAL (--canal llm --llm http --seeds 1-3 --ticks 1200 --fps 60 --timeou
 ```
 
 </details>
+
+## TRANSMISION-VIVA — Que ensenanza e imitacion ocurran fuera de la crisis
+
+- **Cerrada:** 2026-11-30
+- **Verificación:** ./init.sh en verde · 823 passed in 656.06s (0:10:56)
+- **Certeza del reviewer:** 0.9
+- **Cambios:** tribal/config.py (transmision_viva=False); tribal/cli.py (--transmision-viva); tribal/sim.py (_practicar: aprender oficio de rama + imitar practica, tras el flag y fuera de crisis); tribal/culture/transmision.py (fidelidad null sin eventos); tests/test_transmision_viva.py (nuevo, 6 tests); tests/test_config.py; README.md; vault/01_PROYECTO/veredicto-lewis-laland-2012.md
+- **Decisiones:** Nace inerte por defecto (transmision_viva=False) porque con el flag encendido por defecto movia tres anclas ajenas: Wu-2025 seed 42 pasaba de 106/106 con apagado en tick 1711 a 104/104 sin apagado, habilidades_distintas==1 y F1 reparto (0,3)->(1,3). Restaurar esas anclas en vez de adaptarlas fue el motivo del rechazo anterior. Con el flag, la ensenanza sin crisis pasa de 0 eventos a 0.27-0.37 de fidelidad y la imitacion de habilidad aparece (22/15/6); el 0.999 de imitacion NO se presenta como cambio de fidelidad. Sin eventos se publica n/a (null), no 0.0.
+- **Pendiente:** _(nada)_
+
+<details><summary>Evidencia</summary>
+
+```
+VEREDICTO REVIEWER (ronda 2): aprobado | Certeza: 0.9
+$ harness gate -> success=true, 823 passed | uv run pytest -q -> 1479 passed, 15 skipped
+$ ruff + mypy -> limpios | 5 mutaciones propias + 4 del implementer: todas detectadas
+FLAG OFF = HEAD EXACTO: report memoria --seed 42 --ticks 2000 -> 106/106 y sustitucion:tradicion_roles_1 apagado en tick 1711
+  los tres tests restaurados (test_paper_wu_2025 seed 42, test_habilidades == 1, test_puerta_f1 (0,3)) tienen git diff --numstat VACIO
+FLAG ON (calma, --llm off, seeds 1-3, 1200 ticks):
+  ensenanza: 106 eventos / 0.368 ; 105 / 0.267 ; 48 / 0.354   (antes: 0 eventos, fidelidad n/a)
+  imitacion de habilidad: 22 / 15 / 6 eventos (antes: 0)
+  canales: 39/0/67 ; 28/0/77 ; 17/0/31 (integro/degradado/perdido)
+SIN DENOMINADOR = n/a: fidelidad:null y perdida:null con 0 eventos, un solo punto de emision (transmision.a_json); README y vault dicen n/a
+CRISIS INTACTA con flag ON: 8 eventos / 0.375 (3/0/5), test_divergencia (1,1)
+LECTURA: no se publica el 0.999 de imitacion como cambia
+```
+
+</details>

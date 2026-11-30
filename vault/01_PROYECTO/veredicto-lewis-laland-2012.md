@@ -78,10 +78,37 @@ sostiene: es la fidelidad baja del paper, medida a nivel de nodo.
 
 Con `--crisis` y semilla fija, la partida deja ver pérdida y supervivencia
 reproducibles: con `seed=1`, 900 ticks, el canal de enseñanza publica
-`fidelidad 0.6` / `perdida 0.4` (5 eventos) y el de imitación registra copias
-`degradadas`; la genealogía separa las combinaciones de las invenciones y los
-refinamientos y conserva los padres de cada cruce. `tests/test_transmision_fidelidad.py`
-fija esas cifras: misma semilla, mismo resultado.
+`fidelidad 0.375` / `perdida 0.625` (8 eventos: 3 íntegros, 5 perdidos) y el de
+imitación registra copias `degradadas`; la genealogía separa las combinaciones de
+las invenciones y los refinamientos y conserva los padres de cada cruce.
+`tests/test_transmision_fidelidad.py` fija esas cifras: misma semilla, mismo
+resultado.
+
+La cifra anterior de esta nota —`fidelidad 0.6` / `perdida 0.4`, 5 eventos, con
+`seed=1`, 900 ticks, `--crisis`— era la medición de PAPER-001 y quedó obsoleta:
+PAPER-007 (copia de memoria por mayoría) cambió a quién enseña y en qué orden.
+Se conserva como referencia de la medición anterior, no como valor vigente.
+
+**En calma también hay canal cuando se enciende** (TRANSMISION-VIVA,
+`--transmision-viva`, apagada por defecto; sin `--crisis`, `--llm off`, 1200
+ticks, 2026-11-30). Con el flag apagado la medición era 0 eventos de enseñanza
+(sin
+denominador: n/a, no 0.0) y la imitación solo copiaba nodos situacionales
+(fidelidad 1.0, 0 de habilidad). Con el flag, el oficio que reparte el
+descubrimiento da algo que enseñar e imitar:
+
+| seed | enseñanza flag off | enseñanza flag on | imitación flag off | imitación flag on | imitación de habilidad flag on |
+|------|--------------------|-------------------|--------------------|-------------------|--------------------------------|
+| 1 | 0 / n/a | 106 / 0.368 | 12206 / 1.000 | 16027 / 0.999 | 22 |
+| 2 | 0 / n/a | 105 / 0.267 | 19122 / 1.000 | 17638 / 0.999 | 15 |
+| 3 | 0 / n/a |  48 / 0.354 |   704 / 1.000 |  8693 / 1.000 |  6 |
+
+El cambio de fidelidad es el de la **enseñanza** (n/a → 0.368 / 0.267 / 0.354).
+En la imitación no cambia la fidelidad: **aparece el canal de habilidad**
+(0 → 22 / 15 / 6 eventos) sobre un canal que ya era ~1.0. `tests/test_transmision_viva.py`
+ancla el bloque de la semilla 1 y que la imitación de habilidad existe;
+`test_divergencia` y el bloque de crisis de `test_transmision_fidelidad` siguen
+intactos porque el mecanismo es de calma y el flag está apagado por defecto.
 
 Lo que **no** se puede afirmar: que Tribal reproduzca el modelo de Lewis y
 Laland, ni que la pérdida medida sea la de una cultura paleolítica real.

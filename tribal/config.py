@@ -109,6 +109,11 @@ class SimConfig:
     #: Apagada por defecto: encenderla cambia la trayectoria de las corridas de
     #: crisis y F1/F2, así que se mide como un brazo más, no como el default.
     necesidad_social: bool = False
+    #: Transmisión viva (TRANSMISION-VIVA): en calma, quien descubre un nodo
+    #: aprende el oficio de su rama y quien ve practicarlo lo puede imitar.
+    #: Apagada por defecto: encendida cambia la trayectoria de las corridas de
+    #: calma (memoria, F1, habilidades), así que se mide como un brazo más.
+    transmision_viva: bool = False
     #: Canales culturales que la ablación (ABLACION-001) apaga de uno en uno.
     #: Nacen encendidos: `True` es el comportamiento de siempre. Apagar uno
     #: quita el mecanismo entero —no un multiplicador cosmético— para medir si
@@ -246,6 +251,11 @@ def validar(config: SimConfig, origen: str = "config") -> None:
         raise ValueError(
             f"{origen}: necesidad_social debe ser true o false "
             f"(recibido {config.necesidad_social!r})"
+        )
+    if not isinstance(config.transmision_viva, bool):
+        raise ValueError(
+            f"{origen}: transmision_viva debe ser true o false "
+            f"(recibido {config.transmision_viva!r})"
         )
     for nombre in ("ensenanza", "imitacion", "combinacion", "interaccion", "persona", "relato"):
         valor = getattr(config, nombre)

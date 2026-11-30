@@ -143,6 +143,14 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Sequía (concepto §13): menos agua y bayas, más sed y más intentos divergentes.",
     )
+    run.add_argument(
+        "--transmision-viva",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help="Transmisión viva (TRANSMISION-VIVA): en calma, descubrir un nodo enseña el "
+        "oficio de su rama y verlo practicar permite imitarlo. `--no-transmision-viva` "
+        "(default) no mueve ninguna trayectoria.",
+    )
     run.add_argument("--headless", action="store_true", help="Sin ventana.")
     run.add_argument("--json", action="store_true", help="Resumen como un único objeto JSON.")
     run.add_argument(
@@ -1140,7 +1148,15 @@ def _run(args: argparse.Namespace) -> int:
             sincrona=args.llm_sincrono,
         )
 
-    config = replace(base, seed=seed, individuos=individuos, crisis=base.crisis or args.crisis)
+    config = replace(
+        base,
+        seed=seed,
+        individuos=individuos,
+        crisis=base.crisis or args.crisis,
+        transmision_viva=(
+            base.transmision_viva if args.transmision_viva is None else args.transmision_viva
+        ),
+    )
     try:
         simulacion = run_sim(
             args.ticks,

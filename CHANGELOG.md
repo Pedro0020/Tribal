@@ -8,6 +8,12 @@ añade aquí una entrada por cada feature cerrada del arnés.
 
 ---
 
+## [Unreleased] — 2026-11-30
+
+### Añadido
+
+- ensenanza e imitacion vivas fuera de la crisis, opt-in (TRANSMISION-VIVA)
+
 ## [Unreleased] — 2026-11-29
 
 ### Añadido

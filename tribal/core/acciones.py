@@ -516,6 +516,12 @@ def _imitar(
 ) -> None:
     """Quien ve usar una habilidad puede copiarla (concepto §3).
 
+    Se llama al comer (quien ve comer copia `recolectar`/`cazar`) y, con
+    `transmision_viva` encendida, al practicar cualquier verbo de una rama en
+    calma (quien ve tallar, frotar, hablar, cuidar o pintar copia el oficio de
+    esa rama): así la imitación de habilidad no depende de que haya crisis ni
+    de que alguien coma.
+
     Con más de un practicante de la misma habilidad a la vista del observador,
     el modelo se elige por **prestigio** (desempata la cercanía y luego el id):
     es el estado propio de `agents.prestigio`, no la saliencia. Con uno solo, la
