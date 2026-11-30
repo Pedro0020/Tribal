@@ -252,11 +252,12 @@ def _buscar_comida(individuo: Individuo, mundo: Mundo) -> tuple[tuple[float, flo
     # posición ni la del vecino con más energía (conformidad, no prestigio). Si
     # el parche migró, el viaje lleva a una zona agotada; ese es el coste de
     # copiar información vieja.
-    referente = _referente_mayoritario(mundo, individuo)
+    referente, margen = _mayoria(mundo, individuo)
     if referente is not None and referente.ultimo_recurso is not None:
         destino = referente.ultimo_recurso
         if recursos.distancia(individuo.x, individuo.y, destino[0], destino[1]) > TOLERANCIA_PASEO:
             _copiar_memoria(individuo, referente, mundo)
+            mundo.margenes_copia.append(margen)
             return destino, False
     vecino = _mas_cercano(mundo, individuo)
     if vecino is not None:
@@ -328,7 +329,17 @@ def _memoria_vigente(mundo: Mundo, individuo: Individuo) -> bool:
 
 
 def _referente_mayoritario(mundo: Mundo, individuo: Individuo) -> Individuo | None:
-    """El vecino cuya memoria comparte la mayoría del grupo; empata por energía.
+    """El vecino cuya memoria comparte la mayoría del grupo; empata por energía."""
+    return _mayoria(mundo, individuo)[0]
+
+
+def _mayoria(mundo: Mundo, individuo: Individuo) -> tuple[Individuo | None, int]:
+    """El referente mayoritario y el margen con que ganó (0 si hubo empate).
+
+    El margen es el tamaño del grupo mayoritario menos el del segundo grupo,
+    medido en el momento de la copia: es la fuerza de la conformidad. No
+    interviene en la decisión —que sigue siendo la misma de siempre— ni consume
+    azar; solo se devuelve para poder publicarlo.
 
     Conformidad mínima (Morgan et al., 2022): se copia **lo que hace la
     mayoría**, no al vecino más prestigioso. El grupo se agrupa por el parche
@@ -351,7 +362,7 @@ def _referente_mayoritario(mundo: Mundo, individuo: Individuo) -> Individuo | No
             continue
         candidatos.append((distancia, otro))
     if not candidatos:
-        return None
+        return None, 0
     # La conformidad no copia a ciegas una memoria caducada si hay algo mejor:
     # primero la mayoría entre las memorias todavía fiables; solo si ninguna lo
     # es se recurre al conjunto completo (el criterio de siempre para ese caso).
@@ -365,14 +376,18 @@ def _referente_mayoritario(mundo: Mundo, individuo: Individuo) -> Individuo | No
     grupos: dict[int | None, list[tuple[float, Individuo]]] = {}
     for par in candidatos:
         grupos.setdefault(par[1].ultimo_parche, []).append(par)
-    tamano = max(len(vecinos) for vecinos in grupos.values())
+    tamanos = sorted((len(vecinos) for vecinos in grupos.values()), reverse=True)
+    margen = tamanos[0] - (tamanos[1] if len(tamanos) > 1 else 0)
+    tamano = tamanos[0]
     mayoritarios = [vecinos for vecinos in grupos.values() if len(vecinos) == tamano]
     vecinos = min(mayoritarios, key=lambda grupo: min(par[1].id for par in grupo))
     if len(mayoritarios) > 1:
         # Empate entre memorias: manda el criterio de siempre, no un desempate
         # por cercanía que no representa a ninguna mayoría.
         vecinos = [par for grupo in mayoritarios for par in grupo]
-    return max(vecinos, key=lambda par: (par[1].necesidades.energia, -par[0], -par[1].id))[1]
+    return max(vecinos, key=lambda par: (par[1].necesidades.energia, -par[0], -par[1].id))[
+        1
+    ], margen
 
 
 def _destino_explorar(mundo: Mundo, individuo: Individuo) -> tuple[float, float] | None:

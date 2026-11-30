@@ -204,6 +204,9 @@ def test_el_resumen_publica_copia_social_experimentacion_y_cambio_ambiental() ->
         "experimentacion_individual",
         "cambio_ambiental",
         "obsoletas_no_superan_experimentacion",
+        # CONFORMIDAD (2026-11-30): la fuerza de la mayoría se publica aparte,
+        # al lado de las copias; es la única clave añadida a propósito.
+        "fuerza_mayoria",
     }
     assert conformidad["copia_social"] == {"eventos": 0, "utiles": 0, "obsoletas": 0}
     assert conformidad["experimentacion_individual"] == {

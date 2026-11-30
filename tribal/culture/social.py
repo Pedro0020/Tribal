@@ -37,6 +37,11 @@ class RegistroSocial:
         self.utiles = 0
         self.tras_migracion = 0
         self.experiencia_demostradores = 0
+        #: Fuerza de la mayoría en el momento de copiar: copias con un grupo
+        #: estrictamente mayoritario, copias en empate y suma de los márgenes.
+        self.estrictas = 0
+        self.empates = 0
+        self.margen_suma = 0
 
     def anotar(
         self,
@@ -52,6 +57,35 @@ class RegistroSocial:
         self.experiencia_demostradores += experiencia
         if tras_migracion:
             self.tras_migracion += copias
+
+    def anotar_margenes(self, margenes: list[int]) -> None:
+        """Suma la fuerza de las mayorías copiadas este tick.
+
+        Un margen de 0 es un empate entre memorias; positivo, un grupo
+        estrictamente mayoritario. No hay margen negativo: el que se copia es
+        siempre el mayoritario (o el desempate por energía si hay empate).
+        """
+        for margen in margenes:
+            if margen > 0:
+                self.estrictas += 1
+            else:
+                self.empates += 1
+            self.margen_suma += margen
+
+    def a_json_fuerza(self) -> dict[str, Any]:
+        """Fuerza de la conformidad: cómo de mayoritaria era la copia.
+
+        `pct_mayoria_estricta` y `margen_medio` no tienen denominador sin
+        eventos: salen `None` («no disponible»), nunca 0.0, que parecería una
+        medición de fuerza nula.
+        """
+        eventos = self.estrictas + self.empates
+        return {
+            "eventos_con_mayoria_estricta": self.estrictas,
+            "eventos_con_empate": self.empates,
+            "margen_medio": round(self.margen_suma / eventos, 3) if eventos else None,
+            "pct_mayoria_estricta": round(self.estrictas / eventos, 3) if eventos else None,
+        }
 
     def fiabilidad(self) -> float:
         """Fracción de copias con información vigente (0.0 sin copias)."""
@@ -84,6 +118,9 @@ class RegistroSocial:
             "utiles": self.utiles,
             "tras_migracion": self.tras_migracion,
             "experiencia_demostradores": self.experiencia_demostradores,
+            "estrictas": self.estrictas,
+            "empates": self.empates,
+            "margen_suma": self.margen_suma,
         }
 
     @classmethod
@@ -96,4 +133,7 @@ class RegistroSocial:
         registro.utiles = int(datos.get("utiles", 0))
         registro.tras_migracion = int(datos.get("tras_migracion", 0))
         registro.experiencia_demostradores = int(datos.get("experiencia_demostradores", 0))
+        registro.estrictas = int(datos.get("estrictas", 0))
+        registro.empates = int(datos.get("empates", 0))
+        registro.margen_suma = int(datos.get("margen_suma", 0))
         return registro

@@ -2956,3 +2956,32 @@ LECTURA: no se publica el 0.999 de imitacion como cambia
 ```
 
 </details>
+
+## CONFORMIDAD — Conformidad social y su cambio tras migrar
+
+- **Cerrada:** 2026-11-30
+- **Verificación:** ./init.sh en verde · 826 passed in 637.83s (0:10:37)
+- **Certeza del reviewer:** 0.93
+- **Cambios:** tribal/agents/instinto.py (_mayoria: referente + margen); tribal/culture/social.py (estrictas, empates, margen_suma, a_json_fuerza); tribal/sim.py (margenes_copia, resumen conformidad.fuerza_mayoria); tests/test_conformidad_fuerza.py (nuevo); tests/test_cli_run.py; README.md; vault/01_PROYECTO/veredicto-deffner-2020.md
+- **Decisiones:** El resultado se publica como NO SEPARABLE, no como subida: sin migracion no hay copias (0) pero el flujo RNG diverge (sin shuffle) y el control no es apareado, asi que no se puede atribuir ni descartar el efecto del sitio. La fuerza 'antes' no existe (0 copias en 600 ticks) y se publica null, nunca 0.0. n pequeno (4/29/13) visible junto al porcentaje; el test fija estrictas/empates/margen/copias, no solo el porcentaje. La metrica no consume azar: resumen() sin fuerza_mayoria es byte-identico a HEAD.
+- **Pendiente:** _(nada)_
+
+<details><summary>Evidencia</summary>
+
+```
+VEREDICTO REVIEWER (ronda 2): aprobado | Certeza: 0.93
+$ harness gate -> success=true, 826 passed in 629.95s | uv run pytest -q -> 1482 passed, 15 skipped
+$ ruff + format + mypy -> limpios | test_divergencia + test_final -> 35 passed
+MECANISMO INTACTO: resumen() SIN fuerza_mayoria es BYTE-IDENTICO a HEAD 8e58211 en worktree (semillas 1, 2, 42)
+FUERZA MEDIDA (semilla fija, --llm off, 1200 ticks):
+  seed 42 migra: 4 copias, 0 empates, pct_mayoria_estricta 1.000, margen 3.250, ticks_tras 244
+  seed  1 migra: 29 copias, 0 empates, 1.000, 3.276, 204
+  seed  2 migra: 13 copias, 2 empates, 0.846, 3.000, 881
+  control sin migracion (3 semillas): 0 copias, margen_medio null
+ANTES = null: la memoria solo envejece al moverse el parche; en 600 ticks previos hay 0 copias. Se publica null, no 0.0.
+NO SEPARABLE: el control no permite atribuir NI descartar el efecto del sitio (sin shuffle el RNG diverge; no es apareado). Una sola direccion causal en README, vault e informe.
+MUTACIONES: margen constante -> 3 tests; contador desconectado -> 2; null->0.0 -> control. Todas caen.
+UTF-8: test_conformidad_fuerza.py con mojibake count 0 (verificado leyendo bytes).
+```
+
+</details>

@@ -12,6 +12,7 @@ añade aquí una entrada por cada feature cerrada del arnés.
 
 ### Añadido
 
+- fuerza de conformidad por mayoria medida antes y despues de migrar (CONFORMIDAD)
 - ensenanza e imitacion vivas fuera de la crisis, opt-in (TRANSMISION-VIVA)
 
 ## [Unreleased] — 2026-11-29

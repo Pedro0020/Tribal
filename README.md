@@ -1,10 +1,10 @@
 # 🏹 Tribal
 
 ![Python](https://img.shields.io/badge/Python-3.12+-blue?logo=python&logoColor=white)
-![Version](https://img.shields.io/badge/Version-0.1.75-green)
+![Version](https://img.shields.io/badge/Version-0.1.76-green)
 ![Author](https://img.shields.io/badge/Author-Pedro0020-blueviolet)
 
-**Versión:** 0.1.75
+**Versión:** 0.1.76
 
 > Una banda de homínidos despierta en un mundo hostil sin nada y, generación tras generación, **la civilización aparece sola**.
 
@@ -2198,6 +2198,37 @@ experimentos; el escenario controlado del test —cuatro conformistas copiando u
 parche vacío y un divergente explorando— da 4 copias obsoletas frente a 1
 exploración, que es el bloqueo conformista del paper
 (`vault/01_PROYECTO/veredicto-morgan-2022.md`).
+
+**La fuerza de la conformidad se publica aparte, antes y después de migrar
+(CONFORMIDAD, 2026-11-30).** `resumen()["conformidad"]["fuerza_mayoria"]`
+publica cuántas copias tenían un grupo **estrictamente mayoritario**
+(`eventos_con_mayoria_estricta`), cuántas fueron un empate
+(`eventos_con_empate`), el `margen_medio` (tamaño del grupo mayoritario menos el
+segundo en el momento de copiar) y `pct_mayoria_estricta`. Sin eventos, el
+porcentaje y el margen salen `null`, no `0.0`. La medida no decide nada: el
+margen ya se calculaba para elegir y antes se tiraba; no consume azar. Con
+`--llm off`, 12 individuos, 1200 ticks y `ticks_migracion=600`, la misma semilla
+con migración (`crisis_espacial=true`, `crisis_temporal=false`) y su control
+(`migracion=false`):
+
+| Semilla | Brazo | Copias | Fuera migr. | Tras migr. | Estrictas | Empates | % estricta | Margen medio | Ticks tras |
+|---|---|---|---|---|---|---|---|---|---|
+| 42 | migra | 4 | 0.0 | 0.0164 | 4 | 0 | 1.000 | 3.250 | 244 |
+| 42 | control | 0 | 0.0 | — | 0 | 0 | — | — | 0 |
+| 1 | migra | 29 | 0.0 | 0.1422 | 29 | 0 | 1.000 | 3.276 | 204 |
+| 1 | control | 0 | 0.0 | — | 0 | 0 | — | — | 0 |
+| 2 | migra | 13 | 0.0 | 0.0148 | 11 | 2 | 0.846 | 3.000 | 881 |
+| 2 | control | 0 | 0.0 | — | 0 | 0 | — | — | 0 |
+
+`—` es `null`. El resultado es el observado: **no hay copias antes de migrar**
+(la memoria solo se vuelve obsoleta cuando el parche se mueve), así que la
+fuerza «antes» no existe (0 copias en 600 ticks) y se publica `null`; tras
+migrar, las tres semillas copian con mayoría estricta (0.846–1.000). El control
+no permite atribuir **ni descartar** el efecto del sitio: sin migración no hay
+copias, pero el flujo RNG diverge (sin `shuffle`) y no es un contrafactual
+apareado. No se puede separar el efecto del sitio del de la trayectoria
+distinta; se declara. Test:
+`tests/test_conformidad_fuerza.py`.
 
 ```
 seed | div% c->x | nac_div c/x | S_fec c/x | S_via c/x | desc/d c/x | desc/c c/x | imit/desc c/x | long_d c/x | long_c c/x | media c/x | sigma c/x | nac c/x | nodos c/x | pob c/x | ext

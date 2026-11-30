@@ -1671,8 +1671,11 @@
         "si sube, se demuestra que no es artefacto del cambio de sitio (misma semilla sin migrar)",
         "test con semilla que fija el comportamiento observado"
       ],
-      "status": "pending",
-      "depends_on": []
+      "status": "done",
+      "depends_on": [],
+      "started": "2026-11-30",
+      "review_rounds": 1,
+      "closed": "2026-11-30"
     },
     {
       "id": "DIFUSION",

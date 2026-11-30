@@ -1720,6 +1720,11 @@ class Simulacion:
                     tras_migracion=tras_migracion,
                 )
             self._social_visto[individuo.id] = actual
+        # La fuerza de la mayoría viaja aparte, ya apuntada por `instinto` en el
+        # mundo al copiar: se suma aquí y se vacía para que no cuente dos veces.
+        if self.mundo.margenes_copia:
+            self.social.anotar_margenes(self.mundo.margenes_copia)
+            self.mundo.margenes_copia = []
 
     def _saciar_social(self) -> None:
         """Sacia la carencia social de quien tiene un congénere a distancia social.
@@ -2450,6 +2455,10 @@ class Simulacion:
                     if not self.social.copias and not experimentos
                     else copias_obsoletas <= experimentos
                 ),
+                #: Fuerza de la conformidad: qué mayoría había al copiar, no
+                #: cuántas copias hubo. Un margen de 0 es un empate entre
+                #: memorias y se publica tal cual; sin eventos, `None`.
+                "fuerza_mayoria": self.social.a_json_fuerza(),
             },
             **self.grafo.a_json(),
             #: Novedad estructural (Lehman & Stanley, 2011): distancia Jaccard

@@ -172,6 +172,11 @@ class Mundo:
     parches: list[Parche] = field(default_factory=list)
     #: Estación en curso; `None` mientras no haya estaciones (`ticks_por_estacion=0`).
     estacion: str | None = None
+    #: Margen de la mayoría en cada copia de memoria de este tick: tamaño del
+    #: grupo mayoritario menos el segundo (0 = empate). `instinto` lo apunta al
+    #: copiar y el tick lo vacía al absorber la telemetría social; nunca se
+    #: guarda en la partida porque vive dentro de un solo tick.
+    margenes_copia: list[int] = field(default_factory=list)
 
     def pisable(self, x: float, y: float) -> bool:
         """Un tile es pisable si está dentro del mapa y no es agua."""

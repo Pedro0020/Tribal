@@ -79,6 +79,11 @@ para `tasa_tras_migracion` cuando la partida no tiene ticks tras una migración.
 - **No se mide la conformidad como sesgo de frecuencia.** Tribal cuenta copias
   de memoria ajena, no «copiar a la mayoría»; la conformidad inicial del paper
   se aproxima con esa tasa, no se replica su diseño experimental.
+  *Actualizado 2026-11-30 (CONFORMIDAD):* desde esta fecha **sí** se mide la
+  fuerza de la mayoría en el momento de copiar
+  (`resumen()["conformidad"]["fuerza_mayoria"]`), pero sigue sin replicarse el
+  diseño experimental del paper: es la traza del mecanismo, no una medición de
+  participantes humanos.
 
 ## 5. Qué se puede afirmar con la medida
 
@@ -108,3 +113,39 @@ Deffner et al., ni que estos números sean una medición de conformidad humana.
 Son la traza del mecanismo en el motor, reproducible con la semilla.
 
 Tests: `tests/test_crisis_espacial_temporal.py`.
+
+## 6. Fuerza de la conformidad antes y después de migrar (2026-11-30)
+
+`PAPER-003` pedía medir la conformidad inicial tras migrar. `CONFORMIDAD` añade
+la **fuerza** de la copia: el margen del grupo mayoritario (tamaño del grupo
+mayoritario menos el segundo) en el momento de copiar, más el reparto entre
+copias con mayoría estricta y copias en empate. No cambia la decisión ni consume
+azar: el margen ya se calculaba para elegir y antes se descartaba.
+
+Corridas con `--llm off`, 12 individuos, 1200 ticks, `ticks_migracion=600`,
+`crisis=true`, `crisis_espacial=true`, `crisis_temporal=false`, y el control de
+la misma semilla con `migracion=false`:
+
+| Semilla | Brazo | Copias | Fuera migr. | Tras migr. | Estrictas | Empates | % estricta | Margen medio | Ticks tras |
+|---|---|---|---|---|---|---|---|---|---|
+| 42 | migra | 4 | 0.0 | 0.0164 | 4 | 0 | 1.000 | 3.250 | 244 |
+| 42 | control | 0 | 0.0 | — | 0 | 0 | — | — | 0 |
+| 1 | migra | 29 | 0.0 | 0.1422 | 29 | 0 | 1.000 | 3.276 | 204 |
+| 1 | control | 0 | 0.0 | — | 0 | 0 | — | — | 0 |
+| 2 | migra | 13 | 0.0 | 0.0148 | 11 | 2 | 0.846 | 3.000 | 881 |
+| 2 | control | 0 | 0.0 | — | 0 | 0 | — | — | 0 |
+
+`—` es `null` (sin eventos no hay denominador; no es un cero medido).
+
+Lectura honesta: **antes de migrar no hay copias en ninguna semilla**, porque la
+memoria solo queda obsoleta cuando el parche se mueve; la fuerza «antes» es
+«no disponible», no 0.0. Tras migrar, las tres semillas copian con mayoría
+estricta (0.846–1.000), con un margen medio de 3.0–3.276 vecinos. El control no
+permite atribuir **ni descartar** el efecto del sitio: sin migración no hay
+copias, pero el flujo RNG diverge (sin `shuffle`) y no es un contrafactual
+apareado. La fuerza «antes» no existe (0 copias en 600 ticks): se publica `null`.
+No se puede separar el efecto del sitio del de la trayectoria distinta, y se
+declara.
+
+Tests: `tests/test_conformidad_fuerza.py` (fija semilla 42 y su control, y cae
+si el contador de márgenes se desconecta).
