@@ -13,6 +13,8 @@ from tribal.cli import main
 from tribal.llm import benchmark
 from tribal.llm.cliente import (
     MAX_TOKENS,
+    TIMEOUT_PRECALENTADO,
+    Calentamiento,
     ClienteLLM,
     Servicio,
     backend_falso,
@@ -57,6 +59,72 @@ def _valida() -> dict[str, Any]:
         "razon": "la sed aprieta",
         "dialogo": "",
     }
+
+
+class _ServicioFrio:
+    """Transporte falso con cold start: cargar el modelo cuesta `carga_s`.
+
+    Solo una petición con un timeout mayor que la carga lo consigue; después el
+    servicio responde al momento. Reproduce lo medido el 2026-12-01 (GPU):
+    2,8-3,7 s de carga frente al timeout de decisión de 3 s.
+    """
+
+    def __init__(self, carga_s: float = 3.5) -> None:
+        self.carga_s = carga_s
+        self.cargado = False
+        self.llamadas: list[tuple[dict[str, Any] | None, float]] = []
+
+    def __call__(
+        self,
+        _metodo: str,
+        _url: str,
+        cuerpo: dict[str, Any] | None,
+        timeout: float,
+    ) -> tuple[int, bytes]:
+        self.llamadas.append((cuerpo, timeout))
+        if not self.cargado:
+            if timeout < self.carga_s:
+                raise TimeoutError("timed out")
+            self.cargado = True
+            return 200, b'{"message": {"role": "assistant", "content": ""}}'
+        return 200, json.dumps(_ollama(_valida())).encode()
+
+
+def test_sin_warmup_el_cold_start_cuesta_la_primera_decision() -> None:
+    """El fallo que arregla LLM-COLD-START: la carga no cabe en los 3 s."""
+    resultado = ClienteLLM(transporte=_ServicioFrio()).decidir({"sed": 80}, CANDIDATAS)
+    assert resultado.estado == "degradado"
+    assert "timed out" in (resultado.motivo or "")
+
+
+def test_el_warmup_absorbe_el_cold_start_y_la_decision_no_se_pierde() -> None:
+    cliente = ClienteLLM(transporte=_ServicioFrio())
+    calentado = cliente.precalentar()
+    assert isinstance(calentado, Calentamiento)
+    assert calentado.ok is True
+    assert calentado.latencia_ms is not None
+    resultado = cliente.decidir({"sed": 80}, CANDIDATAS)
+    assert resultado.estado == "ok"
+
+
+def test_precalentar_es_una_inferencia_trivial_con_su_propio_timeout() -> None:
+    servicio = _ServicioFrio(carga_s=1.0)
+    calentado = ClienteLLM(timeout=3.0, transporte=servicio).precalentar()
+    assert len(servicio.llamadas) == 1
+    cuerpo, timeout = servicio.llamadas[0]
+    assert timeout == TIMEOUT_PRECALENTADO
+    assert timeout > ClienteLLM().timeout
+    assert cuerpo is not None
+    assert cuerpo["stream"] is False
+    assert cuerpo["options"]["num_predict"] == 1
+    assert calentado.ok is True
+
+
+def test_precalentar_no_lanza_si_el_servicio_esta_caido() -> None:
+    cliente = ClienteLLM(transporte=backend_falso([urllib.error.URLError("connection refused")]))
+    calentado = cliente.precalentar()
+    assert calentado.ok is False
+    assert "connection refused" in (calentado.motivo or "")
 
 
 def test_la_suite_no_abre_red() -> None:

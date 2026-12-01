@@ -7,7 +7,9 @@ import re
 
 import pytest
 
+from tribal import cli as modulo_cli
 from tribal.cli import main
+from tribal.llm.cliente import Calentamiento, ClienteLLM, backend_stub
 
 CLAVES = {
     "seed",
@@ -136,3 +138,28 @@ def test_benchmark_cabe_en_el_presupuesto_de_frame(
     veredicto = re.search(r"benchmark: ([0-9.]+) ms/tick, cabe en 16.67 ms", capturado.err)
     assert veredicto is not None
     assert float(veredicto.group(1)) < 16.67
+
+
+def test_run_http_calienta_el_modelo_salvo_con_no_warmup(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    precalentados: list[bool] = []
+
+    class _ClienteCalentado(ClienteLLM):
+        """Cliente que habla por el stub y apunta si el arranque lo calentó."""
+
+        def __init__(self, *args: object, **kwargs: object) -> None:
+            super().__init__(transporte=backend_stub())
+
+        def precalentar(self) -> Calentamiento:
+            precalentados.append(True)
+            return Calentamiento(True, 2800.0)
+
+    monkeypatch.setattr(modulo_cli, "ClienteLLM", _ClienteCalentado)
+    assert main(["run", "--headless", "--llm", "http", "--ticks", "5"]) == 0
+    assert precalentados == [True]
+    assert "llm: modelo caliente en 2800.0 ms" in capsys.readouterr().err
+
+    precalentados.clear()
+    assert main(["run", "--headless", "--llm", "http", "--no-warmup", "--ticks", "5"]) == 0
+    assert precalentados == []

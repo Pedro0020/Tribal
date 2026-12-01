@@ -43,6 +43,11 @@ ENDPOINT_POR_DEFECTO = "http://127.0.0.1:11434"
 MODELO_POR_DEFECTO = "tribal-llm"
 #: Timeout corto: si no llega, el individuo sigue por instinto (stack §8).
 TIMEOUT_POR_DEFECTO = 3.0
+#: Timeout del precalentado. Medido el 2026-12-01 (GPU, `size_vram` 3,67 GB):
+#: la primera inferencia tras descargar el modelo cuesta 2,8-3,7 s, por encima
+#: del timeout de decisión, así que el calentamiento necesita su propio plazo.
+#: 10 s deja ~3x de margen y se paga una vez, antes de que exista bucle.
+TIMEOUT_PRECALENTADO = 10.0
 TEMPERATURA = 0.3
 #: Tokens por decisión, sobre JSON incluido. Una elección + razón + diálogo.
 #: Medido contra `tribal-llm` (stack §8): una decisión llega a 51 tokens y el
@@ -130,6 +135,15 @@ class Servicio:
     modelo_presente: bool | None = None
 
 
+@dataclass(frozen=True, slots=True)
+class Calentamiento:
+    """Lo que devuelve `precalentar`: si el modelo quedó cargado y cuánto costó."""
+
+    ok: bool
+    latencia_ms: float | None = None
+    motivo: str | None = None
+
+
 class ClienteLLM:
     """Cliente síncrono de Ollama con transporte inyectable."""
 
@@ -170,6 +184,33 @@ class ClienteLLM:
         if estado != 200:
             return Servicio(False, latencia, f"http {estado}")
         return Servicio(True, latencia, modelo_presente=_modelo_en_tags(bruto, self.modelo))
+
+    def precalentar(self) -> Calentamiento:
+        """Carga el modelo con una inferencia trivial antes del primer tick.
+
+        Sin esto, la primera decisión paga la carga del modelo (2,8-3,7 s
+        medidos el 2026-12-01 en GPU) con el timeout de decisión (3 s): las dos
+        primeras peticiones se degradan y se pierden. Con el modelo ya cargado,
+        la primera decisión real llega en ~1 s, dentro de la ventana de validez.
+        Nunca lanza: si el servicio no está, el motor sigue por instinto.
+        """
+        cuerpo: dict[str, Any] = {
+            "model": self.modelo,
+            "messages": [{"role": "user", "content": "ok"}],
+            "stream": False,
+            "options": {"num_predict": 1, "temperature": 0.0},
+        }
+        inicio = time.perf_counter()
+        try:
+            estado, _bruto = self._transporte(
+                "POST", f"{self.endpoint}/api/chat", cuerpo, TIMEOUT_PRECALENTADO
+            )
+        except Exception as exc:  # servicio caído o carga que no cabe: no es del bucle
+            return Calentamiento(False, motivo=f"transporte: {exc}")
+        latencia = round((time.perf_counter() - inicio) * 1000, 1)
+        if estado != 200:
+            return Calentamiento(False, latencia, f"http {estado}")
+        return Calentamiento(True, latencia)
 
     def decidir(
         self,

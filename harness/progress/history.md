@@ -3156,3 +3156,24 @@ CALIDAD != CONFORMIDAD: el 20/20 de eleccion se publica aparte y declarado no
 ```
 
 </details>
+
+## LLM-COLD-START — El cold start no debe costar decisiones
+
+- **Cerrada:** 2026-12-01
+- **Verificación:** ./init.sh en verde · 859 passed in 574.73s (0:09:34)
+- **Certeza del reviewer:** 0.85
+- **Cambios:** tribal/llm/cliente.py (precalentar, TIMEOUT_PRECALENTADO=10, Calentamiento); tribal/llm/cola.py; tribal/cli.py (run --warmup/--no-warmup, solo http); tests/test_llm_cold_start.py (_ServicioFrio); README.md; vault/01_PROYECTO/veredicto-patil-2025.md
+- **Decisiones:** La decision es warmup porque es la unica que evita perder la primera decision dentro de la ventana: timeout 3 la pierde siempre, timeout mayor y reintento no caben en 180 ticks. El coste se publica (2.8-2.9 s y 3.67 GB). El frio se midio descargando el modelo de verdad (keep_alive 0, /api/ps vacio), y se corrige el matiz: hoy la carga es 3.7 s, no los 6.9 s de PAPER-024. El warmup solo corre con --llm http; off/stub no pagan la espera. Se deja dicho que gate-f2/ablacion no lo llaman y que run --llm http sigue sin --timeout.
+- **Pendiente:** _(nada)_
+
+<details><summary>Evidencia</summary>
+
+```
+VEREDICTO REVIEWER: aprobado | Certeza: 0.85
+$ harness gate -> success=true, 859 passed | uv run pytest -q -> 1515 passed, 15 skipped (659 s)
+$ ruff + mypy -> limpios (147 ficheros)
+FRIO REAL (keep_alive:0, /api/ps vacio, GPU size_vram=3674336132):
+  timeout 3 s -> 3003/3017 ms timed
+```
+
+</details>

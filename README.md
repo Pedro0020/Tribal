@@ -1,10 +1,10 @@
 # 🏹 Tribal
 
 ![Python](https://img.shields.io/badge/Python-3.12+-blue?logo=python&logoColor=white)
-![Version](https://img.shields.io/badge/Version-0.1.83-green)
+![Version](https://img.shields.io/badge/Version-0.1.84-green)
 ![Author](https://img.shields.io/badge/Author-Pedro0020-blueviolet)
 
-**Versión:** 0.1.83
+**Versión:** 0.1.84
 
 > Una banda de homínidos despierta en un mundo hostil sin nada y, generación tras generación, **la civilización aparece sola**.
 
@@ -610,7 +610,10 @@ sin GPU ni red; `--llm-sincrono` resuelve en el mismo tick y es el modo
 exactamente reproducible (solo vale con `stub`: con `http` congelaría el tick
 hasta el timeout). En asíncrono, el tick en que aterriza una decisión y los
 propios contadores `llm` dependen del reloj real: la corrida es reproducible en
-el modelo, no en el `resumen()` completo. `--llm http` habla con Ollama.
+el modelo, no en el `resumen()` completo. `--llm http` habla con Ollama y, por
+defecto, **calienta el modelo antes del primer tick** (`--warmup`): una
+inferencia trivial de ~2,8 s que evita perder la primera decisión por el cold
+start. `--no-warmup` lo apaga y deja el comportamiento antiguo.
 
 `resumen()["llm"]` publica `{peticiones, aplicadas, descartadas, fallos,
 corregidas, en_vuelo}`; `fallos` son errores del transporte, `corregidas` las
@@ -965,6 +968,33 @@ contexto 8192 y ~**0,5–1,5 s** por decisión de 3B; `keep_alive` de 5 min deja
 la GPU al 0 % entre peticiones pero retiene la VRAM. Por eso `latencia_ms_media`
 de `report telemetry` solo es representativa con `--llm http`: con `stub` mide
 el tiempo real del backend falso (≈0 ms).
+
+### Cold start del modelo (2026-12-01, GPU)
+
+Con el modelo descargado (`/api/ps` vacío) la primera inferencia paga la carga
+en VRAM: **2,8–3,7 s** medidos hoy, por encima del timeout de decisión (3 s) y
+de la ventana de validez (180 ticks ≈ 3 s a 60 fps). La cifra de ~6,9 s que
+publicó PAPER-024 no se reproduce: hoy el GGUF ya está en la caché de página del
+sistema y la carga tarda 3,7 s; lo que decide es que **sigue sin caber en 3 s**.
+
+El camino del motor (`ColaLLM` → `ClienteLLM` → Ollama, ventana de 180 ticks) se
+midió contra el servicio real, dos veces por brazo:
+
+| Estrategia | Coste | Primera decisión | ¿Se pierde? |
+|---|---|---|---|
+| timeout 3 s, sin nada | — | 3003 / 3017 ms, `timed out` | **sí**, 2 de 2 (la 2ª también) |
+| `--warmup` al arrancar (elegida) | 2765 / 2917 ms una vez + 3,67 GB VRAM retenidos | 949 / 966 ms | **no** |
+| reintento tras timeout | 3,64–3,79 s en el tick | 637–755 ms el 2º intento | sí: el acumulado no cabe en la ventana |
+| timeout 10 s o 120 s | 3,7 s en la primera petición | 3729 / 3745 ms | sí: 3,7 s > ventana |
+
+Caliente: mediana **755–790 ms**, p95 **807 ms**, primera tras el warmup
+**993 ms**. `size_vram = 3674336132` sobre `size = 3674336132`: etiqueta **GPU**.
+La medición en frío se hace con `POST /api/generate
+{"model":"tribal-llm","keep_alive":0}` y confirmando `/api/ps` vacío; es
+reversible, la siguiente inferencia recarga el modelo. El warmup usa
+`TIMEOUT_PRECALENTADO = 10 s` (≈3× la carga medida, y se paga antes de que exista
+bucle donde perder un tick). Si el servicio no responde, `run` avisa por stderr
+y arranca igual: el motor sigue por instinto.
 
 ### Memoria y embeddings (CPU)
 

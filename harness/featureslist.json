@@ -1835,8 +1835,11 @@
         "publicar la latencia en frio y en caliente y que el motor no pierda decisiones por el cold start",
         "test con transporte falso que simula el primer timeout"
       ],
-      "status": "pending",
-      "depends_on": []
+      "status": "done",
+      "depends_on": [],
+      "started": "2026-12-01",
+      "review_rounds": 0,
+      "closed": "2026-12-01"
     }
   ]
 }

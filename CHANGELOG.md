@@ -12,6 +12,7 @@ añade aquí una entrada por cada feature cerrada del arnés.
 
 ### Añadido
 
+- calentar al arrancar: el cold start deja de costar decisiones (LLM-COLD-START)
 - medir el enum, el selector y la latencia con GPU: el enum no cambia nada (LLM-REAL)
 - alinear doc y codigo: 6 discrepancias y un criterio falso (DOC-DISCREPANCIAS)
 - compartir barridos y subprocess sin tocar aserciones (-7.8 por ciento) (PERF-TESTS)

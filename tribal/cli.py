@@ -193,6 +193,14 @@ def build_parser() -> argparse.ArgumentParser:
         default=MAX_EN_VUELO_POR_DEFECTO,
         help=f"Peticiones aceptadas sin respuesta (default {MAX_EN_VUELO_POR_DEFECTO}).",
     )
+    run.add_argument(
+        "--warmup",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="Con `--llm http`, carga el modelo con una inferencia trivial al arrancar "
+        "(~3 s medidos) para que la primera decisión no se pierda por el cold start; "
+        "`--no-warmup` lo desactiva.",
+    )
 
     world = sub.add_parser("world", help="El mundo guardado: empezar de cero.")
     world_sub = world.add_subparsers(dest="world", required=True)
@@ -1242,7 +1250,20 @@ def _run(args: argparse.Namespace) -> int:
 
     cola = None
     if args.llm != "off":
-        cliente = ClienteLLM(transporte=backend_stub()) if args.llm == "stub" else ClienteLLM()
+        if args.llm == "stub":
+            cliente = ClienteLLM(transporte=backend_stub())
+        else:
+            cliente = ClienteLLM()
+            if args.warmup:
+                calentado = cliente.precalentar()
+                if calentado.ok:
+                    print(f"llm: modelo caliente en {calentado.latencia_ms} ms", file=sys.stderr)
+                else:
+                    print(
+                        f"warning: el modelo no se calentó ({calentado.motivo}); la primera "
+                        "decisión puede perderse por el cold start",
+                        file=sys.stderr,
+                    )
         cola = ColaLLM(
             cliente,
             max_en_vuelo=args.llm_max_en_vuelo,

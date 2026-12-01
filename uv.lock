@@ -3774,7 +3774,7 @@ wheels = [
 
 [[package]]
 name = "tribal"
-version = "0.1.83"
+version = "0.1.84"
 source = { editable = "." }
 dependencies = [
     { name = "pygame-ce" },

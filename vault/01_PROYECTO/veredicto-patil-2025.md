@@ -183,6 +183,33 @@ entero en VRAM, así que la etiqueta es **GPU**. Fecha: 2026-12-01.
   fuera de candidatas con 20 muestras no descarta que el enum ayude en estados
   con candidatas más ambiguas que estos 20.
 
+### 4.2 Cold start: qué cuesta cargar el modelo (2026-12-01, GPU)
+
+Medido con el modelo descargado (`POST /api/generate {"model":"tribal-llm",
+"keep_alive":0}` y `/api/ps` vacío; reversible, la siguiente inferencia recarga).
+Etiqueta **GPU**: tras la primera inferencia `/api/ps` da `size_vram =
+3674336132` sobre `size = 3674336132`.
+
+| Estrategia | Coste | 1ª decisión | Mediana caliente | ¿Se pierde la decisión? |
+|---|---|---:|---:|---|
+| timeout 3 s (default, sin warmup) | — | 3003 / 3017 ms, `timed out` | 755–790 ms | **sí**, las 2 primeras |
+| warmup al arrancar (**elegida**) | 2765 / 2917 ms una vez + 3,67 GB VRAM | 949 / 966 ms | 755–790 ms (p95 807) | **no** |
+| reintento con el mismo timeout | 3,64–3,79 s en el tick | 637–755 ms (2º intento) | — | sí: el acumulado excede la ventana de 180 ticks (3 s a 60 fps) |
+| timeout 10 s / 120 s | 3,7 s en la 1ª petición | 3729 / 3745 ms | 782–790 ms | sí: 3,7 s > ventana |
+
+- **La carga cabe en 10 s, no en 3 s.** Frío medido: 2,8–3,7 s (la cifra de
+  ~6,9 s no se reproduce hoy: el GGUF está en la caché de página del sistema).
+- **Subir el timeout no salva la decisión.** Aunque llegue, llega a 3,7 s y la
+  ventana de validez la descarta en `drenar`: el timeout no es el único
+  presupuesto, también lo es el tick.
+- **El reintento tampoco.** Tras un timeout de 3 s, el segundo intento responde
+  en 0,64–0,76 s, pero el acumulado (3,64–3,79 s) ya no cabe en la ventana.
+- **Qué se demuestra en la suite.** `tests/test_llm_cliente.py` simula el cold
+  start con un transporte falso (`_ServicioFrio`): sin warmup la decisión se
+  degrada, con `precalentar()` llega; el warmup es una sola inferencia trivial
+  con `TIMEOUT_PRECALENTADO`. `tests/test_cli_run.py` fija el cableado
+  (`--warmup` por defecto, `--no-warmup` lo apaga).
+
 ## 5. Lo que no se sostiene
 
 - **No se implementa BFCL.** No hay AST, ni ejecución de funciones, ni los
