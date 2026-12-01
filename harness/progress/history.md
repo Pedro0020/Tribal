@@ -3322,3 +3322,23 @@ BUMP: re.subn(r^#
 ```
 
 </details>
+
+## WORLD-RESUME — La segunda partida debe arrancar sin exit 2
+
+- **Cerrada:** 2026-12-01
+- **Verificación:** ./init.sh en verde · 869 passed in 662.08s (0:11:02)
+- **Certeza del reviewer:** 0.9
+- **Cambios:** tribal/cli.py (auto-reanudar y error a stdout sin consola); tests/test_cli_run.py (3 tests); tests/test_save.py; tests/test_telemetria.py; README.md
+- **Decisiones:** El mensaje no era mudo: ya iba a stderr. El problema era de UX: un juego no debe negarse a abrirse la segunda vez. Ahora tribal run reanuda si hay data/world.db, fresh empieza de cero y resume sigue igual. No se borra ni archiva nada al reanudar. Los dos tests que fijaban el exit 2 se actualizaron a proposito y se justifica: median el comportamiento eliminado, no una garantia.
+- **Pendiente:** _(nada)_
+
+<details><summary>Evidencia</summary>
+
+```
+VEREDICTO REVIEWER (worktree): aprobado | Certeza: 0.9
+APLICADO AL PRINCIPAL LIMPIO (git apply sin conflictos) y 34 tests focales passed (config_sync + cli_run + save + telemetria)
+REANUDAR: base de 60 ticks, tribal run sin flags reanuda y app.bucle(60, 0); seed 42 tomada de la base; no borra ni reinicia
+fresh: ticks 0, borra base y save_meta. resume: 180. Headless sin base: exit 2 con resume
+```
+
+</details>

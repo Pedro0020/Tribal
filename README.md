@@ -1,10 +1,10 @@
 # 🏹 Tribal
 
 ![Python](https://img.shields.io/badge/Python-3.12+-blue?logo=python&logoColor=white)
-![Version](https://img.shields.io/badge/Version-0.1.90-green)
+![Version](https://img.shields.io/badge/Version-0.1.91-green)
 ![Author](https://img.shields.io/badge/Author-Pedro0020-blueviolet)
 
-**Versión:** 0.1.90
+**Versión:** 0.1.91
 
 > Una banda de homínidos despierta en un mundo hostil sin nada y, generación tras generación, **la civilización aparece sola**.
 
@@ -93,7 +93,7 @@ git clone https://github.com/Pedro0020/Tribal.git && cd Tribal
 uv sync --extra dev        # juego + tests; solo el juego: uv sync
 ./init.sh                  # entorno, arnés y suite de tests
 uv run python -m tribal --version
-# tribal 0.1.90
+# tribal 0.1.91
 ```
 
 ### 2. Arrancar Ollama y crear `tribal-llm` (opcional)
@@ -124,8 +124,9 @@ uv run python -m tribal run --headless --llm stub --llm-sincrono \
     --ticks 1200 --seed 1 --db tribu.db --fresh                  # partida guardada
 ```
 
-`--db` escribe la partida en SQLite y se niega a pisar una base existente sin
-`--fresh`; `--resume` la continúa desde el tick guardado. `--llm stub
+`--db` escribe la partida en SQLite; si la base ya existe, `run` la reanuda en
+vez de negarse a abrirla. `--fresh` la borra y empieza de cero, y `--resume`
+también la continúa desde el tick guardado. `--llm stub
 --llm-sincrono` es el modo reproducible: backend falso, sin red, decisión
 resuelta en el tick. El resumen incluye población, genoma, habilidades, nodos
 por origen, diario, memoria, la red de interacción (`red`: densidad de
@@ -1111,8 +1112,9 @@ Opciones de `run`: `--seed` (default 42), `--individuos` (8–15, default 12),
 `--config` (fichero JSON), `--ticks` (`0` = sin límite en ventana; obligatorio
 > 0 con `--headless`), `--crisis` (sequía: menos capacidad de carga de agua y
 bayas, más sed y más intentos divergentes), `--headless`, `--json`, `--db`
-(escribe la partida en SQLite), `--fresh` (borra esa base), `--resume` (sigue
-desde el tick guardado) y `--benchmark`.
+(escribe la partida en SQLite y la reanuda si ya existe), `--fresh` (borra esa
+base y empieza de cero), `--resume` (sigue desde el tick guardado) y
+`--benchmark`.
 
 ## Árbol de conocimiento (Fase 1)
 
@@ -1564,10 +1566,12 @@ uv run python -m tribal report db --db tribu.db          # legible
 uv run python -m tribal report db --db tribu.db --json   # recuentos
 ```
 
-`run --db` **no pisa una partida existente**: si el fichero ya está, sale con
-**2** y pide `--fresh` para empezar de cero o `--resume` para continuarla.
-`--fresh` borra esa base y empieza de cero; es la única vía destructiva de
-`run` y hay que pedirla explícitamente (`world reset` es la otra).
+`run --db` **reanuda una partida existente**: si el fichero ya está, la abre
+desde el tick guardado en vez de salir con 2. `tribal run` sin flags hace lo
+mismo sobre `data/world.db`, y `--resume` lo pide explícitamente (en headless
+sigue exigiendo `--db`). `--fresh` borra esa base y empieza de cero; es la única
+vía destructiva de `run` y hay que pedirla explícitamente (`world reset` es la
+otra).
 
 ### Reanudar (SAVE-001)
 

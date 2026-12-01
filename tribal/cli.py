@@ -162,7 +162,7 @@ def build_parser() -> argparse.ArgumentParser:
         type=Path,
         default=None,
         help="Escribe la partida en esa base SQLite (se vuelca al cerrar y cada "
-        "`ticks_guardado` ticks). Si ya existe, hay que pasar `--fresh`.",
+        "`ticks_guardado` ticks). Si ya existe, se reanuda; `--fresh` la borra.",
     )
     run.add_argument(
         "--fresh",
@@ -1175,57 +1175,57 @@ def main(argv: Sequence[str] | None = None) -> int:
 
 
 def _run(args: argparse.Namespace) -> int:
+    def error(mensaje: str) -> int:
+        print(f"error: {mensaje}", file=sys.stderr)
+        if not args.headless:
+            # Lanzado sin consola (doble clic, pythonw) stderr no se ve; el
+            # mismo texto va a stdout para que el lanzador pueda mostrarlo.
+            print(f"error: {mensaje}")
+        return 2
+
     try:
         base = SimConfig.desde_json(args.config) if args.config else SimConfig()
     except (OSError, ValueError) as exc:
-        print(f"error: {exc}", file=sys.stderr)
-        return 2
+        return error(str(exc))
 
     # Precedencia: CLI > fichero > defaults.
     individuos = base.individuos if args.individuos is None else args.individuos
     seed = base.seed if args.seed is None else args.seed
 
     if not MIN_INDIVIDUOS <= individuos <= MAX_INDIVIDUOS:
-        print(
-            f"error: --individuos debe estar entre {MIN_INDIVIDUOS} y {MAX_INDIVIDUOS} "
-            f"(recibido {individuos})",
-            file=sys.stderr,
+        return error(
+            f"--individuos debe estar entre {MIN_INDIVIDUOS} y {MAX_INDIVIDUOS} "
+            f"(recibido {individuos})"
         )
-        return 2
     if args.headless and args.ticks <= 0:
-        print("error: --headless necesita --ticks mayor que 0", file=sys.stderr)
-        return 2
+        return error("--headless necesita --ticks mayor que 0")
     if args.llm_max_en_vuelo < 1:
-        print("error: --llm-max-en-vuelo debe ser mayor que 0", file=sys.stderr)
-        return 2
+        return error("--llm-max-en-vuelo debe ser mayor que 0")
     if args.llm_sincrono and args.llm == "http":
-        print(
-            "error: --llm-sincrono solo vale con --llm stub: resolver http en el tick "
-            "congelaría el bucle hasta el timeout",
-            file=sys.stderr,
+        return error(
+            "--llm-sincrono solo vale con --llm stub: resolver http en el tick "
+            "congelaría el bucle hasta el timeout"
         )
-        return 2
     if args.db is None and not args.headless:
         # La sesión con ventana guarda por defecto en `data/world.db`; el modo
         # headless sin `--db` sigue siendo solo RAM (medición, tests).
         args.db = Path("data") / "world.db"
+    if args.db is not None and not args.fresh and not args.resume and args.db.exists():
+        # Segunda partida: la base ya existe y no se pidió empezar de cero, así
+        # que se reanuda en vez de negarse a abrir. No se borra nada; `--fresh`
+        # sigue siendo la única vía destructiva.
+        args.resume = True
     if args.resume:
         if args.db is None:
-            print("error: --resume necesita --db", file=sys.stderr)
-            return 2
+            return error("--resume necesita --db")
         if args.fresh:
-            print("error: --resume y --fresh son excluyentes", file=sys.stderr)
-            return 2
+            return error("--resume y --fresh son excluyentes")
         if not args.db.exists():
-            print(f"error: no existe la base {args.db}", file=sys.stderr)
-            return 2
+            return error(f"no existe la base {args.db}")
         if args.seed is not None or args.individuos is not None or args.config is not None:
-            print(
-                "error: al reanudar, semilla, poblacion y config salen de la base; "
-                "no se pueden cambiar",
-                file=sys.stderr,
+            return error(
+                "al reanudar, semilla, poblacion y config salen de la base; no se pueden cambiar"
             )
-            return 2
     elif args.db is not None:
         if args.fresh:
             try:
@@ -1235,18 +1235,9 @@ def _run(args: argparse.Namespace) -> int:
                 # una partida que ya no existe hasta el primer guardado nuevo.
                 (args.db.parent / "save_meta.json").unlink(missing_ok=True)
             except OSError as exc:
-                print(f"error: no puedo borrar {args.db}: {exc}", file=sys.stderr)
-                return 2
-        elif args.db.exists():
-            print(
-                f"error: la base {args.db} ya existe; usa --fresh para empezar de cero "
-                "o --resume para continuarla",
-                file=sys.stderr,
-            )
-            return 2
+                return error(f"no puedo borrar {args.db}: {exc}")
     elif args.fresh:
-        print("error: --fresh necesita --db", file=sys.stderr)
-        return 2
+        return error("--fresh necesita --db")
 
     cola = None
     if args.llm != "off":
@@ -1291,8 +1282,7 @@ def _run(args: argparse.Namespace) -> int:
             resume=args.resume,
         )
     except BaseInvalida as exc:
-        print(f"error: {exc}", file=sys.stderr)
-        return 2
+        return error(str(exc))
     if cola is not None and not cola.cerrar():
         print(
             "warning: la capa LLM no cerró limpia: el hilo tribal-llm sigue vivo",

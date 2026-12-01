@@ -1951,8 +1951,9 @@
         "test de los tres caminos, actualizando a proposito test_save y test_telemetria que hoy fijan el exit 2",
         "suite y gate verdes"
       ],
-      "status": "pending",
-      "depends_on": []
+      "status": "done",
+      "depends_on": [],
+      "closed": "2026-12-01"
     },
     {
       "id": "CONFIG-BUMP",

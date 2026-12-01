@@ -252,18 +252,28 @@ def test_db_vieja_por_cli_migra_al_leer_y_run_no_borra_el_historico(
     assert all(muestra["neutros"] == 0 for muestra in muestras)
     assert all(muestra["media_energia"] == 0 and muestra["media_sed"] == 0 for muestra in muestras)
 
-    # `run --db` sobre una partida existente no la pisa: rechaza con 2 y la deja intacta.
+    # `run --db` sobre una base existente reanuda, no la pisa. Esta base no
+    # tiene volcado de partida (solo telemetría antigua), así que el reanudador
+    # falla con un mensaje claro y deja las 100 filas intactas.
     assert main(["run", "--headless", "--ticks", "120", "--db", str(ruta)]) == 2
-    assert "usa --fresh para empezar de cero" in capsys.readouterr().err
+    assert "no se puede reanudar" in capsys.readouterr().err
     assert main(["report", "telemetry", "--db", str(ruta), "--json"]) == 0
     assert len(json.loads(capsys.readouterr().out)) == 100
 
-    # `--fresh` es la única vía que empieza de cero, y lo dice el help.
+    # `--fresh` es la vía que empieza de cero, y lo dice el help.
     assert main(["run", "--headless", "--ticks", "120", "--db", str(ruta), "--fresh"]) == 0
     capsys.readouterr()
     assert main(["report", "telemetry", "--db", str(ruta), "--json"]) == 0
     nuevas = cast(list[dict[str, Any]], json.loads(capsys.readouterr().out))
     assert [muestra["tick"] for muestra in nuevas] == [60, 120]
+
+    # Una segunda ejecución sin `--fresh` reanuda y suma ticks sobre las mismas
+    # filas, sin borrar el histórico (WORLD-RESUME).
+    assert main(["run", "--headless", "--ticks", "120", "--db", str(ruta)]) == 0
+    capsys.readouterr()
+    assert main(["report", "telemetry", "--db", str(ruta), "--json"]) == 0
+    continuadas = cast(list[dict[str, Any]], json.loads(capsys.readouterr().out))
+    assert [muestra["tick"] for muestra in continuadas] == [60, 120, 180, 240]
 
 
 def test_db_sin_telemetria_o_sin_tabla_sale_con_2(

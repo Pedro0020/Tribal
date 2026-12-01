@@ -200,21 +200,23 @@ def test_reanudar_una_base_sin_partida_falla(tmp_path: Path) -> None:
         run(10, 42, headless=True, db=ruta, resume=True)
 
 
-def test_cli_resume_suma_ticks_y_se_niega_a_pisar(
+def test_cli_reanuda_si_la_base_existe_y_suma_ticks(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     ruta = tmp_path / "world.db"
     assert main(["run", "--headless", "--ticks", "60", "--db", str(ruta)]) == 0
     capsys.readouterr()
 
-    assert main(["run", "--headless", "--ticks", "60", "--db", str(ruta)]) == 2
-    assert "ya existe" in capsys.readouterr().err
+    # Segunda ejecución sin `--resume`: la base ya existe y la partida se
+    # reanuda en vez de negarse a pisarla (WORLD-RESUME).
+    assert main(["run", "--headless", "--ticks", "60", "--db", str(ruta), "--json"]) == 0
+    assert json.loads(capsys.readouterr().out)["ticks"] == 120
 
     assert (
         main(["run", "--headless", "--ticks", "60", "--db", str(ruta), "--resume", "--json"]) == 0
     )
     resumen = json.loads(capsys.readouterr().out)
-    assert resumen["ticks"] == 120
+    assert resumen["ticks"] == 180
 
     assert main(["run", "--resume", "--headless", "--ticks", "10"]) == 2
     assert "--resume necesita --db" in capsys.readouterr().err

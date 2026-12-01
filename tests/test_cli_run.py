@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+from pathlib import Path
 
 import pytest
 
@@ -163,3 +164,53 @@ def test_run_http_calienta_el_modelo_salvo_con_no_warmup(
     precalentados.clear()
     assert main(["run", "--headless", "--llm", "http", "--no-warmup", "--ticks", "5"]) == 0
     assert precalentados == []
+
+
+def _sin_ventana(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Sustituye el bucle de Pygame: el test solo mira qué hace `_run` antes."""
+    from tribal.ui import app
+
+    monkeypatch.setattr(app, "bucle", lambda simulacion, ticks=0: None)
+
+
+def test_run_sin_flags_reanuda_la_base_por_defecto(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    _sin_ventana(monkeypatch)
+    ruta = tmp_path / "data" / "world.db"
+
+    assert main(["run", "--headless", "--ticks", "60", "--db", str(ruta)]) == 0
+    capsys.readouterr()
+
+    # Segunda partida sin flags: la base por defecto ya existe y se reanuda en
+    # vez de salir con 2; la ventana la abre `app.bucle` (sustituido aquí).
+    assert main(["run", "--json"]) == 0
+    assert json.loads(capsys.readouterr().out)["ticks"] == 60
+
+
+def test_run_fresh_en_la_ruta_por_defecto_empieza_de_cero(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    _sin_ventana(monkeypatch)
+    ruta = tmp_path / "data" / "world.db"
+
+    assert main(["run", "--headless", "--ticks", "60", "--db", str(ruta)]) == 0
+    capsys.readouterr()
+
+    assert main(["run", "--fresh", "--json"]) == 0
+    assert json.loads(capsys.readouterr().out)["ticks"] == 0
+
+
+def test_error_sin_consola_tambien_sale_por_stdout(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.chdir(tmp_path)
+
+    # En modo ventana no hay stderr visible (doble clic, pythonw): el mismo
+    # mensaje va también a stdout para que el lanzador pueda mostrarlo.
+    assert main(["run", "--resume"]) == 2
+    capturado = capsys.readouterr()
+    assert "no existe la base" in capturado.out
+    assert "no existe la base" in capturado.err
