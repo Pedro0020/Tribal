@@ -165,7 +165,9 @@ class BaseAgent(ABC):
         audit.record(
             self.ctx, agent=self.name, action=action, success=result.success,
             duration_ms=(time.perf_counter() - start) * 1000,
-            message=result.message, warnings=len(result.warnings),
+            # Un agente de terceros puede devolver `warnings=None` saltándose
+            # el dataclass: contar avisos no puede tumbar la ejecución entera.
+            message=result.message, warnings=len(result.warnings or []),
             kwarg_names=sorted(kwargs),
         )
         return result

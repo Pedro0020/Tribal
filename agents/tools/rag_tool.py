@@ -682,13 +682,16 @@ class RagTool:
                 if any(malo in f"/{origen}" for malo in RagTool.EXCLUIDOS):
                     continue
                 texto = _leer(fichero)
-                if texto is not None:
+                # Un fichero vacío no produce chunks: `index_project` no lo
+                # guarda, así que `status` tampoco puede contarlo como fuente
+                # o el desfase («nuevo») no se cierra nunca.
+                if texto is not None and texto.strip():
                     vistos.add(origen)
                     docs.append((origen, texto, tipo))
 
         for nombre in RagTool.FICHEROS_RAIZ:
             texto = _leer(root / nombre) if (root / nombre).exists() else None
-            if texto is not None and nombre not in vistos:
+            if texto is not None and texto.strip() and nombre not in vistos:
                 vistos.add(nombre)
                 docs.append((nombre, texto, "md"))
 

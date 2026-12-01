@@ -1856,6 +1856,24 @@
       "started": "2026-12-01",
       "review_rounds": 0,
       "closed": "2026-12-01"
+    },
+    {
+      "id": "RAG-SEARCH-FIX",
+      "title": "rag search no debe caerse cuando no hay avisos",
+      "description": "rag search no debe caerse cuando no hay avisos",
+      "acceptance_criteria": [
+        "rag search devuelve resultados sin TypeError con y sin avisos",
+        "rag status y rag evaluate tampoco se caen sin avisos",
+        "ningun AgentResult del arnes devuelve warnings=None",
+        "test que cae si vuelve el None",
+        "rag status no marca desfasado por ficheros que index no indexa (p.ej. __init__.py vacios): index y status usan el mismo criterio de fuentes",
+        "suite y gate verdes"
+      ],
+      "status": "done",
+      "depends_on": [],
+      "started": "2026-12-01",
+      "review_rounds": 0,
+      "closed": "2026-12-01"
     }
   ]
 }

@@ -3202,3 +3202,30 @@ NO MEDIBLE DECLARADO: retencion n/a (sin HABILIDAD_POR_NODO), velocidad de difus
 ```
 
 </details>
+
+## RAG-SEARCH-FIX — rag search no debe caerse cuando no hay avisos
+
+- **Cerrada:** 2026-12-01
+- **Verificación:** ./init.sh en verde · 859 passed in 579.81s (0:09:39)
+- **Certeza del reviewer:** 0.88
+- **Cambios:** agents/agents/rag_agent.py (warnings nunca None, 4 sitios); agents/core/base_agent.py (len(warnings or [])); agents/tools/rag_tool.py (_documentos descarta vacios); agents/tests/test_rag_agent.py (4 tests)
+- **Decisiones:** Dos bugs del arnes, no del producto: warnings=None tumbaba toda busqueda sin avisos, y status contaba ficheros que index ignora (desfase eterno). El arreglo es de criterio, no de datos: no se reindexo el indice. Los 4 fallos de agents/tests son preexistentes en Windows por encoding y se demuestran con git stash; no son regresion. La evaluacion del RAG da hit_rate 0.167 por un tercer bug (rutas / vs \\ en Windows), que se abre como feature aparte y no se maquilla aqui.
+- **Pendiente:** _(nada)_
+
+<details><summary>Evidencia</summary>
+
+```
+VEREDICTO REVIEWER: aprobado | Certeza: 0.88
+$ harness gate -> success=true, ENTORNO LISTO, 859 passed in 578 s, 0 avisos | ruff + mypy -> limpios
+BUG 1 CERRADO: rag search real EXIT=0 con 10 resultados (antes TypeError: len(None) en base_agent.py:168)
+  rag_agent.py: warnings siempre lista en los 4 sitios (index_urls, _formatear, status, evaluate)
+  base_agent.py:168: len(result.warnings or []) como defensa para agentes de terceros
+BUG 2 CERRADO: rag status EXIT=0, new_files vacio (antes marcaba 2 __init__.py vacios eternamente)
+  rag_tool._documentos descarta vacios: status cuenta las mismas fuentes que index (521, 10379 fragmentos)
+TESTS: 3 mutaciones independientes, cada una tumba su test propio (_formatear, base_agent, filtro de _documentos)
+4 FALLOS DE agents/tests: PREEXISTENTES en Windows (UnicodeDecodeError 0xf3, ficheros sin encoding utf-8); verificado con git stash push/pop: fallan identicos sin el cambio
+INDICE SIN REINDEXAR: 10379 fragmentos intactos; no se oculto el desfase con datos
+HALLAZGO NUEVO (no bloqueante, va a feature aparte): rag evaluate hit_rate 0.167 es ARTIFICIAL; el golden usa / y las fuentes \, y startswith falla en Windows
+```
+
+</details>

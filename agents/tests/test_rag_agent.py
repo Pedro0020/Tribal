@@ -14,6 +14,8 @@ from pathlib import Path
 
 import pytest
 
+from agents.agents.rag_agent import RagAgent
+from agents.core.base_agent import AgentResult, BaseAgent
 from agents.tools.rag_tool import (
     _MAX_CHUNK_CHARS,
     RagTool,
@@ -487,3 +489,77 @@ class TestHarnessMemoryIsIndexed:
         RagTool.index_project(tmp_path)
         sources = {r["source"] for r in RagTool.search(tmp_path, "por qué elegimos K=4")}
         assert any("harness/progress/" in s or s == "harness/featureslist.json" for s in sources)
+
+
+# -- warnings: siempre lista, nunca None ---------------------------------------
+
+
+def _resultado_repo(source: str = "AGENTS.md") -> dict:
+    return {
+        "id": source, "text": "el protocolo del arnés", "source": source, "line": 0,
+        "file_type": "doc", "section_type": "heading", "score": 0.5,
+        "similarity": 0.5, "match": "vector", "trust": "repo", "injection_flag": False,
+    }
+
+
+class _AgenteQueDevuelveNone(BaseAgent):
+    name = "sin_avisos"
+    description = "devuelve warnings=None"
+    capabilities: list[str] = []
+
+    def actions(self):
+        return {"go": self.go}
+
+    def go(self):
+        return AgentResult(True, self.name, "go", "ok", warnings=None)
+
+
+class TestWarningsNuncaSonNone:
+    def test_search_sin_avisos_devuelve_lista(self, context, monkeypatch):
+        """
+        `warnings=avisos or None` en `_formatear` hacía que `BaseAgent.run`
+        reventara con `len(None)` en cuanto una búsqueda no tenía avisos.
+        """
+        monkeypatch.setattr(RagTool, "available", staticmethod(lambda: True))
+        monkeypatch.setattr(
+            RagTool, "search", staticmethod(lambda *a, **k: [_resultado_repo()])
+        )
+
+        salida = RagAgent(context=context).run("search", query="protocolo")
+
+        assert salida.success
+        assert salida.warnings == []
+
+    def test_run_normaliza_warnings_none_de_un_agente(self, context):
+        """Un agente de terceros puede saltarse el dataclass: no tumba el run."""
+        salida = _AgenteQueDevuelveNone(context=context).run("go")
+        assert salida.success
+
+
+# -- status: mismo criterio de fuentes que index -------------------------------
+
+
+class TestStatusCuentaLasMismasFuentesQueIndex:
+    def test_documentos_ignora_ficheros_vacios(self, tmp_path):
+        (tmp_path / "api").mkdir()
+        (tmp_path / "api" / "__init__.py").write_text("", encoding="utf-8")
+        (tmp_path / "api" / "modulo.py").write_text("def f():\n    return 1\n", encoding="utf-8")
+        (tmp_path / "README.md").write_text("# Proyecto\n\nContenido útil.\n", encoding="utf-8")
+
+        origenes = [Path(origen) for origen, _, _ in RagTool._documentos(tmp_path)]
+
+        assert Path("api/__init__.py") not in origenes
+        assert Path("api/modulo.py") in origenes
+
+    @requiere_chroma
+    def test_status_no_marca_como_nuevo_lo_que_index_no_indexo(self, tmp_path):
+        (tmp_path / "api").mkdir()
+        (tmp_path / "api" / "__init__.py").write_text("", encoding="utf-8")
+        (tmp_path / "api" / "modulo.py").write_text("def f():\n    return 1\n", encoding="utf-8")
+        (tmp_path / "README.md").write_text("# Proyecto\n\nContenido útil.\n", encoding="utf-8")
+
+        RagTool.index_project(tmp_path)
+        info = RagTool.status(tmp_path)
+
+        assert info["up_to_date"] is True, info["new_files"]
+        assert info["new_files"] == []

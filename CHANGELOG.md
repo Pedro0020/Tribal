@@ -12,6 +12,7 @@ añade aquí una entrada por cada feature cerrada del arnés.
 
 ### Añadido
 
+- rag search y status dejan de caerse; status usa las mismas fuentes que index (RAG-SEARCH-FIX)
 - cerrar la fase con cero pendientes y la puerta en verde (CIERRE-FASE)
 - calentar al arrancar: el cold start deja de costar decisiones (LLM-COLD-START)
 - medir el enum, el selector y la latencia con GPU: el enum no cambia nada (LLM-REAL)
