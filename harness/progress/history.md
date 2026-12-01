@@ -3253,3 +3253,29 @@ RECALL DEFENDIDO: 4 tests (2 esperadas/1 cubierta=0.5; fuente \ cubre /; prefijo
 ```
 
 </details>
+
+## ART-RENDER — Cablear el kit de pixel art al render con fallback
+
+- **Cerrada:** 2026-12-01
+- **Verificación:** ./init.sh en verde · 862 passed in 602.08s (0:10:02)
+- **Certeza del reviewer:** 0.93
+- **Cambios:** tribal/ui/assets.py (nuevo: loader perezoso con cache y fallback); tribal/ui/render.py (tilesets por TipoTile, personajes 16x16, props, personaje_para con genoma); tribal/core/modelos.py (TILE_PX 16); tests/test_render.py; tests/test_puerta_f1.py (lista blanca de lectura); README.md; docs/art/README.md; docs/img/fase0-puerta.png
+- **Decisiones:** El kit se carga con fallback por pieza y nunca a nivel de modulo (convert_alpha falla sin display y test_motor prohibe pygame al importar sim/core). El mapeo usa genoma ademas de edad y sexo, con precedencia documentada. El cambio de TILE_PX a 16 actualiza el tamano de ventana a proposito y los tests lo fijan. No se toco ningun PNG/JSON de docs/art: solo su README, que mentia sobre 8 px. Los limites visuales (hierba lisa, sin Wang, bosque sin arbol, crias procedurales) se publican en vez de disimularse.
+- **Pendiente:** _(nada)_
+
+<details><summary>Evidencia</summary>
+
+```
+VEREDICTO REVIEWER (ronda 2): aprobado | Certeza: 0.93
+$ harness gate -> success=true, 862 passed in 674.22s | ruff + mypy -> limpios
+EL KIT SE VE DE VERDAD: el reviewer guardo un frame y comprobo que los pixeles son del kit-16px en los 3 terrenos (no la paleta procedural); personajes 16x16 con contenido real; props bayas/rocas
+FALLBACK EN 3 ESCENARIOS: directorio inexistente, PNG corrupto y fallback parcial (solo tilesets) -> todo cae al procedural y dibujar_frame sigue dando 960x558
+MAPEO DETERMINISTA CON GENOMA: edad->anciano, divergente->chaman, ensenar->chaman, sexo->recolectora/cazador; 50 repeticiones identicas; mutar la rama del genoma -> FAILED (recolectora vs chaman)
+ESCALA: TILE_PX 8->16, mapa 960x544, ventana 960x558 con HUD; docs/img/fase0-puerta.png regenerada a 960x558
+DOCS: docs/art/README.md a 16 px/960x558 con nota 2026-12-01; NINGUN PNG/JSON de docs/art tocado (git status de ese directorio)
+TRAMPAS VERDES: importar sim/core no carga pygame (test_motor); subcadenas prohibidas en el fuente de render.py (test_embeddings)
+LIMITES PUBLICADOS: hierba del kit es relleno liso y variante se descarta; sin transiciones Wang (orillas en escalera); bosque sin arbol; crias procedurales 16x18
+4-5 FALLOS DE agents/tests: preexistentes por cp1252; con PYTHONUTF8=1 pasan (init.sh lo exporta)
+```
+
+</details>

@@ -1903,8 +1903,11 @@
         "test que cae si se quita el fallback y si el mapeo no es determinista",
         "suite y gate verdes"
       ],
-      "status": "pending",
-      "depends_on": []
+      "status": "done",
+      "depends_on": [],
+      "started": "2026-12-01",
+      "review_rounds": 0,
+      "closed": "2026-12-01"
     },
     {
       "id": "RAG-WINDOWS-PATHS",

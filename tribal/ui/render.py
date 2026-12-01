@@ -1,7 +1,8 @@
 """
-Render top-down en pixel art, sin assets: cada tile de 8x8 se genera por código
-una vez y se cachea. La UI solo lee el mundo y devuelve una `Surface`; quién la
-pinta en pantalla es `tribal.ui.app`.
+Render top-down en pixel art. Los tiles, personajes y props salen del kit de
+`docs/art` si está; si falta un PNG, cada pieza cae al dibujo procedural de 8 px
+(ampliado ×2) que había antes. Todas las superficies se cachean. La UI solo lee
+el mundo y devuelve una `Surface`; quién la pinta en pantalla es `tribal.ui.app`.
 """
 
 from __future__ import annotations
@@ -10,10 +11,33 @@ from functools import cache, lru_cache
 
 import pygame
 
-from tribal.core.modelos import TILE_PX, Mundo, TipoRecurso, TipoTile
+from tribal.core.genoma import temperamento
+from tribal.core.modelos import MADUREZ_TICKS, TILE_PX, Individuo, Mundo, TipoRecurso, TipoTile
+from tribal.ui import assets
 
 #: Franja superior con tick, población y medias.
 ALTO_HUD = 14
+
+#: Los sprites procedurales de respaldo se dibujan a 8 px y se escalan ×2 si
+#: `TILE_PX` es 16, para que el fallback se vea como el de siempre, ampliado.
+_LADO_BASE = 8
+
+#: Edad (dos madureces cumplidas) a partir de la cual el sprite es el anciano.
+EDAD_ANCIANO = 2 * MADUREZ_TICKS
+
+#: Terreno de cada `TipoTile` en el kit (ver `assets._TILE`). No hay `TIERRA`.
+_TILE_KIT = {
+    TipoTile.HIERBA: "hierba",
+    TipoTile.AGUA: "agua",
+    TipoTile.BOSQUE: "bosque",
+}
+
+#: Prop que se pinta en el centro de cada parche con comida. El agua se ve por
+#: el tileset, así que no lleva prop.
+_PROP_PARCHE = {
+    TipoRecurso.BAYAS: "bayas",
+    TipoRecurso.CAZA: "rocas",
+}
 COLOR_HUD = (26, 26, 30)
 COLOR_TEXTO = (232, 226, 210)
 
@@ -57,6 +81,31 @@ def tamano_ventana(mundo: Mundo) -> tuple[int, int]:
     return (mundo.ancho * TILE_PX, mundo.alto * TILE_PX + ALTO_HUD)
 
 
+def personaje_para(individuo: Individuo) -> str:
+    """Rol visual determinista; el modelo no tiene campo de rol.
+
+    Orden fijo de precedencia: anciano por edad → chamán si el temperamento es
+    divergente (el que prueba combinaciones nuevas) o si sabe enseñar (rama de
+    lenguaje) → recolectora si es mujer, cazador si es hombre. Edad y sexo
+    mandan sobre el genoma; el genoma solo promociona a chamán al divergente.
+    """
+    if individuo.edad >= EDAD_ANCIANO:
+        return "anciano"
+    if temperamento(individuo.genoma) == "divergente":
+        return "chaman"
+    if individuo.habilidades.sabe("ensenar"):
+        return "chaman"
+    return "recolectora" if individuo.sexo == "f" else "cazador"
+
+
+def _escalar(base: pygame.Surface) -> pygame.Surface:
+    """Amplía un sprite procedural de 8 px por el factor entero de `TILE_PX`."""
+    factor = TILE_PX // _LADO_BASE
+    if factor == 1:
+        return base
+    return pygame.transform.scale(base, (base.get_width() * factor, base.get_height() * factor))
+
+
 def dibujar_frame(mundo: Mundo) -> pygame.Surface:
     """Dibuja el mundo entero en una Surface nueva (no toca el estado del mundo)."""
     lienzo = pygame.Surface(tamano_ventana(mundo))
@@ -71,20 +120,19 @@ def dibujar_frame(mundo: Mundo) -> pygame.Surface:
 
     for recurso in mundo.recursos:
         if recurso.tipo == TipoRecurso.BAYAS and recurso.cantidad > 0:
-            lienzo.blit(
-                _marcador_bayas(), (recurso.x * TILE_PX + 1, ALTO_HUD + recurso.y * TILE_PX)
-            )
+            lienzo.blit(_marcador_bayas(), (recurso.x * TILE_PX, ALTO_HUD + recurso.y * TILE_PX))
         elif recurso.tipo == TipoRecurso.CAZA and recurso.cantidad > 0:
-            lienzo.blit(
-                _marcador_caza(), (recurso.x * TILE_PX + 1, ALTO_HUD + recurso.y * TILE_PX + 4)
-            )
+            lienzo.blit(_marcador_caza(), (recurso.x * TILE_PX, ALTO_HUD + recurso.y * TILE_PX))
+
+    _dibujar_parches(lienzo, mundo)
 
     for individuo in mundo.individuos:
         cria = individuo.edad < individuo.madurez
-        sprite = _sprite_cria(individuo.sexo) if cria else _sprite(individuo.sexo)
-        x = int(individuo.x * TILE_PX) + (2 if cria else 1)
-        y = ALTO_HUD + int(individuo.y * TILE_PX) + (3 if cria else 1)
-        lienzo.blit(sprite, (x, y))
+        sprite = _sprite_cria(individuo.sexo) if cria else _sprite(personaje_para(individuo))
+        lienzo.blit(
+            sprite,
+            (int(individuo.x * TILE_PX), ALTO_HUD + int(individuo.y * TILE_PX)),
+        )
 
     for depredador in mundo.depredadores:
         lienzo.blit(
@@ -92,7 +140,6 @@ def dibujar_frame(mundo: Mundo) -> pygame.Surface:
             (int(depredador.x * TILE_PX), ALTO_HUD + int(depredador.y * TILE_PX)),
         )
 
-    _dibujar_parches(lienzo, mundo)
     _dibujar_hud(lienzo, mundo)
     return lienzo
 
@@ -109,10 +156,27 @@ def _tinte_estacion(lienzo: pygame.Surface, mundo: Mundo) -> None:
 
 
 def _dibujar_parches(lienzo: pygame.Surface, mundo: Mundo) -> None:
-    """Un punto de 2×2 en el centro de cada parche; gris si está agotado."""
+    """Prop del kit en el centro de cada parche; punto 2×2 si no hay arte.
+
+    El punto sigue siendo el respaldo (y la marca de parche agotado), así que
+    sin `docs/art` el resultado es el de antes.
+    """
     for parche in mundo.parches:
         fuentes = set(parche.fuentes)
         lleno = any(recurso.cantidad > 0 for recurso in mundo.recursos if recurso.id in fuentes)
+        prop = None
+        if lleno:
+            nombre = _PROP_PARCHE.get(parche.tipo)
+            prop = assets.prop(nombre) if nombre else None
+        if prop is not None:
+            lienzo.blit(
+                prop,
+                (
+                    int(parche.x * TILE_PX) + (TILE_PX - prop.get_width()) // 2,
+                    ALTO_HUD + int(parche.y * TILE_PX) + (TILE_PX - prop.get_height()) // 2,
+                ),
+            )
+            continue
         color = _PARCHE[parche.tipo] if lleno else _PARCHE_AGOTADO
         lienzo.fill(
             color,
@@ -136,82 +200,91 @@ def _dibujar_hud(lienzo: pygame.Surface, mundo: Mundo) -> None:
 
 @cache
 def _tile(tipo: TipoTile, variante: int) -> pygame.Surface:
-    superficie = pygame.Surface((TILE_PX, TILE_PX))
-    if tipo == TipoTile.AGUA:
-        superficie.fill(_AGUA[variante % len(_AGUA)])
-        for x in range(1, 7, 3):
-            superficie.set_at((x, 2 + (variante % 2) * 3), _AGUA_BRILLO)
-            superficie.set_at((x + 1, 2 + (variante % 2) * 3), _AGUA_BRILLO)
-        return superficie
+    kit = assets.tile(_TILE_KIT[tipo])
+    if kit is not None:
+        return kit
 
-    superficie.fill(_HIERBA[variante % len(_HIERBA)])
+    base = pygame.Surface((_LADO_BASE, _LADO_BASE))
+    if tipo == TipoTile.AGUA:
+        base.fill(_AGUA[variante % len(_AGUA)])
+        for x in range(1, 7, 3):
+            base.set_at((x, 2 + (variante % 2) * 3), _AGUA_BRILLO)
+            base.set_at((x + 1, 2 + (variante % 2) * 3), _AGUA_BRILLO)
+        return _escalar(base)
+
+    base.fill(_HIERBA[variante % len(_HIERBA)])
     if tipo == TipoTile.HIERBA:
         for x, y in _PUNTOS_HIERBA[variante % len(_PUNTOS_HIERBA)]:
-            superficie.set_at((x, y), _HIERBA_PUNTO)
-        return superficie
+            base.set_at((x, y), _HIERBA_PUNTO)
+        return _escalar(base)
 
     # Bosque: suelo de hierba con un árbol encima.
-    pygame.draw.rect(superficie, _TRONCO, pygame.Rect(3, 5, 2, 3))
-    pygame.draw.rect(superficie, _COPA[variante % len(_COPA)], pygame.Rect(1, 1, 6, 4))
-    pygame.draw.rect(superficie, _COPA[(variante + 1) % len(_COPA)], pygame.Rect(2, 2, 4, 2))
-    return superficie
+    pygame.draw.rect(base, _TRONCO, pygame.Rect(3, 5, 2, 3))
+    pygame.draw.rect(base, _COPA[variante % len(_COPA)], pygame.Rect(1, 1, 6, 4))
+    pygame.draw.rect(base, _COPA[(variante + 1) % len(_COPA)], pygame.Rect(2, 2, 4, 2))
+    return _escalar(base)
 
 
 @cache
-def _sprite(sexo: str) -> pygame.Surface:
-    sprite = pygame.Surface((6, 8), pygame.SRCALPHA)
-    tela = _TUNICA[sexo]
-    pygame.draw.rect(sprite, _PELO, pygame.Rect(2, 0, 2, 1))
-    pygame.draw.rect(sprite, _PIEL, pygame.Rect(2, 1, 2, 2))
-    pygame.draw.rect(sprite, tela, pygame.Rect(1, 3, 4, 3))
-    pygame.draw.rect(sprite, _PIEL, pygame.Rect(0, 3, 1, 2))
-    pygame.draw.rect(sprite, _PIEL, pygame.Rect(5, 3, 1, 2))
-    pygame.draw.rect(sprite, _PIERNAS, pygame.Rect(1, 6, 1, 2))
-    pygame.draw.rect(sprite, _PIERNAS, pygame.Rect(4, 6, 1, 2))
-    return sprite
+def _sprite(rol: str) -> pygame.Surface:
+    """Adulto: celda del kit si existe, si no el humano procedural ampliado."""
+    kit = assets.personaje(rol)
+    if kit is not None:
+        return kit
+
+    base = pygame.Surface((_LADO_BASE, _LADO_BASE + 1), pygame.SRCALPHA)
+    tela = _TUNICA["f" if rol == "recolectora" else "m"]
+    pygame.draw.rect(base, _PELO, pygame.Rect(3, 1, 2, 1))
+    pygame.draw.rect(base, _PIEL, pygame.Rect(3, 2, 2, 2))
+    pygame.draw.rect(base, tela, pygame.Rect(2, 4, 4, 3))
+    pygame.draw.rect(base, _PIEL, pygame.Rect(1, 4, 1, 2))
+    pygame.draw.rect(base, _PIEL, pygame.Rect(6, 4, 1, 2))
+    pygame.draw.rect(base, _PIERNAS, pygame.Rect(2, 7, 1, 2))
+    pygame.draw.rect(base, _PIERNAS, pygame.Rect(5, 7, 1, 2))
+    return _escalar(base)
 
 
 @cache
 def _sprite_cria(sexo: str) -> pygame.Surface:
     """Cría: misma paleta que el adulto, un tercio más baja."""
-    sprite = pygame.Surface((4, 5), pygame.SRCALPHA)
-    pygame.draw.rect(sprite, _PELO, pygame.Rect(1, 0, 2, 1))
-    pygame.draw.rect(sprite, _PIEL, pygame.Rect(1, 1, 2, 1))
-    pygame.draw.rect(sprite, _TUNICA[sexo], pygame.Rect(0, 2, 4, 2))
-    pygame.draw.rect(sprite, _PIERNAS, pygame.Rect(1, 4, 1, 1))
-    pygame.draw.rect(sprite, _PIERNAS, pygame.Rect(2, 4, 1, 1))
-    return sprite
+    base = pygame.Surface((_LADO_BASE, _LADO_BASE), pygame.SRCALPHA)
+    pygame.draw.rect(base, _PELO, pygame.Rect(3, 3, 2, 1))
+    pygame.draw.rect(base, _PIEL, pygame.Rect(3, 4, 2, 1))
+    pygame.draw.rect(base, _TUNICA[sexo], pygame.Rect(2, 5, 4, 2))
+    pygame.draw.rect(base, _PIERNAS, pygame.Rect(3, 7, 1, 1))
+    pygame.draw.rect(base, _PIERNAS, pygame.Rect(4, 7, 1, 1))
+    return _escalar(base)
 
 
 @cache
 def _sprite_depredador() -> pygame.Surface:
     """Cuadrúpedo de 8x6: lomo oscuro, cabeza a la derecha y ojo rojo."""
-    sprite = pygame.Surface((8, 6), pygame.SRCALPHA)
-    pygame.draw.rect(sprite, _PELAJE, pygame.Rect(0, 2, 8, 3))
-    pygame.draw.rect(sprite, _PELAJE_CLARO, pygame.Rect(0, 2, 5, 1))
-    pygame.draw.rect(sprite, _PELAJE, pygame.Rect(5, 0, 3, 3))
-    pygame.draw.rect(sprite, _PELAJE_CLARO, pygame.Rect(7, 0, 1, 1))
-    pygame.draw.rect(sprite, _OJO, pygame.Rect(6, 1, 1, 1))
-    pygame.draw.rect(sprite, _PELAJE, pygame.Rect(1, 4, 1, 2))
-    pygame.draw.rect(sprite, _PELAJE, pygame.Rect(6, 4, 1, 2))
-    return sprite
+    base = pygame.Surface((8, 6), pygame.SRCALPHA)
+    pygame.draw.rect(base, _PELAJE, pygame.Rect(0, 2, 8, 3))
+    pygame.draw.rect(base, _PELAJE_CLARO, pygame.Rect(0, 2, 5, 1))
+    pygame.draw.rect(base, _PELAJE, pygame.Rect(5, 0, 3, 3))
+    pygame.draw.rect(base, _PELAJE_CLARO, pygame.Rect(7, 0, 1, 1))
+    pygame.draw.rect(base, _OJO, pygame.Rect(6, 1, 1, 1))
+    pygame.draw.rect(base, _PELAJE, pygame.Rect(1, 4, 1, 2))
+    pygame.draw.rect(base, _PELAJE, pygame.Rect(6, 4, 1, 2))
+    return _escalar(base)
 
 
 @cache
 def _marcador_bayas() -> pygame.Surface:
-    marcador = pygame.Surface((6, 4), pygame.SRCALPHA)
-    pygame.draw.rect(marcador, _BAYA, pygame.Rect(1, 1, 2, 2))
-    pygame.draw.rect(marcador, _BAYA, pygame.Rect(4, 0, 1, 1))
-    pygame.draw.rect(marcador, _BAYA, pygame.Rect(0, 2, 1, 1))
-    return marcador
+    base = pygame.Surface((_LADO_BASE, 4), pygame.SRCALPHA)
+    pygame.draw.rect(base, _BAYA, pygame.Rect(2, 1, 2, 2))
+    pygame.draw.rect(base, _BAYA, pygame.Rect(5, 0, 1, 1))
+    pygame.draw.rect(base, _BAYA, pygame.Rect(1, 2, 1, 1))
+    return _escalar(base)
 
 
 @cache
 def _marcador_caza() -> pygame.Surface:
-    marcador = pygame.Surface((6, 4), pygame.SRCALPHA)
-    pygame.draw.rect(marcador, _CAZA, pygame.Rect(0, 1, 5, 2))
-    pygame.draw.rect(marcador, _CAZA, pygame.Rect(3, 0, 2, 1))
-    return marcador
+    base = pygame.Surface((_LADO_BASE, _LADO_BASE), pygame.SRCALPHA)
+    pygame.draw.rect(base, _CAZA, pygame.Rect(1, 5, 5, 2))
+    pygame.draw.rect(base, _CAZA, pygame.Rect(4, 4, 2, 1))
+    return _escalar(base)
 
 
 @lru_cache(maxsize=1)

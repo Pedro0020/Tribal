@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from pathlib import Path
 
 import pygame
@@ -14,6 +15,39 @@ def pygame_dummy(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("SDL_VIDEODRIVER", "dummy")
     pygame.display.quit()
     pygame.display.init()
+
+
+def _limpiar_render(render: object) -> None:
+    for nombre in (
+        "_tile",
+        "_sprite",
+        "_sprite_cria",
+        "_sprite_depredador",
+        "_marcador_bayas",
+        "_marcador_caza",
+    ):
+        getattr(render, nombre).cache_clear()
+
+
+def _colores(superficie: pygame.Surface) -> set[tuple[int, ...]]:
+    return {
+        superficie.get_at((x, y))[:3]
+        for x in range(superficie.get_width())
+        for y in range(superficie.get_height())
+        if superficie.get_at((x, y))[3] > 0
+    }
+
+
+@pytest.fixture(autouse=True)
+def _caches_de_arte_limpias() -> Iterator[None]:
+    """El kit se cachea: cada test empieza y acaba sin nada cargado."""
+    from tribal.ui import assets, render
+
+    assets.limpiar_cache()
+    _limpiar_render(render)
+    yield
+    assets.limpiar_cache()
+    _limpiar_render(render)
 
 
 def test_dibujar_frame_devuelve_surface_con_varios_colores(
@@ -70,3 +104,89 @@ def test_bucle_pinta_un_frame_por_tick(pygame_dummy: None, monkeypatch: pytest.M
         for y in range(0, pintados[-1].get_height(), 4)
     }
     assert len(colores) >= 4
+
+
+def test_usa_el_kit_y_dibuja_al_tamano_nuevo(pygame_dummy: None) -> None:
+    """Con `docs/art` presente, tiles y personajes salen del kit a 16 px."""
+    from tribal.core import mundo as modulo_mundo
+    from tribal.core.modelos import TipoTile
+    from tribal.ui import assets, render
+
+    assert assets.tile("hierba") is not None
+    assert render._tile(TipoTile.HIERBA, 0) is assets.tile("hierba")
+    assert render._sprite("cazador") is assets.personaje("cazador")
+    assert render._tile(TipoTile.HIERBA, 0).get_size() == (render.TILE_PX, render.TILE_PX)
+    assert render._sprite("cazador").get_size() == (render.TILE_PX, render.TILE_PX)
+
+    mundo = modulo_mundo.crear(seed=1, individuos=4)
+    # La ventana se duplica a propósito: 60×34 tiles de 16 px + 14 de HUD.
+    assert render.tamano_ventana(mundo) == (960, 558)
+    assert render.dibujar_frame(mundo).get_size() == (960, 558)
+
+
+def test_sin_kit_cae_al_procedural_sin_reventar(
+    pygame_dummy: None, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Sin `docs/art`, cada pieza vuelve al dibujo procedural de siempre."""
+    from tribal.core import mundo as modulo_mundo
+    from tribal.core.modelos import TipoTile
+    from tribal.ui import assets, render
+
+    monkeypatch.setattr(assets, "KIT", tmp_path / "sin-arte")
+    assets.limpiar_cache()
+    _limpiar_render(render)
+
+    assert assets.tile("hierba") is None
+    tile = render._tile(TipoTile.AGUA, 0)
+    assert tile.get_size() == (render.TILE_PX, render.TILE_PX)
+    assert tile.get_at((0, 0))[:3] == render._AGUA[0]
+
+    assert render._TUNICA["f"] in _colores(render._sprite("recolectora"))
+
+    mundo = modulo_mundo.crear(seed=1, individuos=4)
+    assert render.dibujar_frame(mundo).get_size() == render.tamano_ventana(mundo)
+
+
+def test_mapeo_de_personaje_es_determinista() -> None:
+    """Edad, genoma, habilidad de lenguaje y sexo deciden el rol."""
+    from tribal.core.genoma import Genoma
+    from tribal.core.habilidades import Habilidades
+    from tribal.core.modelos import Individuo, Necesidades
+    from tribal.ui import render
+
+    def uno(
+        sexo: str = "m",
+        edad: int = 0,
+        ensenar: bool = False,
+        velocidad: float = 1.0,
+        divergencia: float = 0.5,
+    ) -> Individuo:
+        individuo = Individuo(
+            id=1,
+            sexo=sexo,  # type: ignore[arg-type]
+            genoma=Genoma(velocidad=velocidad, divergencia=divergencia),
+            necesidades=Necesidades(),
+            x=0.0,
+            y=0.0,
+            edad=edad,
+        )
+        if ensenar:
+            individuo.habilidades = Habilidades({"ensenar"})
+        return individuo
+
+    assert render.personaje_para(uno("m")) == "cazador"
+    assert render.personaje_para(uno("f")) == "recolectora"
+    assert render.personaje_para(uno("f", ensenar=True)) == "chaman"
+    assert render.personaje_para(uno("m", edad=render.EDAD_ANCIANO)) == "anciano"
+    assert render.personaje_para(uno("m", velocidad=2.0)) == "cazador"
+
+    # Mismo sexo y edad: el genoma divergente es chamán, el neutro no.
+    assert render.personaje_para(uno("f", divergencia=0.9)) == "chaman"
+    assert render.personaje_para(uno("m", divergencia=0.9)) == "chaman"
+    assert render.personaje_para(uno("f", divergencia=0.9)) != render.personaje_para(uno("f"))
+    assert render.personaje_para(uno("m", divergencia=0.9)) != render.personaje_para(uno("m"))
+    # La edad manda sobre el genoma.
+    assert render.personaje_para(uno("m", edad=render.EDAD_ANCIANO, divergencia=0.9)) == "anciano"
+
+    sujeto = uno("f")
+    assert render.personaje_para(sujeto) == render.personaje_para(sujeto)

@@ -4,6 +4,11 @@
 > **No se ha modificado código de producto**: `tribal/`, `harness/`, `tests/` y
 > `vault/` están exactamente como los dejó quien estuviera trabajando en F2-004.
 > Los únicos cambios en el repo son ficheros nuevos bajo `docs/art/`.
+>
+> **Actualización (2026-12-01):** el juego ya usa `TILE_PX = 16` y el render
+> carga `docs/art/kit-16px/`. Donde este documento diga «hoy 8 px», léase el
+> estado del 2026-11-19 en que se escribió; `kit-8px/` se conserva como
+> histórico, no es lo que se pinta.
 
 ---
 
@@ -21,7 +26,7 @@ De ahí salen cuatro restricciones que mandan sobre el arte, y no al revés:
 | "El apartado gráfico **no es el producto**" (objetivo §4.5) | Kit pequeño y barato, no una demo de arte. Siete props y cuatro personas bastan. |
 | El observador **mira**, no juega (concepto §1b) | Lo que hay que leer de un vistazo es **quién es quién** y **dónde está el agua / el fuego**. Nada de detalle que no se distinga a tamaño real. |
 | Roles emergentes: cazador, recolectora, anciano, chamán (concepto §8) | Cuatro siluetas distintas por **forma**, no solo por color. |
-| Ventana actual: 60×34 tiles de **8 px** = 480×286 (272 de mapa + 14 de HUD, `tribal/core/modelos.py`) | El kit se diseña a **16 px nativo** y se entrega también a 8 px, porque subir `TILE_PX` es tocar producto. |
+| Ventana actual: 60×34 tiles de **16 px** = 960×558 (544 de mapa + 14 de HUD, `tribal/core/modelos.py`) | El kit se diseña a **16 px nativo**; `kit-8px/` queda como variante heredada de cuando `TILE_PX` era 8. |
 
 La conclusión de diseño, por tanto, no es "hacer pixel art bonito" sino **hacer
 legible una aldea de 12 personas en 480×272 píxeles de mapa**.
@@ -260,7 +265,7 @@ desafinado).
 
 ![Mockup 16 px](mockup-16px.png)
 
-### 5.2 La misma escena a 8 px (480×272, el tamaño real del mapa de hoy)
+### 5.2 La misma escena a 8 px (480×272, el tamaño del mapa cuando era de 8 px)
 
 ![Mockup 8 px](mockup-8px.png)
 
@@ -338,7 +343,7 @@ permite autotilear sin adivinar.
 
 ## 6. Cómo usarlo
 
-### 6.1 Si el mundo sigue a 8 px (hoy)
+### 6.1 Si el mundo sigue a 8 px (heredado)
 
 ```python
 # tribal/ui/render.py — ejemplo, NO aplicado

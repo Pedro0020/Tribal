@@ -1,0 +1,87 @@
+"""Carga perezosa del kit de pixel art de `docs/art/kit-16px`, con fallback.
+
+Nada se ejecuta al importar: cada función carga su PNG la primera vez que
+`render` la pide y devuelve `None` si el fichero no existe o no se puede leer.
+`render` interpreta ese `None` como «dibuja el sprite procedural de siempre»,
+así que un clon sin `docs/art` sigue funcionando igual.
+
+`convert_alpha()` no se usa a propósito: falla sin display inicializado y
+`pygame.image.load` ya conserva `SRCALPHA` en los PNG del kit.
+"""
+
+from __future__ import annotations
+
+from functools import cache
+
+import pygame
+
+from tribal.paths import DOCS_DIR
+
+#: Kit nativo a 16 px. El de 8 px (`kit-8px/`) no se usa: `TILE_PX` es 16.
+KIT = DOCS_DIR / "art" / "kit-16px"
+
+#: Tile puro de cada terreno dentro de su sheet Wang (4×4 de celdas de 16 px).
+#: Coordenadas sacadas de `raw/tilesets/*.json`: las cuatro esquinas `upper`
+#: caen en (col 0, fila 3) y las cuatro `lower` en (col 2, fila 1).
+_TILE = {
+    "hierba": ("agua-hierba", 0, 3),
+    "agua": ("agua-hierba", 2, 1),
+    "bosque": ("hierba-bosque", 2, 1),
+}
+
+#: Lado de la celda del kit y lado del lienzo de personaje.
+LADO_TILE = 16
+LADO_PERSONAJE = 48
+
+
+@cache
+def _cargar(relativa: str) -> pygame.Surface | None:
+    """Carga un PNG relativo a `KIT`; `None` si falta o está corrupto."""
+    try:
+        return pygame.image.load(str(KIT / relativa))
+    except (OSError, pygame.error):
+        return None
+
+
+@cache
+def tile(terreno: str) -> pygame.Surface | None:
+    """Tile puro de 16×16 de un terreno (`hierba`, `agua`, `bosque`)."""
+    hoja, columna, fila = _TILE[terreno]
+    sheet = _cargar(f"tilesets/{hoja}.png")
+    if sheet is None:
+        return None
+    try:
+        return sheet.subsurface((columna * LADO_TILE, fila * LADO_TILE, LADO_TILE, LADO_TILE))
+    except ValueError:
+        return None
+
+
+@cache
+def personaje(nombre: str) -> pygame.Surface | None:
+    """Rotación 0 (mirando al sur) de un personaje, escalada a 16×16."""
+    sheet = _cargar(f"personajes/{nombre}.png")
+    if sheet is None:
+        return None
+    try:
+        celda = sheet.subsurface((0, 0, LADO_PERSONAJE, LADO_PERSONAJE))
+    except ValueError:
+        return None
+    return pygame.transform.scale(celda, (LADO_TILE, LADO_TILE))
+
+
+@cache
+def prop(nombre: str) -> pygame.Surface | None:
+    """Prop escalado a 16 px (lienzo de 32) o 24 px (lienzo de 48)."""
+    imagen = _cargar(f"props/{nombre}.png")
+    if imagen is None:
+        return None
+    lado = LADO_TILE if max(imagen.get_size()) <= 2 * LADO_TILE else 3 * LADO_TILE // 2
+    return pygame.transform.scale(imagen, (lado, lado))
+
+
+def limpiar_cache() -> None:
+    """Olvida lo cargado. Para tests que cambian `KIT` o simulan que falta."""
+    _cargar.cache_clear()
+    tile.cache_clear()
+    personaje.cache_clear()
+    prop.cache_clear()

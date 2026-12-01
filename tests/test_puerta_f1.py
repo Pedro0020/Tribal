@@ -72,6 +72,9 @@ SITIOS_CON_TEMPERAMENTO = {
     # en `persona` para que el LLM decida como ese individuo. Describe, no
     # cambia ninguna regla del motor.
     ("tribal/llm/persona.py", "describir"),
+    # Presentación (ART-RENDER): el rol visual decide qué sprite se pinta y no
+    # escribe nada del individuo ni del mundo. Solo lectura, como la telemetría.
+    ("tribal/ui/render.py", "personaje_para"),
 }
 
 

@@ -1,10 +1,10 @@
 # 🏹 Tribal
 
 ![Python](https://img.shields.io/badge/Python-3.12+-blue?logo=python&logoColor=white)
-![Version](https://img.shields.io/badge/Version-0.1.87-green)
+![Version](https://img.shields.io/badge/Version-0.1.88-green)
 ![Author](https://img.shields.io/badge/Author-Pedro0020-blueviolet)
 
-**Versión:** 0.1.87
+**Versión:** 0.1.88
 
 > Una banda de homínidos despierta en un mundo hostil sin nada y, generación tras generación, **la civilización aparece sola**.
 
@@ -1026,7 +1026,7 @@ vez de lanzar. Sin capa LLM el índice no se crea y el resumen publica
 ## Ejecutar (Fase 0)
 
 La Fase 0 es una tribu de 8–15 individuos en un mapa top-down de 60×34 tiles
-(480×272 px) con cuatro necesidades —energía, sed, salud y social— que
+(960×544 px) con cuatro necesidades —energía, sed, salud y social— que
 evolucionan por tick. Cada individuo nace con un **genoma** de ocho rasgos heredables
 (velocidad, metabolismo, longevidad, fuerza, resistencia, inteligencia, salud
 y divergencia) que modula cuánto avanza, cuánto gasta y cuánto vive. Las
@@ -1050,13 +1050,17 @@ uv run python -m tribal run --seed 7 --benchmark --headless --ticks 600
 
 ![Fase 0: la tribu junto al lago con un depredador acechando](docs/img/fase0-puerta.png)
 
-En la ventana se ve el mapa (hierba, lagos azules, bosques con bayas rojas y
-caza marrón), los individuos como sprites de 6×8 px (túnica ocre o roja según
-sexo, más pequeños mientras son crías), el depredador como un cuadrúpedo oscuro
-con ojo rojo y una franja de HUD con tick, población y media de energía y sed.
-El centro de cada **parche** de recurso lleva un punto de 2×2 (gris si está
-agotado) y, con estaciones, otoño e invierno tiñen el mapa y el HUD dice cuál
-toca.
+En la ventana se ve el mapa a 960×558 px (60×34 tiles de 16 px + 14 de HUD).
+Desde el 2026-12-01 los **tiles, personajes y props salen del kit de
+`docs/art/kit-16px`**: los tilesets Wang cubren hierba, agua y bosque directos
+por `TipoTile`; los cuatro personajes del kit se eligen con un mapeo
+determinista (anciano por edad, chamán si el genoma es divergente o si sabe
+enseñar, recolectora o cazador según sexo) y se dibujan a 16×16; el centro de cada parche de comida lleva su
+prop (bayas, rocas). Si falta un PNG —o todo `docs/art`— cada pieza cae al
+dibujo procedural de siempre, ampliado ×2, sin excepción. El depredador sigue
+siendo el cuadrúpedo oscuro de ojo rojo y el HUD mantiene tick, población y
+media de energía y sed. Un parche agotado se marca con el punto gris de 2×2 y,
+con estaciones, otoño e invierno tiñen el mapa y el HUD dice cuál toca.
 **ESC** o cerrar la ventana termina la partida.
 
 Salida real de `uv run python -m tribal run --headless --ticks 600 --json`

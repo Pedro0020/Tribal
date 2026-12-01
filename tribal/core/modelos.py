@@ -20,10 +20,10 @@ from typing import Literal
 from tribal.core.genoma import Genoma
 from tribal.core.habilidades import Habilidades
 
-#: Rejilla del mundo: 60x34 tiles de 8 px -> ventana de 480x272 px.
+#: Rejilla del mundo: 60x34 tiles de 16 px -> mapa de 960x544 px (+14 de HUD).
 ANCHO_TILES = 60
 ALTO_TILES = 34
-TILE_PX = 8
+TILE_PX = 16
 
 #: Ticks que tarda una cría en ser adulta y ticks que vive un adulto medio.
 MADUREZ_TICKS = 300
