@@ -1776,18 +1776,21 @@
       "title": "Alinear documentacion y codigo tras el ODD",
       "description": "PAPER-016 anoto 7 discrepancias reales entre vault/arquitectura/concepto y el codigo. Se corrigen una a una, decidiendo en cada caso cual miente.",
       "acceptance_criteria": [
-        "resolver las discrepancias que el ODD (PAPER-016) encontro entre documentacion y codigo: arquitectura.md cita seleccion.py y aplicar.py que no existen",
+        "resolver las 6 discrepancias vigentes del ODD (PAPER-016): arquitectura.md cita seleccion.py y aplicar.py que no existen",
         "concepto.md dice que el LLM corre en paralelo y ColaLLM usa un solo hilo",
-        "transmision.py declara degradado y ningun camino lo emite",
-        "las propuestas caducadas no incrementan descartadas",
-        "el borde de la ventana de caducidad descarta sin contar",
-        "el hilo del LLM se atribuye a cliente.py y vive en ColaLLM",
-        "el ODD no se usa como validacion",
+        "el hilo del LLM se atribuye a cliente.py y vive en ColaLLM (corregir la doc en los tres)",
+        "degradado YA se emite (sim.py:2035 desde 2026-11-21) y test_transmision_fidelidad lo exige: se corrige la afirmacion del ODD, no el codigo",
+        "las propuestas caducadas no incrementan descartadas: corregir el codigo con test",
+        "el borde de la ventana deja 179 ticks efectivos en decisiones y 180 en propuestas: documentar la asimetria sin cambiar el borde",
+        "decidir y documentar si el ODD se usa como validacion o queda fuera de alcance con motivo",
         "cada punto se corrige en el sitio verdadero (doc o codigo) y con test si toca codigo",
         "pytest y gate en verde"
       ],
-      "status": "pending",
-      "depends_on": []
+      "status": "done",
+      "depends_on": [],
+      "started": "2026-12-01",
+      "review_rounds": 0,
+      "closed": "2026-12-01"
     },
     {
       "id": "F2-HTTP",

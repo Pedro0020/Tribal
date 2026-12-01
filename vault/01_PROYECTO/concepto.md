@@ -75,7 +75,7 @@ BUCLE continuo (cada frame):
   5. VISUALIZAR  → se dibuja el mundo en 2D (nunca se bloquea por el LLM)
 ```
 
-**Clave**: el LLM **no detiene** el mundo. Piensa en paralelo y devuelve su decisión cuando puede; mientras, la vida sigue.
+**Clave**: el LLM **no detiene** el mundo. Piensa en segundo plano (concurrencia entre simulación y modelo, una inferencia a la vez) y devuelve su decisión cuando puede; mientras, la vida sigue.
 
 ---
 
@@ -294,7 +294,7 @@ El mundo corre fluido a **60 fps**; el LLM **no bloquea**: las decisiones se cal
 | Qwen2.5-3B | ~4.3 GB | ~55 | ~0.5–1.5 s |
 
 **Optimizaciones** (si quieres más fluidez):
-- **Cola asíncrona**: las consultas se atienden en paralelo mientras la simulación sigue.
+- **Cola asíncrona**: las consultas se atienden en segundo plano, una a la vez, mientras la simulación sigue.
 - Salida JSON mínima (5–15 tokens).
 - Solo "piensan" los agentes ante un dilema real; el resto, por instinto.
 

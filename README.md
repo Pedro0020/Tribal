@@ -1,10 +1,10 @@
 # 🏹 Tribal
 
 ![Python](https://img.shields.io/badge/Python-3.12+-blue?logo=python&logoColor=white)
-![Version](https://img.shields.io/badge/Version-0.1.81-green)
+![Version](https://img.shields.io/badge/Version-0.1.82-green)
 ![Author](https://img.shields.io/badge/Author-Pedro0020-blueviolet)
 
-**Versión:** 0.1.81
+**Versión:** 0.1.82
 
 > Una banda de homínidos despierta en un mundo hostil sin nada y, generación tras generación, **la civilización aparece sola**.
 
@@ -26,6 +26,16 @@ El objetivo no es dibujar una tribu: es un experimento observable sobre cómo na
 ## Criterio de éxito
 
 La tribu pasa de **cero** a **fuego + una herramienta compuesta + proto-lenguaje + un mito**, **al menos la mitad de los nodos activos no estaban en el seed inicial** y **al menos la mitad nacieron fuera del catálogo** (`combinacion`/`interaccion`/`llm`). Todo lo demás (escala, gráficos, duración) está al servicio de ese momento. El KPI exacto y la consulta que lo comprueba están en [`objetivo.md`](vault/01_PROYECTO/objetivo.md#3-criterio-de-hecho).
+
+### Documentación alineada con el código (2026-12-01)
+
+`DOC-DISCREPANCIAS` corrigió seis de los siete desajustes de ODD §10 en su
+sitio: `arquitectura.md` ya no cita `seleccion.py`/`aplicar.py` ni atribuye el
+hilo a `cliente.py`; `concepto.md` habla de concurrencia con una inferencia a
+la vez; la ventana efectiva queda documentada (179 ticks en decisiones, 180 en
+propuestas) y `drenar_propuestas` cuenta las caducadas. El séptimo era falso:
+`degradado` ya se emite y un test lo exige. El ODD se usa como validación de lo
+implementado; cuando discrepa, gana el código.
 
 ## Flujo de trabajo: spec → plan → tareas
 

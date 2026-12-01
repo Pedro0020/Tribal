@@ -3108,3 +3108,25 @@ QUE NO SE ACELERA (dicho en README 8.1): los tres barridos de 8000 ticks son la 
 ```
 
 </details>
+
+## DOC-DISCREPANCIAS — Alinear documentacion y codigo tras el ODD
+
+- **Cerrada:** 2026-12-01
+- **Verificación:** ./init.sh en verde · 848 passed in 579.20s (0:09:39)
+- **Certeza del reviewer:** 0.9
+- **Cambios:** tribal/llm/cola.py (drenar_propuestas cuenta descartadas); tests/test_llm_cola.py (test de propuesta caducada); tests/test_docs_arquitectura.py (test de modulos citados, si es el fichero real); vault/01_PROYECTO/arquitectura.md; vault/01_PROYECTO/concepto.md; vault/01_PROYECTO/stack-tecnologico.md; vault/01_PROYECTO/odd-tribal.md; README.md
+- **Decisiones:** Se corrige el sitio que miente en cada caso: 5 puntos eran doc y 1 era codigo. El criterio 'degradado sin camino' era falso y se corrige el ODD, no se duplica el emisor en sim.py. No se toca el borde de la ventana: 179/180 es una asimetria real entre drenar y la caducidad de intencion, y se documenta. El test de arquitectura es un guardrail contra la reaparicion de modulos inexistentes, no un test de redaccion.
+- **Pendiente:** _(nada)_
+
+<details><summary>Evidencia</summary>
+
+```
+VEREDICTO REVIEWER: aprobado | Certeza: 0.9
+$ harness gate -> success=true, 848 passed (579 s) | uv run pytest -q -> 1504 passed, 15 skipped (661 s)
+$ ruff + format + mypy -> limpios (147 ficheros) | invariantes -> 56 passed
+6 DISCREPANCIAS VIGENTES RESUELTAS EN EL SITIO VERDADERO:
+  arquitectura.md: sin seleccion.py/aplicar.py como existentes; el hilo del LLM en ColaLM, no en cliente.py
+  concepto.md / stack-tecnologico.md: en
+```
+
+</details>

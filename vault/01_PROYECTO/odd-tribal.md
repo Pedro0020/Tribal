@@ -12,7 +12,9 @@
 Estado descrito: árbol de trabajo del 2026-11-28. Cuando una cifra es un
 parámetro, se cita la constante y su fichero; cuando es una consecuencia, se
 dice cómo se obtiene. Las discrepancias entre documentación anterior y código
-se anotan en §10 sin corregirlas aquí.
+se anotan en §10 y, desde DOC-DISCREPANCIAS (2026-12-01), se corrigen en su
+sitio: documentación si el código es la referencia, código con test si era un
+fallo real.
 
 Los elementos 1–3 forman el **Overview**; el 4, los **Design concepts**; los
 elementos 5–7, los **Details** (entidades y proceso ya están en 2 y 3,
@@ -195,7 +197,7 @@ ventana, porque el headless no espera al reloj.
 | Canal | Caduca | Cómo se aplica |
 |---|---|---|
 | Decisión | Sí, 180 ticks | `drenar(tick_actual)` descarta y cuenta `descartadas` si `tick_actual > respuesta.tick + ventana`; `_intencion_llm` vuelve a comprobar `hasta` antes de usar la intención |
-| Propuesta de nodo | Sí, 180 ticks | `drenar_propuestas(tick_actual)` filtra por la misma ventana; las tardías se descartan en silencio (no incrementan `descartadas`) |
+| Propuesta de nodo | Sí, 180 ticks | `drenar_propuestas(tick_actual)` filtra por la misma ventana y cuenta las caducadas en `descartadas`, como `drenar` |
 | Narración | No | Describe un hito ya registrado; llega cuando llega |
 | Diálogo (réplica) | No | Completa un turno 1 ya anotado; una inferencia lenta no borra lo dicho |
 | Relato de nodo | No | El nodo ya nació; el texto no pierde validez por esperar |
@@ -205,7 +207,9 @@ El orden de aplicación no depende de la carrera: `drenar` devuelve las
 respuestas ordenadas por `(tick, id)`. El borde exacto tiene una sutileza que
 se documenta en §10: una decisión aceptada justo en el tick límite se guarda
 como intención, pero ya no se aplica al tick siguiente; no se cuenta como
-`descartada`.
+`descartada`. Por eso la ventana efectiva es **179 ticks en decisiones** y
+**180 en propuestas**, que se aplican en el mismo `_drenar`. El borde no se
+toca: `VENTANA_POR_DEFECTO` sigue en 180.
 
 ### 3.6 Lo que es síncrono y lo que no
 
@@ -413,7 +417,7 @@ individuo a otro. Se implementa en `tribal/culture/transmision.py` y
 | **Canales** | `Canal = "ensenanza" | "imitacion"`; se cuentan por separado porque su fidelidad no es la misma |
 | **Enseñanza** | Exige `maestro.edad >= madurez`, distancia ≤ `DISTANCIA_ENSENANZA = 2.0`, una habilidad pendiente y lenguaje (`proto_palabras` activo). Probabilidad `min(1, 0.5 * inteligencia * cercania)` (`PROB_ENSENANZA = 0.5`). Sin lenguaje el intento se anota `perdido` |
 | **Imitación** | Cualquier observador a ≤ `RADIO_IMITACION = 2.0` que no sepa la habilidad. Probabilidad `min(1, 0.4 * inteligencia * cercania)` (`PROB_IMITACION = 0.4`) |
-| **Resultados** | `integro` si la habilidad se aprende; `perdido` si falla la tirada o falta el lenguaje. `degradado` está declarado en el tipo, pero hoy ningún camino lo emite (§10) |
+| **Resultados** | `integro` si la habilidad se aprende; `perdido` si falla la tirada o falta el lenguaje; `degradado` cuando se imita el uso del nodo sin la habilidad que lo sustenta (`Simulacion`, `tribal/sim.py`). El test `test_transmision_fidelidad` exige `imitacion.degradado > 0` |
 | **Registro** | `transmision.Registro.anotar` suma por canal y por rasgo; `fidelidad(canal)` = íntegros / eventos; `perdida(canal)` = perdidos / eventos; conserva los últimos `MAX_ULTIMOS = 40` eventos con detalle |
 | **Persistencia de un nodo** | Un nodo activo sin portadores durante `TICKS_SIN_PORTADOR = 120` ticks se apaga con `Grafo.apagar`; no se borra. `portadores` cuenta quienes saben la habilidad del nodo o todos si es práctica situacional |
 | **Tradiciones** | Nacen de la imitación repetida (nivel 2, `origen = interaccion`); como mucho `MAX_POR_RAMA = 1` por rama; se apagan tras `TICKS_SIN_IMITACION = 1200` ticks sin imitación (`tradiciones.sostener`) |
@@ -567,41 +571,41 @@ contrario.
 ## 10. Discrepancias y límites encontrados
 
 Se escriben aquí porque el ODD debe describir el código, no la documentación
-anterior. No se corrige nada en esta feature.
+anterior. **DOC-DISCREPANCIAS (2026-12-01)** corrigió seis en su sitio
+(documentación o código, con test) y comprobó que uno era falso. **El ODD se
+usa como validación de lo implementado**: cuando discrepa, gana el código y se
+corrige el documento; no se reescribe el código para que diga lo que decía la
+prosa.
 
-1. **`degradado` no se emite.** `tribal/culture/transmision.py` declara
-   `Resultado = Literal["integro", "degradado", "perdido"]` y documenta
-   «degradado» como copiar la práctica sin la habilidad que la sustenta, pero
-   `core.acciones.ensenar` y `_imitar` solo producen `integro` o `perdido`.
-   Hoy `degradado` es un valor del tipo sin camino que lo genere.
-2. **`cliente.py` no es el hilo.** `vault/01_PROYECTO/arquitectura.md` §2.3
-   describe `cliente.py` como «el hilo de cliente»; el hilo lo crea y lo
-   consume `tribal/llm/cola.py::ColaLLM._arrancar`/`_bucle`. `cliente.py` es
-   el cliente HTTP sin hilo propio.
-3. **`seleccion.py` y `aplicar.py` no existen.** La misma sección de
-   `arquitectura.md` los lista como módulos, pero el árbol actual no los
-   tiene: la selección vive en `Simulacion._encolar_dilema`, el filtro de
-   candidatas en `tribal/llm/candidatas.py` y la aplicación en
-   `Simulacion._intencion_llm`/`_drenar`. El propio documento lo matiza más
-   abajo («No hay módulo aparte»), pero la lista de módulos sigue citándolos.
+1. **`degradado` sí se emite (afirmación falsa del ODD original).**
+   `tribal/culture/transmision.py` declara
+   `Resultado = Literal["integro", "degradado", "perdido"]` y «degradado» es
+   copiar la práctica sin la habilidad que la sustenta. `Simulacion`
+   (`tribal/sim.py`) lo emite al imitar el uso de un nodo sin la habilidad, y
+   `tests/test_transmision_fidelidad.py` exige `imitacion.degradado > 0`. No se
+   añadió otro camino: se corrigió esta afirmación.
+2. **`cliente.py` no es el hilo.** Resuelto: `arquitectura.md` §2.3 describe
+   `cliente.py` como cliente HTTP sin hilo propio y atribuye el hilo
+   `tribal-llm` a `cola.py::ColaLLM._arrancar`/`_bucle`.
+3. **`seleccion.py` y `aplicar.py` no existen.** Resuelto: retirados de
+   `arquitectura.md` §2.3 y de su árbol §4.1; la selección vive en
+   `Simulacion._encolar_dilema` y la aplicación en
+   `Simulacion._intencion_llm`/`_drenar` con `decision.py`. Un test comprueba
+   que la lista de `tribal/llm/` del árbol cita solo módulos existentes.
 4. **«En paralelo» es concurrencia con la simulación, no entre inferencias.**
-   `vault/01_PROYECTO/concepto.md` §12 dice que las consultas «se atienden en
-   paralelo»; `ColaLLM._bucle` es un único hilo y resuelve una inferencia a la
-   vez. Puede haber hasta 4 peticiones aceptadas sin respuesta, pero se
-   ejecutan en serie.
-5. **180 ticks ≈ 3 s solo a 60 fps.** `VENTANA_POR_DEFECTO = 180` se comenta
-   como «3 s a 60 fps»; en headless no hay limitador de 60 fps, así que la
-   ventana sigue siendo 180 ticks pero el tiempo de pared puede ser mucho
-   menor. La caducidad es del modelo, no del reloj.
-6. **Borde de la ventana de decisión.** `drenar` acepta una respuesta con
-   `tick_actual == respuesta.tick + ventana`, pero `_intencion_llm` la rechaza
-   en el tick siguiente porque `tick > hasta`. Esa decisión no se aplica y
-   tampoco se cuenta como `descartada`. El efecto práctico es una ventana
-   efectiva de 179 ticks para aplicar, no 180.
-7. **Propuestas tardías sin contador.** `drenar_propuestas` descarta las
-   caducadas, pero no incrementa `descartadas`; el contador de la cola solo
-   cubre decisiones y cierres. No es un fallo de comportamiento, pero el ODD
-   no puede decir que todas las caducidades se cuentan igual.
+   Resuelto: `concepto.md` §4 y §12 dicen ahora segundo plano/una inferencia a
+   la vez; `ColaLLM._bucle` es un único hilo.
+5. **180 ticks ≈ 3 s solo a 60 fps.** Es un límite, no una discrepancia: la
+   equivalencia solo se cumple en el bucle con reloj; en headless no hay
+   limitador. La caducidad es del modelo, no del reloj.
+6. **Borde de la ventana de decisión.** Documentado sin cambiar el borde: una
+   respuesta aceptada en `R + 180` se guarda y `_intencion_llm` la rechaza en
+   el tick siguiente, así que deja **179 ticks efectivos en decisiones** y
+   **180 en propuestas**, que se aplican en el mismo `_drenar`.
+   `VENTANA_POR_DEFECTO` sigue en 180.
+7. **Propuestas tardías sin contador.** Corregido: `drenar_propuestas`
+   incrementa `descartadas` cuando una propuesta caduca, igual que `drenar`;
+   `tests/test_llm_cola.py` lo ancla.
 
 ## 11. Referencias
 

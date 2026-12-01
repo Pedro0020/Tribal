@@ -391,11 +391,14 @@ class ColaLLM:
                     pendientes.append(self._propuestas.get_nowait())
                 except queue.Empty:
                     break
-        return [
-            propuesta
-            for propuesta in sorted(pendientes, key=lambda item: (item.tick, item.id))
-            if tick_actual is None or tick_actual <= propuesta.tick + self.ventana
-        ]
+        propuestas: list[PropuestaNodo] = []
+        for propuesta in sorted(pendientes, key=lambda item: (item.tick, item.id)):
+            if tick_actual is not None and tick_actual > propuesta.tick + self.ventana:
+                with self._cerrojo:
+                    self._descartadas += 1
+                continue
+            propuestas.append(propuesta)
+        return propuestas
 
     def solicitar_dialogo(self, peticion: PeticionDialogo) -> bool:
         """Pide una réplica sin bloquear. `False` si no cabe o está cerrada.

@@ -9,14 +9,17 @@ import time
 import urllib.error
 import urllib.request
 from collections.abc import Callable
+from pathlib import Path
 from typing import Any
 
 import pytest
 
 from tribal.cli import main
 from tribal.llm.cliente import ClienteLLM, Transporte, backend_falso, backend_stub
-from tribal.llm.cola import NOMBRE_HILO, ColaLLM, Peticion
+from tribal.llm.cola import NOMBRE_HILO, ColaLLM, Peticion, PeticionNodo
 from tribal.sim import MS_FRAME, crear
+
+RAIZ = Path(__file__).resolve().parents[1]
 
 CANDIDATAS = ("beber", "comer")
 
@@ -118,6 +121,50 @@ def test_resultado_fuera_de_ventana_se_descarta() -> None:
     assert cola.estadisticas["descartadas"] == 1
 
     cola.cerrar()
+
+
+def _peticion_nodo(id_: int, tick: int) -> PeticionNodo:
+    return PeticionNodo(
+        id=id_,
+        tick=tick,
+        individuo_id=1,
+        contexto={},
+        valida_hasta=tick + 5,
+    )
+
+
+def _cuerpo_propuesta() -> bytes:
+    contenido = {"id": "propuesta-test", "requisitos": []}
+    return json.dumps({"message": {"role": "assistant", "content": json.dumps(contenido)}}).encode()
+
+
+def test_propuesta_caducada_cuenta_como_descartada() -> None:
+    """Una propuesta fuera de ventana se descarta igual que una decisión tardía."""
+    cola = ColaLLM(
+        ClienteLLM(transporte=backend_falso([_cuerpo_propuesta(), _cuerpo_propuesta()])),
+        ventana=5,
+        sincrona=True,
+    )
+    assert cola.solicitar_nodo(_peticion_nodo(1, tick=0)) is True
+    assert cola.solicitar_nodo(_peticion_nodo(2, tick=10)) is True
+
+    vigentes = cola.drenar_propuestas(tick_actual=12)  # 12 > 0 + 5 y 12 <= 10 + 5
+
+    assert [propuesta.id for propuesta in vigentes] == [2]
+    assert cola.estadisticas["descartadas"] == 1
+
+
+def test_el_arbol_llm_de_arquitectura_cita_modulos_que_existen() -> None:
+    """La lista de `tribal/llm/` en arquitectura §4.1 no puede citar módulos fantasma."""
+    texto = (RAIZ / "vault/01_PROYECTO/arquitectura.md").read_text(encoding="utf-8")
+    bloque = texto.split("### 4.1 Estructura de directorios propuesta", 1)[1]
+    arbol = bloque.split("```", 2)[1]
+    linea_llm = next(linea for linea in arbol.splitlines() if "cola.py" in linea)
+    modulos = [token for token in linea_llm.split() if token.endswith(".py")]
+
+    assert modulos
+    for modulo in modulos:
+        assert (RAIZ / "tribal/llm" / modulo).is_file(), f"arquitectura cita {modulo} y no existe"
 
 
 def test_cierre_no_deja_hilos_vivos() -> None:

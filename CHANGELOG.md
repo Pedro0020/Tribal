@@ -12,6 +12,7 @@ añade aquí una entrada por cada feature cerrada del arnés.
 
 ### Añadido
 
+- alinear doc y codigo: 6 discrepancias y un criterio falso (DOC-DISCREPANCIAS)
 - compartir barridos y subprocess sin tocar aserciones (-7.8 por ciento) (PERF-TESTS)
 - medir novedad, retencion y efecto con sus limites (EMERGENCIA-MEDIDA)
 

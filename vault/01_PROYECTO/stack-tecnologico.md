@@ -235,7 +235,7 @@ Todo con los modelos de embedding ya disponibles (Qwen3-Embedding-0.6B, embeddin
 
 Con Ollama (§2), el LLM vive en un **proceso aparte**: la simulación nunca lo bloquea y, si el modelo se cae, el mundo sigue. El patrón es siempre el mismo:
 
-1. **Un hilo de cliente dedicado** que consume una cola (`queue.Queue`) y habla HTTP con Ollama (`127.0.0.1:11434`). El bucle de Pygame **encola** la petición y, en frames posteriores, **pregunta** por el resultado sin esperar. Timeout corto: si no llega, el agente sigue por instinto y la decisión se descarta.
+1. **Un hilo de inferencia dedicado** (lo crea `tribal/llm/cola.py::ColaLLM`) que consume una cola (`queue.Queue`) y habla HTTP con Ollama (`127.0.0.1:11434`). El bucle de Pygame **encola** la petición y, en frames posteriores, **pregunta** por el resultado sin esperar. Timeout corto: si no llega, el agente sigue por instinto y la decisión se descarta.
 2. **Un hilo aparte para embeddings en CPU** (§2), independiente del hilo del LLM en GPU.
 3. Si algún día se usa `llama-cpp-python` en proceso (ruta C), ese objeto **no es thread-safe**: solo un hilo de inferencia, jamás dos a la vez.
 

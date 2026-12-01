@@ -78,11 +78,12 @@ modelo que puede tardar un segundo.
 ### 2.3 Capa LLM — `tribal/llm/`
 
 - `cola.py`: dos `queue.Queue` (peticiones y resultados) + contador de en vuelo.
-- `cliente.py`: el hilo de cliente. Consume peticiones, hace
+- `cliente.py`: el cliente HTTP, sin hilo propio. Hace
   `POST http://127.0.0.1:11434/api/chat` contra Ollama con `model: tribal-llm`
   (el alias del `tribal.Modelfile`, que está en la raíz del repo y arranca con
-  `num_ctx 8192`), el campo `format` (JSON schema) y timeout corto, y deposita
-  el resultado.
+  `num_ctx 8192`), el campo `format` (JSON schema) y timeout corto, y devuelve
+  el resultado. El hilo `tribal-llm` que consume la cola lo crea y lo conduce
+  `cola.py::ColaLLM._arrancar`/`_bucle`.
 - `esquema.py`: el JSON schema de la respuesta. Fija el esqueleto (`accion`
   dentro del vocabulario de §7, `objetivo`, `razon`, `dialogo`) y deja libres
   los campos de texto, según stack §8 («constriñe coherencia, no dirección»).
@@ -118,14 +119,10 @@ modelo que puede tardar un segundo.
   su individuo. El contexto de cada petición lleva `memoria: [{id, texto,
   score}]` con el texto real acotado, no solo ids; `resumen()` publica
   `memoria: {recuerdos, recuperaciones}`.
-- `seleccion.py`: quién piensa este tick. Solo se encola si hay **dilema real**
-  (conflicto de necesidades, evento propio relevante, oportunidad de innovar) y
-  hay hueco en la cola; a igualdad de dilema, gana más saliencia.
-- `aplicar.py`: convierte el JSON validado en una `DecisionLLM` aplicable y
-  descarta lo que el motor considere implausible.
 
 **Selección por saliencia implementada en F2-004.** No hay módulo aparte: la
-selección vive en `Simulacion._encolar_dilema`. Cada tick reúne a los
+selección vive en `Simulacion._encolar_dilema` y la aplicación en
+`Simulacion._intencion_llm`/`_drenar` con `decision.py`. Cada tick reúne a los
 individuos con dilema, los ordena por `(-saliencia, id)` y encola hasta
 `SimConfig.max_pensando` (4 por defecto) y hasta `max_en_vuelo` de la cola; el
 resto sigue por instinto y se reevalúa al tick siguiente. `resumen()` publica
@@ -349,8 +346,11 @@ Detalle de la parte que importa (pasos 4 y 7):
   hay carreras que depurar.
 - **Ventana de validez.** Una `DecisionLLM` emitida en el tick *T* se aplica
   solo si llega antes de *T + ventana* (p. ej. 180 ticks = 3 s reales a 60 fps).
-  Pasada la ventana se descarta en silencio: el mundo ya cambió y decidir con
-  información de hace tres segundos es peor que no decidir.
+  Pasada la ventana se descarta: el mundo ya cambió y decidir con
+  información de hace tres segundos es peor que no decidir. El borde deja
+  **179 ticks efectivos** en decisiones (`drenar` acepta `==` y `_intencion_llm`
+  aplica al tick siguiente) y **180 en propuestas**, que se aplican en el mismo
+  `_drenar`.
 - **Presupuesto.** Máximo *N* peticiones en vuelo (p. ej. 4). Si la cola está
   llena, el individuo sigue por instinto y el dilema se reevalúa más tarde. Es
   la traducción operativa de «solo ~3–6 individuos piensan a la vez».
@@ -428,7 +428,7 @@ tribal/
   agents/
     individuo.py  necesidades.py  instinto.py  saliencia.py
   llm/
-    cola.py  cliente.py  esquema.py  seleccion.py  aplicar.py
+    cola.py  cliente.py  candidatas.py  decision.py  esquema.py
   culture/
     grafo.py  origen.py  transmision.py
   store/
@@ -511,9 +511,8 @@ simulación —reiniciar el modelo es reiniciar la partida—, arrastra compilac
 nativa en Windows y el objeto **no es thread-safe**: un solo hilo puede
 inferir, y un fallo de CUDA se lleva por delante el render. La ruta oficial es
 **Ollama** como proceso aparte (`127.0.0.1:11434`), que es llama.cpp
-empaquetado: misma GPU, mismo GGUF, sin compilar ni gestionar binarios. La cola
-y el hilo de cliente son iguales en ambos casos; lo que cambia es quién posee
-el modelo.
+empaquetado: misma GPU, mismo GGUF, sin compilar ni gestionar binarios. La cola y el hilo de inferencia que crea `cola.py` son iguales en ambos casos;
+lo que cambia es quién posee el modelo.
 
 *Disparador para reabrir:* que la serialización del contexto por HTTP o la
 latencia del socket pasen a ser el límite, o que haga falta control fino de KV
