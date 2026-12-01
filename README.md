@@ -1,10 +1,10 @@
 # 🏹 Tribal
 
 ![Python](https://img.shields.io/badge/Python-3.12+-blue?logo=python&logoColor=white)
-![Version](https://img.shields.io/badge/Version-0.1.92-green)
+![Version](https://img.shields.io/badge/Version-0.1.93-green)
 ![Author](https://img.shields.io/badge/Author-Pedro0020-blueviolet)
 
-**Versión:** 0.1.92
+**Versión:** 0.1.93
 
 > Una banda de homínidos despierta en un mundo hostil sin nada y, generación tras generación, **la civilización aparece sola**.
 
@@ -93,7 +93,7 @@ git clone https://github.com/Pedro0020/Tribal.git && cd Tribal
 uv sync --extra dev        # juego + tests; solo el juego: uv sync
 ./init.sh                  # entorno, arnés y suite de tests
 uv run python -m tribal --version
-# tribal 0.1.92
+# tribal 0.1.93
 ```
 
 ### 2. Arrancar Ollama y crear `tribal-llm` (opcional)
@@ -439,6 +439,12 @@ uv sync --extra rag        # instala chromadb y repite el comando
 
 Sin el extra el índice no se crea, pero el resto del proyecto funciona: el RAG
 es una ayuda de búsqueda, no una dependencia del juego.
+
+Las rutas del índice se guardan en POSIX, así que `--file_type vault|prompt` y
+`--source harness/progress/` funcionan igual en Windows y en Linux. `agents/tests/`
+no se indexa. Un fichero que no esté en UTF-8 se relee como cp1252 y se avisa en
+`warnings` (y en `warning_count` del resultado de `index`) en vez de quedar
+fuera del índice en silencio.
 
 ## Estado tras Fase 1
 

@@ -563,3 +563,61 @@ class TestStatusCuentaLasMismasFuentesQueIndex:
 
         assert info["up_to_date"] is True, info["new_files"]
         assert info["new_files"] == []
+
+
+# -- rutas POSIX: exclusión, clasificación y encoding --------------------------
+
+
+class TestRutasPosix:
+    """
+    En Windows el índice guardaba `agents\\tests\\x.py`. Comparar eso contra
+    `"/tests/"` no excluía nada y `_file_type` metía todo en `doc`, así que
+    `--file_type vault` devolvía 0 con el vault entero indexado.
+    """
+
+    def test_file_type_normaliza_separadores_windows(self):
+        from agents.tools.rag_tool import _file_type
+
+        assert _file_type("vault\\00_META\\IA_index.md") == "vault"
+        assert _file_type("agents\\prompts\\git_agent.md") == "prompt"
+        assert _file_type("harness\\progress\\history.md") == "harness"
+        assert _file_type("api\\modulo.py") == "code"
+
+    def test_tests_no_entra_al_indice(self, tmp_path):
+        (tmp_path / "agents" / "tests").mkdir(parents=True)
+        (tmp_path / "agents" / "tests" / "test_x.py").write_text(
+            "def test_algo():\n    assert True\n", encoding="utf-8"
+        )
+        (tmp_path / "agents" / "modulo.py").write_text(
+            "def f():\n    return 1\n", encoding="utf-8"
+        )
+
+        origenes = [origen for origen, _, _ in RagTool._documentos(tmp_path)]
+
+        assert "agents/tests/test_x.py" not in origenes
+        assert "agents/modulo.py" in origenes
+
+    def test_fichero_cp1252_se_indexa_y_avisa(self, tmp_path):
+        """Antes el UnicodeDecodeError se tragaba y el fichero desaparecía."""
+        (tmp_path / "api").mkdir()
+        (tmp_path / "api" / "acentos.py").write_bytes(
+            "def f():\n    return 'descripción'\n".encode("cp1252")
+        )
+        avisos: list[str] = []
+
+        origenes = [origen for origen, _, _ in RagTool._documentos(tmp_path, avisos)]
+
+        assert "api/acentos.py" in origenes
+        assert any("api/acentos.py" in a for a in avisos)
+
+    @requiere_chroma
+    def test_index_devuelve_los_avisos_de_encoding(self, tmp_path):
+        (tmp_path / "api").mkdir()
+        (tmp_path / "api" / "latin.py").write_bytes(
+            "def f():\n    return 'ñ'\n".encode("cp1252")
+        )
+
+        info = RagTool.index_project(tmp_path)
+
+        assert info["warning_count"] == 1
+        assert any("api/latin.py" in w for w in info["warnings"])

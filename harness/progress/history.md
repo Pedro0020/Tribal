@@ -3366,3 +3366,28 @@ EL ROJO QUE REPORTABA EL IMPLEMENTER ERA STALE: README 0.1.91 == pyproject 0.1.9
 ```
 
 </details>
+
+## RAG-WINDOWS-PATHS — Rutas POSIX en el indice: exclusion, file_type y encoding
+
+- **Cerrada:** 2026-12-01
+- **Verificación:** ./init.sh en verde · 871 passed in 570.32s (0:09:30)
+- **Certeza del reviewer:** 0.82
+- **Cambios:** agents/tools/rag_tool.py (_ruta_posix, EXCLUIDOS por componentes, origen POSIX, _leer_texto con cp1252 y avisos, source normalizado, status con avisos); agents/agents/rag_agent.py (propaga avisos); agents/tests/test_rag_agent.py (4 tests de rutas POSIX); README.md (nota)
+- **Decisiones:** Los 826 chunks de agents/tests contaminaban la busqueda y el evaluador; quitarlos sube el hit de 0.75 a 0.833 sin tocar golden ni embedder. El filtro era por subcadena '/' y en Windows no excluia nada: ahora es por componentes de ruta. El UnicodeDecodeError ya no se traga: se relee cp1252 y se avisa, porque un fichero fuera del indice sin aviso es una perdida silenciosa. El indice del principal se reindexo antes de medir; el desfase residual de 1 fichero era de ART-CAMPO, ya commiteada.
+- **Pendiente:** _(nada)_
+
+<details><summary>Evidencia</summary>
+
+```
+VEREDICTO REVIEWER: aprobado | Certeza: 0.82
+$ harness gate -> success=true, 871 passed | pytest agents/tests -> 684 passed, 1 skipped
+REINDEXADO EN EL PRINCIPAL (2026-12-01): hit_rate 0.75 a 0.833; recall 0.569 a 0.694; MRR 0.444 a 0.558; chunks 10379 a 9786
+INDICE LIMPIO: 484 fuentes, 0 con barra invertida, 0 con componente tests; vault 914 chunks y prompt 218
+  file_type vault y prompt dan 10 resultados cada uno; source agents/tools da 10
+MUTACIONES (restaurado byte a byte): EXCLUIDOS=(/tests/,) cae; _file_type sin _ruta_posix cae; _leer_texto tragandose el error caen 2
+EL 0.833 NO VIENE DE BORRAR RESULTADOS LEGITIMOS: golden intacto y los 14 origenes esperados siguen en el indice
+cp1252: un fichero no UTF-8 se relee y se avisa en warnings y warning_count, en vez de desaparecer en silencio
+LOS 24 FALLOS DEL WORKTREE NO EXISTEN AQUI: habia docs/papers y CONFIG-BUMP ya commiteado; el gate da 871 passed, 0 failed
+```
+
+</details>

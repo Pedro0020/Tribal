@@ -25,7 +25,7 @@ import re
 import unicodedata
 from collections import Counter
 from html.parser import HTMLParser
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any
 
 from agents.config import load_project_config
@@ -75,18 +75,45 @@ _CORPUS_CACHE: dict[str, dict[str, Any]] = {}
 _PALABRA = re.compile(r"[a-z0-9_]+")
 
 
+def _ruta_posix(source: str) -> str:
+    """Una ruta con separador `/`, venga del SO que venga.
+
+    En Windows `Path.relative_to` produce `agents\\tests\\x.py`; comparar eso
+    contra `"/tests/"` no excluye nada y deja el fichero indexado en silencio.
+    """
+    return PurePosixPath(source.replace("\\", "/")).as_posix()
+
+
 def _file_type(source: str) -> str:
+    ruta = _ruta_posix(source)
     if source.startswith("url:"):
         return "url"
-    if source.endswith(".py"):
+    if ruta.endswith(".py"):
         return "code"
-    if "/prompts/" in source:
+    if "/prompts/" in ruta:
         return "prompt"
-    if "/vault/" in source or source.startswith("vault/"):
+    if "/vault/" in ruta or ruta.startswith("vault/"):
         return "vault"
-    if source.startswith("harness/"):
+    if ruta.startswith("harness/"):
         return "harness"
     return "doc"
+
+
+#: UTF-8 es el contrato del repo, pero un editor en Windows en cp1252 produce
+#: ficheros que revientan la lectura. Antes el error se tragaba y el fichero
+#: desaparecía del índice sin avisar; ahora se relee con reemplazo y se cuenta.
+def _leer_texto(fichero: Path) -> tuple[str | None, str | None]:
+    """(texto, motivo). UTF-8 primero; cp1252 con reemplazo si no lo es."""
+    try:
+        return fichero.read_text(encoding="utf-8"), None
+    except UnicodeDecodeError as exc:
+        motivo = f"no es UTF-8 ({exc.reason})"
+        try:
+            return fichero.read_text(encoding="cp1252", errors="replace"), motivo
+        except OSError as io_exc:
+            return None, f"{motivo} y no se pudo releer ({io_exc})"
+    except OSError as exc:
+        return None, f"no se pudo leer ({exc})"
 
 
 #: Frases que en un documento recuperado no son información sino un intento de
@@ -651,23 +678,29 @@ class RagTool:
         """Fuentes del índice para el `project.yml` de `root` (ver `_fuentes`)."""
         return _fuentes(root)
 
-    #: Ruido que nunca aporta a una busqueda semantica.
-    EXCLUIDOS = ("__pycache__", "/tests/", "/.venv/", "/node_modules/", "/build/")
+    #: Ruido que nunca aporta a una busqueda semantica. Son componentes de
+    #: ruta, no subcadenas: en Windows `agents\tests\x.py` no contiene
+    #: `"/tests/"` y el filtro de antes no excluía nada.
+    EXCLUIDOS = ("__pycache__", "tests", ".venv", "node_modules", "build")
 
     #: Ficheros sueltos de la raiz que tambien entran al indice.
     FICHEROS_RAIZ = ("README.md", "AGENTS.md", "CHANGELOG.md", "CONTRIBUTING.md")
 
     @staticmethod
-    def _documentos(root: Path) -> list[tuple[str, str, str]]:
-        """(origen, texto, troceador) de cada fichero indexable."""
+    def _documentos(root: Path, avisos: list[str] | None = None) -> list[tuple[str, str, str]]:
+        """(origen, texto, troceador) de cada fichero indexable.
+
+        `avisos` recoge los ficheros que no se pudieron leer o que no estaban
+        en UTF-8: un fichero fuera del índice tiene que poder contarse.
+        """
         docs: list[tuple[str, str, str]] = []
         vistos: set[str] = set()
 
-        def _leer(fichero: Path) -> str | None:
-            try:
-                return fichero.read_text(encoding="utf-8")
-            except Exception:  # noqa: BLE001
-                return None  # un fichero ilegible no tumba el indexado entero
+        def _leer(fichero: Path, origen: str) -> str | None:
+            texto, motivo = _leer_texto(fichero)
+            if motivo and avisos is not None:
+                avisos.append(f"{origen}: {motivo}")
+            return texto
 
         for sub, patron, recursivo, sufijos, tipo in RagTool.fuentes(root):
             base = root / sub
@@ -676,12 +709,12 @@ class RagTool:
             for fichero in sorted(base.rglob(patron) if recursivo else base.glob(patron)):
                 if sufijos and fichero.suffix not in sufijos:
                     continue
-                origen = str(fichero.relative_to(root))
+                origen = fichero.relative_to(root).as_posix()
                 if origen in vistos:
                     continue  # dos fuentes pueden solaparse (agents, agents/prompts)
-                if any(malo in f"/{origen}" for malo in RagTool.EXCLUIDOS):
+                if any(malo in PurePosixPath(origen).parts for malo in RagTool.EXCLUIDOS):
                     continue
-                texto = _leer(fichero)
+                texto = _leer(fichero, origen)
                 # Un fichero vacío no produce chunks: `index_project` no lo
                 # guarda, así que `status` tampoco puede contarlo como fuente
                 # o el desfase («nuevo») no se cierra nunca.
@@ -690,12 +723,13 @@ class RagTool:
                     docs.append((origen, texto, tipo))
 
         for nombre in RagTool.FICHEROS_RAIZ:
-            texto = _leer(root / nombre) if (root / nombre).exists() else None
+            ruta = root / nombre
+            texto = _leer(ruta, nombre) if ruta.exists() else None
             if texto is not None and texto.strip() and nombre not in vistos:
                 vistos.add(nombre)
                 docs.append((nombre, texto, "md"))
 
-        backlog = RagTool._backlog_a_markdown(root)
+        backlog = RagTool._backlog_a_markdown(root, avisos)
         if backlog:
             docs.append(("harness/featureslist.json", backlog, "md"))
         return docs
@@ -720,7 +754,7 @@ class RagTool:
         return hashlib.md5(texto.encode("utf-8")).hexdigest()[:16]
 
     @staticmethod
-    def _backlog_a_markdown(root: Path) -> str:
+    def _backlog_a_markdown(root: Path, avisos: list[str] | None = None) -> str:
         """
         El backlog se aplana a markdown antes de indexarlo: buscar
         "criterios de aceptacion" contra JSON crudo no devuelve nada util.
@@ -728,9 +762,14 @@ class RagTool:
         backlog = root / "harness/featureslist.json"
         if not backlog.exists():
             return ""
+        texto, motivo = _leer_texto(backlog)
+        if motivo and avisos is not None:
+            avisos.append(f"harness/featureslist.json: {motivo}")
+        if texto is None:
+            return ""
         try:
-            doc = json.loads(backlog.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError):
+            doc = json.loads(texto)
+        except json.JSONDecodeError:
             return ""
         bloques = []
         for feat in doc.get("features", []):
@@ -773,7 +812,8 @@ class RagTool:
         if aviso and not rebuild:
             return {"error": aviso}
 
-        docs = RagTool._documentos(root)
+        avisos: list[str] = []
+        docs = RagTool._documentos(root, avisos)
         vivos = {origen: RagTool._huella(texto) for origen, texto, _ in docs}
 
         ids_por_origen: dict[str, list[str]] = {}
@@ -821,7 +861,7 @@ class RagTool:
 
         _CORPUS_CACHE.pop(str(root / ".rag-index"), None)
         RagTool._guardar_indice_lexico(root, collection)
-        return {
+        resultado = {
             "total_chunks": collection.count(),
             "new_chunks": len(nuevos),
             "updated_files": actualizados,
@@ -829,7 +869,10 @@ class RagTool:
             "deleted_chunks": len(huerfanos),
             "sources": len(vivos),
             "embedder": _embedder_id(),
+            "warnings": avisos,
+            "warning_count": len(avisos),
         }
+        return resultado
 
     @staticmethod
     def index_url(root: Path, url: str, text: str) -> dict[str, Any]:
@@ -1077,7 +1120,9 @@ class RagTool:
             meta = metadatos.get(cid) or {}
             if file_type and meta.get("file_type") != file_type:
                 return False
-            return not (source and not str(meta.get("source", "")).startswith(source))
+            if not source:
+                return True
+            return _ruta_posix(str(meta.get("source", ""))).startswith(_ruta_posix(source))
 
         orden_vectorial = [cid for cid in vectorial["ids"][0] if _pasa(cid)]
         en_lexico: set[str] = set()
@@ -1172,7 +1217,11 @@ class RagTool:
                 origen = (meta or {}).get("source", "?")
                 huella_por_origen[origen] = (meta or {}).get("file_hash", "")
 
-        vivos = {origen: RagTool._huella(texto) for origen, texto, _ in RagTool._documentos(root)}
+        avisos: list[str] = []
+        vivos = {
+            origen: RagTool._huella(texto)
+            for origen, texto, _ in RagTool._documentos(root, avisos)
+        }
         desfasados = sorted(
             o for o, h in vivos.items() if o in huella_por_origen and huella_por_origen[o] != h
         )
@@ -1194,4 +1243,5 @@ class RagTool:
             "stale_files": desfasados,
             "new_files": nuevos,
             "deleted_files": borrados,
+            "warnings": avisos,
         }

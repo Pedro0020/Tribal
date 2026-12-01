@@ -64,6 +64,7 @@ class RagAgent(BaseAgent):
             f"reindexado(s), {result['unchanged_files']} sin cambios, "
             f"-{result['deleted_chunks']} huérfanos.",
             data=result,
+            warnings=result.get("warnings", []),
         )
 
     def index_urls(self, *, urls: list[str]) -> AgentResult:
@@ -197,7 +198,7 @@ class RagAgent(BaseAgent):
             f"Índice RAG: {info['total_chunks']} fragmentos de {info['sources']} "
             f"fuente(s) en '{info['collection']}' — embedder {info['embedder_desc']}."
         )
-        avisos = []
+        avisos = list(info.get("warnings", []))
         if not info.get("up_to_date", True):
             desfase = (
                 f"{len(info['stale_files'])} fichero(s) modificado(s), "
