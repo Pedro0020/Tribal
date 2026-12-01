@@ -3460,3 +3460,28 @@ EL ZOOM NO TOCA EL MUNDO: mismo tick con distinto zoom da el mismo resumen
 ```
 
 </details>
+
+## EXE-WINDOWS — Ejecutable de Windows que abra el juego sin uv
+
+- **Cerrada:** 2026-12-01
+- **Verificación:** ./init.sh en verde · 890 passed, 2 skipped in 565.67s (0:09:25)
+- **Certeza del reviewer:** 0.9
+- **Cambios:** packaging/ (tribal.spec, launcher.py, build_exe.ps1, build_exe.cmd, requirements-build.txt, README.md); tribal/ui/assets.py (_directorio_kit con _MEIPASS); .gitignore; tests/test_packaging.py; tests/test_render.py
+- **Decisiones:** El .exe se construyo onedir y se probo con PATH=System32 sin Python ni uv: abre, responde a --version y --ticks 5, y la X lo cierra con exit 0. El arte viaja en _internal/art y se resuelve con sys._MEIPASS, sin romper el modo repo. No se versiona el binario (dist/ sigue ignorado), solo el spec y los scripts. Los tests binarios se saltan donde no hay .exe y se probaron a mano en Windows.
+- **Pendiente:** _(nada)_
+
+<details><summary>Evidencia</summary>
+
+```
+VEREDICTO REVIEWER: aprobado | Certeza: 0.9
+BINARIO PROBADO: dist/Tribal/Tribal.exe (3.200.065 B, arbol 38.8 MiB) con PATH=System32 y sin PYTHONHOME/PYTHONPATH
+  --version -> tribal 0.1.95, exit 0 ; --ticks 5 -> resumen (ticks 5, poblacion 12->12), exit 0, crea data/world.db
+  cierre por X: CloseMainWindow=True HasExited=True ExitCode=0
+ARTE EMPAQUETADO: _internal/art/kit-16px con 16 PNG; _directorio_kit usa sys._MEIPASS si frozen y DOCS_DIR si modo repo
+SE VERSIONA EL RECETA, NO EL BINARIO: packaging/tribal.spec, launcher.py, build_exe.ps1/.cmd, requirements-build.txt (PyInstaller 6.22.3) y packaging/README.md
+  .gitignore: packaging/tribal.spec deja de estar ignorado; dist/ sigue ignorado
+SUITE: 1553 passed, 17 skipped en el worktree; init.sh 885 passed; ruff + mypy limpios
+2 SKIPS DE test_packaging: legitimios en CI sin binario (el binario se prueba a mano en Windows); declarado
+```
+
+</details>

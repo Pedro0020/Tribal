@@ -84,6 +84,29 @@ def test_dibujar_frame_devuelve_surface_con_varios_colores(
     assert destino.stat().st_size > 0
 
 
+@pytest.mark.parametrize(
+    "evento",
+    [
+        pygame.event.Event(pygame.QUIT),
+        pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE),
+    ],
+)
+def test_bucle_sale_con_la_x_o_con_escape(
+    pygame_dummy: None, monkeypatch: pytest.MonkeyPatch, evento: pygame.event.Event
+) -> None:
+    """La X (QUIT) y ESC cierran el bucle antes de simular un tick."""
+    from tribal.core import mundo as modulo_mundo
+    from tribal.sim import Simulacion
+    from tribal.ui import app
+
+    simulacion = Simulacion(modulo_mundo.crear(seed=1, individuos=4))
+    monkeypatch.setattr(pygame.event, "get", lambda: [evento])
+
+    app.bucle(simulacion, ticks_max=5)
+
+    assert simulacion.mundo.tick == 0
+
+
 def test_bucle_pinta_un_frame_por_tick(pygame_dummy: None, monkeypatch: pytest.MonkeyPatch) -> None:
     from tribal.core import mundo as modulo_mundo
     from tribal.sim import Simulacion

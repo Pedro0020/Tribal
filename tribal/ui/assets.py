@@ -11,14 +11,25 @@ así que un clon sin `docs/art` sigue funcionando igual.
 
 from __future__ import annotations
 
+import sys
 from functools import cache
+from pathlib import Path
 
 import pygame
 
 from tribal.paths import DOCS_DIR
 
+
+def _directorio_kit() -> Path:
+    """`docs/art/kit-16px` en el repo; empaquetado, bajo `sys._MEIPASS/art/`."""
+    empaquetado = getattr(sys, "_MEIPASS", None)
+    if empaquetado is not None:
+        return Path(empaquetado) / "art" / "kit-16px"
+    return DOCS_DIR / "art" / "kit-16px"
+
+
 #: Kit nativo a 16 px. El de 8 px (`kit-8px/`) no se usa: `TILE_PX` es 16.
-KIT = DOCS_DIR / "art" / "kit-16px"
+KIT = _directorio_kit()
 
 #: Tile puro de cada terreno dentro de su sheet Wang (4×4 de celdas de 16 px).
 #: Coordenadas sacadas de `raw/tilesets/*.json`: las cuatro esquinas `upper`

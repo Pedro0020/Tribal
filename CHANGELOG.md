@@ -12,6 +12,7 @@ añade aquí una entrada por cada feature cerrada del arnés.
 
 ### Añadido
 
+- ejecutable onedir para Windows con el arte empaquetado (EXE-WINDOWS)
 - pausa, velocidad, zoom, guardar y salir desde la ventana (UI-CONTROLES)
 - el HUD muestra nodos y era sin tocar el motor (UI-HUD)
 - un comando para arrancar y cerrar, con mensaje claro sin ventana (UI-ARRANQUE)

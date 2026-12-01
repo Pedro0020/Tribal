@@ -116,6 +116,8 @@ docs/papers/*.pdf
 # --- Misc ---
 *.manifest
 *.spec
+# El spec del ejecutable de Windows sí se versiona.
+!packaging/tribal.spec
 pip-log.txt
 pip-delete-this-directory.txt
 # .python-version SÍ se commitea: fija el 3.12 del proyecto (pygame y llama.cpp

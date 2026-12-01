@@ -2063,8 +2063,9 @@
         "build reproducible documentado",
         "test de que el .exe responde a --version y abre/cierra con --ticks 5"
       ],
-      "status": "pending",
-      "depends_on": []
+      "status": "done",
+      "depends_on": [],
+      "closed": "2026-12-01"
     }
   ]
 }

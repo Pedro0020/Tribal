@@ -1,0 +1,5 @@
+# Dependencias del build del .exe. Se instalan en el .venv del proyecto; no
+# entran en el runtime del juego. Versiones fijadas para que el build sea
+# reproducible (pyinstaller y sus hooks son lo que cambia el binario).
+pyinstaller==6.22.3
+pyinstaller-hooks-contrib==2026.10
