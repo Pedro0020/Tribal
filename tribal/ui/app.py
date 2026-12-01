@@ -42,7 +42,14 @@ def bucle(simulacion: Simulacion, ticks_max: int = 0) -> None:
             if ticks_max and frames >= ticks_max:
                 return
 
-            pantalla.blit(render.dibujar_frame(simulacion.mundo), (0, 0))
+            pantalla.blit(
+                render.dibujar_frame(
+                    simulacion.mundo,
+                    nodos=simulacion.grafo.contar()["activos"],
+                    era=simulacion.era_texto,
+                ),
+                (0, 0),
+            )
             pygame.display.flip()
             reloj.tick(FPS)
     finally:

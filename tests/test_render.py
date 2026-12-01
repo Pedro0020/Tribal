@@ -88,7 +88,7 @@ def test_bucle_pinta_un_frame_por_tick(pygame_dummy: None, monkeypatch: pytest.M
     pintados: list[pygame.Surface] = []
     dibujar_frame = render.dibujar_frame
 
-    def espia(mundo: modulo_mundo.Mundo) -> pygame.Surface:
+    def espia(mundo: modulo_mundo.Mundo, **_datos: object) -> pygame.Surface:
         superficie = dibujar_frame(mundo)
         pintados.append(superficie)
         return superficie
@@ -247,3 +247,62 @@ def test_mapeo_de_personaje_es_determinista() -> None:
 
     sujeto = uno("f")
     assert render.personaje_para(sujeto) == render.personaje_para(sujeto)
+
+
+def test_hud_cuenta_nodos_era_y_pinta_la_ayuda(pygame_dummy: None) -> None:
+    """El HUD publica lo que el proyecto mide y la tecla para salir."""
+    from tribal.core import mundo as modulo_mundo
+    from tribal.ui import render
+
+    mundo = modulo_mundo.crear(seed=1, individuos=4)
+    mundo.tick = 7
+    mundo.estacion = "otono"
+
+    texto = render.texto_hud(mundo, nodos=3, era="la tribu aprendio el fuego")
+
+    for clave in ("tick 7", "pob 4", "energia", "sed", "est otono", "nodos 3"):
+        assert clave in texto
+    assert "era la tribu aprendio el fuego" in texto
+    assert render.AYUDA_TECLAS == "ESC salir"
+
+    superficie = render.dibujar_frame(mundo, nodos=3, era="la tribu aprendio el fuego")
+    # La ayuda va en su propia línea, abajo: la franja oscura está pintada.
+    assert superficie.get_at((0, superficie.get_height() - 2))[:3] == render.COLOR_HUD
+
+
+def test_hud_sin_era_ni_individuos_no_muestra_none(pygame_dummy: None) -> None:
+    """Sin datos culturales ni población el HUD dice `—`/`n/a`, nunca `None`."""
+    from tribal.core import mundo as modulo_mundo
+    from tribal.ui import render
+
+    mundo = modulo_mundo.crear(seed=1, individuos=0)
+    mundo.estacion = None
+
+    texto = render.texto_hud(mundo)
+
+    assert "None" not in texto
+    assert "energia n/a" in texto and "sed n/a" in texto
+    assert "nodos —" in texto and "era —" in texto
+    assert render.dibujar_frame(mundo).get_size() == render.tamano_ventana(mundo)
+
+
+def test_hud_no_cambia_el_resumen(pygame_dummy: None) -> None:
+    """Pintar el HUD solo lee: `resumen()` queda byte-idéntico."""
+    import json
+
+    from tribal.core import mundo as modulo_mundo
+    from tribal.sim import Simulacion
+    from tribal.ui import render
+
+    simulacion = Simulacion(modulo_mundo.crear(seed=1, individuos=6))
+    for _ in range(30):
+        simulacion.step()
+    antes = json.dumps(simulacion.resumen(), sort_keys=True)
+
+    render.dibujar_frame(
+        simulacion.mundo,
+        nodos=simulacion.grafo.contar()["activos"],
+        era=simulacion.era_texto,
+    )
+
+    assert json.dumps(simulacion.resumen(), sort_keys=True) == antes

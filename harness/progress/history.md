@@ -3415,3 +3415,25 @@ MUTACIONES: 3 aisladas (modo explicito, resume por fresh, if false) matan el cas
 ```
 
 </details>
+
+## UI-HUD — El HUD debe contar lo que el proyecto mide
+
+- **Cerrada:** 2026-12-01
+- **Verificación:** ./init.sh en verde · 878 passed in 584.16s (0:09:44)
+- **Certeza del reviewer:** 0.9
+- **Cambios:** tribal/ui/render.py (texto_hud y AYUDA_TECLAS); tribal/ui/app.py (pasa nodos activos y era); tribal/sim.py (propiedad era_texto de solo lectura); tests/test_render.py
+- **Decisiones:** El HUD no mostraba lo que el proyecto mide: nodos y era. Ahora los muestra sin tocar el motor: era_texto es una propiedad de solo lectura y el render no asigna nada al mundo. Sin era o sin individuos se pinta guion y n/a, no None. No se anuncia F5 porque app.bucle no la implementa todavia.
+- **Pendiente:** _(nada)_
+
+<details><summary>Evidencia</summary>
+
+```
+VEREDICTO REVIEWER: aprobado | Certeza: 0.9
+$ harness gate -> success=true, 878 passed | suite completa -> 1562 passed, 1 skipped
+HUD: tick, poblacion, energia, sed, estacion, NODOS activos y ERA cuando la hay; sin datos usa guion y n/a, nunca None
+AYUDA: ESC salir pintada abajo (no hay F5 en app.bucle, no se inventa)
+NO TOCA EL MOTOR: resumen() identico, era_texto es propiedad de solo lectura, render.py sin asignaciones a mundo.*
+4 GUARDIAS nuevas, cada una muere con su test al mutarla
+```
+
+</details>

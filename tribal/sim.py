@@ -1483,6 +1483,11 @@ class Simulacion:
         }
 
     @property
+    def era_texto(self) -> str:
+        """Última era narrativa (`""` sin LLM); el HUD la pinta tal cual."""
+        return str(self._era.get("texto", ""))
+
+    @property
     def propuestas_llm(self) -> dict[str, Any]:
         """Resumen serializable del canal de propuestas de nodo (F2-006)."""
         return {

@@ -40,6 +40,8 @@ _PROP_PARCHE = {
 }
 COLOR_HUD = (26, 26, 30)
 COLOR_TEXTO = (232, 226, 210)
+#: Teclas que atiende `tribal.ui.app.bucle`; no hay F5: guardar es del CLI.
+AYUDA_TECLAS = "ESC salir"
 
 _HIERBA = [(74, 140, 72), (82, 148, 76), (68, 132, 68)]
 _HIERBA_PUNTO = (54, 112, 58)
@@ -106,8 +108,32 @@ def _escalar(base: pygame.Surface) -> pygame.Surface:
     return pygame.transform.scale(base, (base.get_width() * factor, base.get_height() * factor))
 
 
-def dibujar_frame(mundo: Mundo) -> pygame.Surface:
-    """Dibuja el mundo entero en una Surface nueva (no toca el estado del mundo)."""
+def texto_hud(mundo: Mundo, nodos: int | None = None, era: str | None = None) -> str:
+    """Línea del HUD: lo que el proyecto mide, con `—`/`n/a` cuando falta el dato.
+
+    Es una función pura: el HUD lee el mundo y los datos culturales que le pasa
+    la app, nunca los calcula ni los modifica.
+    """
+    vivos = mundo.individuos
+    if vivos:
+        energia = f"{sum(individuo.necesidades.energia for individuo in vivos) / len(vivos):.0f}"
+        sed = f"{sum(individuo.necesidades.sed for individuo in vivos) / len(vivos):.0f}"
+    else:
+        energia = sed = "n/a"
+    texto = f"tick {mundo.tick}  pob {len(vivos)}  energia {energia}  sed {sed}"
+    if mundo.estacion:
+        texto += f"  est {mundo.estacion}"
+    texto += f"  nodos {nodos if nodos is not None else '—'}"
+    texto += f"  era {era or '—'}"
+    return texto
+
+
+def dibujar_frame(mundo: Mundo, nodos: int | None = None, era: str | None = None) -> pygame.Surface:
+    """Dibuja el mundo entero en una Surface nueva (no toca el estado del mundo).
+
+    `nodos` y `era` son datos culturales que solo se pintan; sin ellos el HUD
+    muestra `—` y el frame es el mismo que sin HUD cultural.
+    """
     lienzo = pygame.Surface(tamano_ventana(mundo))
     lienzo.fill(COLOR_HUD)
 
@@ -141,7 +167,7 @@ def dibujar_frame(mundo: Mundo) -> pygame.Surface:
             (int(depredador.x * TILE_PX), ALTO_HUD + int(depredador.y * TILE_PX)),
         )
 
-    _dibujar_hud(lienzo, mundo)
+    _dibujar_hud(lienzo, mundo, nodos, era)
     return lienzo
 
 
@@ -240,18 +266,21 @@ def _dibujar_bosque(lienzo: pygame.Surface, mundo: Mundo) -> None:
             )
 
 
-def _dibujar_hud(lienzo: pygame.Surface, mundo: Mundo) -> None:
-    vivos = mundo.individuos
-    if vivos:
-        energia = sum(individuo.necesidades.energia for individuo in vivos) / len(vivos)
-        sed = sum(individuo.necesidades.sed for individuo in vivos) / len(vivos)
-    else:
-        energia = 0.0
-        sed = 0.0
-    texto = f"tick {mundo.tick}  pob {len(vivos)}  energia {energia:.0f}  sed {sed:.0f}"
-    if mundo.estacion:
-        texto += f"  est {mundo.estacion}"
-    lienzo.blit(_fuente().render(texto, False, COLOR_TEXTO), (3, 2))
+def _dibujar_hud(
+    lienzo: pygame.Surface, mundo: Mundo, nodos: int | None = None, era: str | None = None
+) -> None:
+    """Dos líneas: las medidas arriba y la ayuda de teclas abajo, sobre el mapa."""
+    fuente = _fuente()
+    lienzo.blit(fuente.render(texto_hud(mundo, nodos, era), False, COLOR_TEXTO), (3, 2))
+    ayuda = fuente.render(AYUDA_TECLAS, False, COLOR_TEXTO)
+    borde = pygame.Rect(
+        0,
+        lienzo.get_height() - ayuda.get_height() - 2,
+        ayuda.get_width() + 6,
+        ayuda.get_height() + 2,
+    )
+    lienzo.fill(COLOR_HUD, borde)
+    lienzo.blit(ayuda, (3, borde.y + 1))
 
 
 @cache
