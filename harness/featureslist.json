@@ -2048,8 +2048,9 @@
         "si se generan, el render los usa y hay test de que cambia el frame con el tick",
         "suite y gate verdes"
       ],
-      "status": "pending",
-      "depends_on": []
+      "status": "blocked",
+      "depends_on": [],
+      "blocked_reason": "el kit solo tiene 1 frame por direccion (8 rotaciones idle, sin frames de caminar/comer/ensenar); generar animacion real exige arte nuevo y una decision estetica, no codigo. Interpolar poses seria simular animacion y el criterio lo prohibe"
     },
     {
       "id": "EXE-WINDOWS",
@@ -2065,6 +2066,23 @@
       ],
       "status": "done",
       "depends_on": [],
+      "closed": "2026-12-01"
+    },
+    {
+      "id": "CIERRE-FASE-2",
+      "title": "Cierre final: producto observable, ejecutable y cero pendientes",
+      "description": "Cierre final: producto observable, ejecutable y cero pendientes",
+      "acceptance_criteria": [
+        "0 features pending y 0 in_progress",
+        "gate final en verde",
+        "26 features cerradas y commiteadas (0.1.72 a 0.1.97)",
+        "el .exe arranca sin Python",
+        "ART-ANIMACION bloqueada con motivo y lo no medible declarado"
+      ],
+      "status": "done",
+      "depends_on": [],
+      "started": "2026-12-01",
+      "review_rounds": 0,
       "closed": "2026-12-01"
     }
   ]

@@ -12,6 +12,7 @@ añade aquí una entrada por cada feature cerrada del arnés.
 
 ### Añadido
 
+- cerrar la fase con el ejecutable final y cero pendientes (CIERRE-FASE-2)
 - ejecutable onedir para Windows con el arte empaquetado (EXE-WINDOWS)
 - pausa, velocidad, zoom, guardar y salir desde la ventana (UI-CONTROLES)
 - el HUD muestra nodos y era sin tocar el motor (UI-HUD)

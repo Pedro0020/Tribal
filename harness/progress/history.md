@@ -3485,3 +3485,32 @@ SUITE: 1553 passed, 17 skipped en el worktree; init.sh 885 passed; ruff + mypy l
 ```
 
 </details>
+
+## CIERRE-FASE-2 — Cierre final: producto observable, ejecutable y cero pendientes
+
+- **Cerrada:** 2026-12-01
+- **Verificación:** ./init.sh en verde · 892 passed in 563.92s (0:09:23)
+- **Certeza del reviewer:** 0.93
+- **Cambios:** harness/featureslist.json; harness/progress/history.md; harness/progress/current.md; harness/progress/reviewer-CIERRE-FASE-2.md
+- **Decisiones:** Cierre sin codigo nuevo: la evidencia es la puerta final, el backlog sin pendientes y el ejecutable reconstruido con el codigo final (el anterior era 0.1.95 y no incluia HUD ni controles). Lo no medible sigue declarado en su ticket y ART-ANIMACION queda bloqueada por falta de frames, no cerrada. El .exe no se versiona; dist/ sigue ignorado.
+- **Pendiente:** _(nada)_
+
+<details><summary>Evidencia</summary>
+
+```
+VEREDICTO REVIEWER: aprobado | Certeza: 0.93
+$ harness gate -> success=true, 892 passed in 568.27s
+$ harness status -> 0 pending, 0 in_progress, 96 done, 6 blocked, 8 discarded (111 features antes del cierre)
+$ git log -> 26 commits feat(F2-HTTP) ... feat(EXE-WINDOWS), version 0.1.97
+EJECUTABLE RECONSTRUIDO CON EL CODIGO FINAL: dist/Tribal/Tribal.exe 5.482.240 B, --version -> tribal 0.1.97, exit 0
+  --ticks 5 --fresh -> resumen y exit 0 en 1 s; 16 PNG en _internal/art/kit-16px
+  el binario anterior decia 0.1.95 y no incluia UI-HUD ni UI-CONTROLES; se recompilo antes de cerrar
+ART-ANIMACION BLOQUEADA CON MOTIVO: el kit tiene 1 frame por direccion; interpolar seria simular animacion
+NO MEDIBLE DECLARADO (sigue escrito): retencion n/a, difusion null, CONFORMIDAD no separable, 11/11 sostenida=false, LLM real 0 nodos (18/0/18 por ventana)
+26 FEATURES: F2-HTTP, SOCIAL-2, ABLACION-001, TRANSMISION-VIVA, CONFORMIDAD, DIFUSION, RAMAS-E2E, SESGO-PROPUESTA,
+  EMERGENCIA-MEDIDA, PERF-TESTS, DOC-DISCREPANCIAS, LLM-REAL, LLM-COLD-START, CIERRE-FASE, RAG-SEARCH-FIX,
+  RAG-EVAL-WINDOWS, ART-RENDER, CONFIG-SYNC, CONFIG-BUMP, WORLD-RESUME, ART-CAMPO, RAG-WINDOWS-PATHS,
+  UI-ARRANQUE, UI-HUD, UI-CONTROLES, EXE-WINDOWS
+```
+
+</details>
