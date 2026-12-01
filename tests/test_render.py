@@ -20,6 +20,8 @@ def pygame_dummy(monkeypatch: pytest.MonkeyPatch) -> None:
 def _limpiar_render(render: object) -> None:
     for nombre in (
         "_tile",
+        "_tile_vecino",
+        "_arbol",
         "_sprite",
         "_sprite_cria",
         "_sprite_depredador",
@@ -140,11 +142,66 @@ def test_sin_kit_cae_al_procedural_sin_reventar(
     tile = render._tile(TipoTile.AGUA, 0)
     assert tile.get_size() == (render.TILE_PX, render.TILE_PX)
     assert tile.get_at((0, 0))[:3] == render._AGUA[0]
+    vecino = render._tile_vecino(TipoTile.HIERBA, "agua-hierba", 0)
+    assert vecino.get_size() == (render.TILE_PX, render.TILE_PX)
 
     assert render._TUNICA["f"] in _colores(render._sprite("recolectora"))
 
     mundo = modulo_mundo.crear(seed=1, individuos=4)
     assert render.dibujar_frame(mundo).get_size() == render.tamano_ventana(mundo)
+
+
+def test_mascara_wang_elige_el_tile_por_los_vecinos(pygame_dummy: None) -> None:
+    """Cuatro vecindades conocidas → cuatro celdas distintas de la rejilla 4×4."""
+    from tribal.core import mundo as modulo_mundo
+    from tribal.core.modelos import TipoTile
+    from tribal.ui import assets, render
+
+    # Máscara: bit0 = SE, bit1 = SO, bit2 = NE, bit3 = NO; esquina = los dos lados.
+    assert render._mascara(False, False, False, False) == 0
+    assert render._mascara(True, False, True, False) == 4  # solo NE
+    assert render._mascara(True, True, True, False) == 5  # NE + SE
+    assert render._mascara(True, True, True, True) == 15
+    # El índice es la celda real del JSON (`wang_N` → `bounding_box`).
+    assert [assets._TILE_WANG[i] for i in (0, 4, 5, 15)] == [(2, 1), (2, 0), (3, 2), (0, 3)]
+    assert assets.tile_wang("agua-hierba", 15) is not None
+    assert assets.tile_wang("agua-hierba", 0) is not None
+
+    mundo = modulo_mundo.crear(seed=1, individuos=0)
+    # Columna central de agua; el resto, hierba.
+    mundo.tiles = [
+        [TipoTile.HIERBA, TipoTile.AGUA, TipoTile.HIERBA],
+        [TipoTile.HIERBA, TipoTile.AGUA, TipoTile.HIERBA],
+        [TipoTile.HIERBA, TipoTile.AGUA, TipoTile.HIERBA],
+    ]
+    assert render._wang(mundo, 1, 1, TipoTile.AGUA) == ("agua-hierba", 0)
+    assert render._wang(mundo, 0, 1, TipoTile.HIERBA) == ("agua-hierba", 10)
+    assert render._wang(mundo, 2, 0, TipoTile.HIERBA) == ("agua-hierba", 5)
+
+
+def test_bosque_dibuja_acacia_determinista_y_cae_al_arbol(
+    pygame_dummy: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """El bosque lleva árboles sin azar; sin `acacia.png` usa el procedural."""
+    from tribal.core import mundo as modulo_mundo
+    from tribal.core.modelos import TipoTile
+    from tribal.ui import assets, render
+
+    mundo = modulo_mundo.crear(seed=1, individuos=0)
+    mundo.tiles = [[TipoTile.BOSQUE] * 6 for _ in range(6)]
+    mundo.recursos = []
+    mundo.parches = []
+
+    primera = pygame.image.tobytes(render.dibujar_frame(mundo), "RGBA")
+    segunda = pygame.image.tobytes(render.dibujar_frame(mundo), "RGBA")
+    assert primera == segunda
+
+    monkeypatch.setattr(assets, "prop", lambda nombre: None)
+    _limpiar_render(render)
+    assert render._TRONCO in _colores(render._arbol())
+    assert render.dibujar_frame(mundo).get_size() == render.tamano_ventana(mundo)
+    # Devuelve `prop` antes del teardown, que limpia las cachés del kit.
+    monkeypatch.undo()
 
 
 def test_mapeo_de_personaje_es_determinista() -> None:

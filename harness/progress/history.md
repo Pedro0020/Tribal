@@ -3342,3 +3342,27 @@ fresh: ticks 0, borra base y save_meta. resume: 180. Headless sin base: exit 2 c
 ```
 
 </details>
+
+## ART-CAMPO — Orillas con transiciones Wang y arboles en el bosque
+
+- **Cerrada:** 2026-12-01
+- **Verificación:** ./init.sh en verde · 871 passed in 586.65s (0:09:46)
+- **Certeza del reviewer:** 0.92
+- **Cambios:** tribal/ui/assets.py (_TILE_WANG deducido de los JSON y tile_wang); tribal/ui/render.py (_mascara/_vecino/_wang, _tile_vecino con fallback, _dibujar_bosque y _arbol); tests/test_render.py (4 mascaras, bosque determinista, fallback)
+- **Decisiones:** El orden de las 16 celdas Wang se dedujo de los bounding_box de los JSON, no se supuso: el reviewer lo comprobo en 7/7 hojas y la monotonia del numero de esquinas. La decoracion del bosque es determinista por (x,y), sin azar, para no mover trayectorias. Si falta el tileset o el prop se cae al procedural por pieza. No se toco el arte: solo se leyo.
+- **Pendiente:** _(nada)_
+
+<details><summary>Evidencia</summary>
+
+```
+VEREDICTO REVIEWER: aprobado | Certeza: 0.92
+$ harness gate -> success=true, 871 passed in 735.28s | ruff + mypy -> limpios
+ORDEN WANG REAL, NO INVENTADO: la mascara `upper` (bit0 SE ... bit3 NO) coincide con wang_N en los 7 JSON de docs/art/raw/tilesets, y bounding_box/16 reproduce _TILE_WANG celda a celda
+  extra: la hoja del kit (agua-hierba.png 64x64) respeta el mismo orden: wang_0 = 256/256 agua, wang_15 = 256/256 hierba, monotonico en numero de esquinas
+BOSQUE DETERMINISTA: acacia con (x*31+y*17)%3, dos frames identicos por tobytes; mutar a azar hace caer el test
+FALLBACK: sin KIT y sin prop, procedural sin excepcion; 6/6 mutaciones detectadas (M1-M6), cada una por su test
+NO SE TOCO docs/art, TILE_PX ni modelos.py; test_motor y test_embeddings verdes
+EL ROJO QUE REPORTABA EL IMPLEMENTER ERA STALE: README 0.1.91 == pyproject 0.1.91 y test_config_sync pasa
+```
+
+</details>

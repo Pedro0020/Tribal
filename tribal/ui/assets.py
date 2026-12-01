@@ -29,6 +29,28 @@ _TILE = {
     "bosque": ("hierba-bosque", 2, 1),
 }
 
+#: Celda (columna, fila) de la rejilla 4×4 para cada máscara Wang. Los 16 tiles
+#: del JSON se llaman `wang_N` y `N` es la máscara de esquinas `upper`:
+#: bit0 = SE, bit1 = SO, bit2 = NE, bit3 = NO. La celda sale de su `bounding_box`.
+_TILE_WANG = {
+    0: (2, 1),
+    1: (3, 1),
+    2: (2, 2),
+    3: (1, 2),
+    4: (2, 0),
+    5: (3, 2),
+    6: (0, 1),
+    7: (3, 3),
+    8: (1, 1),
+    9: (2, 3),
+    10: (1, 0),
+    11: (0, 2),
+    12: (3, 0),
+    13: (0, 0),
+    14: (1, 3),
+    15: (0, 3),
+}
+
 #: Lado de la celda del kit y lado del lienzo de personaje.
 LADO_TILE = 16
 LADO_PERSONAJE = 48
@@ -47,6 +69,19 @@ def _cargar(relativa: str) -> pygame.Surface | None:
 def tile(terreno: str) -> pygame.Surface | None:
     """Tile puro de 16×16 de un terreno (`hierba`, `agua`, `bosque`)."""
     hoja, columna, fila = _TILE[terreno]
+    sheet = _cargar(f"tilesets/{hoja}.png")
+    if sheet is None:
+        return None
+    try:
+        return sheet.subsurface((columna * LADO_TILE, fila * LADO_TILE, LADO_TILE, LADO_TILE))
+    except ValueError:
+        return None
+
+
+@cache
+def tile_wang(hoja: str, mascara: int) -> pygame.Surface | None:
+    """Celda de la rejilla Wang 4×4 (`hoja`) para la máscara de esquinas `upper`."""
+    columna, fila = _TILE_WANG[mascara]
     sheet = _cargar(f"tilesets/{hoja}.png")
     if sheet is None:
         return None
@@ -83,5 +118,6 @@ def limpiar_cache() -> None:
     """Olvida lo cargado. Para tests que cambian `KIT` o simulan que falta."""
     _cargar.cache_clear()
     tile.cache_clear()
+    tile_wang.cache_clear()
     personaje.cache_clear()
     prop.cache_clear()

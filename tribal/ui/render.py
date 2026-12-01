@@ -113,9 +113,10 @@ def dibujar_frame(mundo: Mundo) -> pygame.Surface:
 
     for y, fila in enumerate(mundo.tiles):
         for x, tipo in enumerate(fila):
-            variante = (x * 13 + y * 7 + (x * y) % 5) % 3
-            lienzo.blit(_tile(tipo, variante), (x * TILE_PX, ALTO_HUD + y * TILE_PX))
+            hoja, mascara = _wang(mundo, x, y, tipo)
+            lienzo.blit(_tile_vecino(tipo, hoja, mascara), (x * TILE_PX, ALTO_HUD + y * TILE_PX))
 
+    _dibujar_bosque(lienzo, mundo)
     _tinte_estacion(lienzo, mundo)
 
     for recurso in mundo.recursos:
@@ -184,6 +185,61 @@ def _dibujar_parches(lienzo: pygame.Surface, mundo: Mundo) -> None:
         )
 
 
+def _mascara(norte: bool, sur: bool, este: bool, oeste: bool) -> int:
+    """Máscara Wang de las esquinas `upper`: bit0 = SE, bit1 = SO, bit2 = NE, bit3 = NO.
+
+    Una esquina es `upper` si lo son las dos direcciones que la tocan: con solo
+    los cuatro vecinos, un borde recto no puede pintarse como esquina.
+    Es el mismo orden con el que el JSON del tileset nombra los tiles `wang_N`.
+    """
+    return (
+        (1 if sur and este else 0)
+        | (2 if sur and oeste else 0)
+        | (4 if norte and este else 0)
+        | (8 if norte and oeste else 0)
+    )
+
+
+def _vecino(mundo: Mundo, x: int, y: int, tipo: TipoTile) -> TipoTile:
+    """Tile en (x, y); fuera del mapa cuenta como el propio `tipo`."""
+    if 0 <= y < len(mundo.tiles) and 0 <= x < len(mundo.tiles[y]):
+        return mundo.tiles[y][x]
+    return tipo
+
+
+def _wang(mundo: Mundo, x: int, y: int, tipo: TipoTile) -> tuple[str, int]:
+    """Hoja Wang y máscara del tile: la esquina es `upper` si no toca el terreno inferior."""
+    if tipo == TipoTile.BOSQUE:
+        hoja, inferior = "hierba-bosque", TipoTile.BOSQUE
+    else:
+        hoja, inferior = "agua-hierba", TipoTile.AGUA
+    mascara = _mascara(
+        _vecino(mundo, x, y - 1, tipo) != inferior,
+        _vecino(mundo, x, y + 1, tipo) != inferior,
+        _vecino(mundo, x + 1, y, tipo) != inferior,
+        _vecino(mundo, x - 1, y, tipo) != inferior,
+    )
+    return hoja, mascara
+
+
+def _dibujar_bosque(lienzo: pygame.Surface, mundo: Mundo) -> None:
+    """Acacia determinista en el bosque: un árbol cada `(x*31 + y*17) % 3 == 0`."""
+    arbol = assets.prop("acacia")
+    if arbol is None:
+        arbol = _arbol()
+    for y, fila in enumerate(mundo.tiles):
+        for x, tipo in enumerate(fila):
+            if tipo != TipoTile.BOSQUE or (x * 31 + y * 17) % 3:
+                continue
+            lienzo.blit(
+                arbol,
+                (
+                    x * TILE_PX + (TILE_PX - arbol.get_width()) // 2,
+                    ALTO_HUD + y * TILE_PX + (TILE_PX - arbol.get_height()) // 2,
+                ),
+            )
+
+
 def _dibujar_hud(lienzo: pygame.Surface, mundo: Mundo) -> None:
     vivos = mundo.individuos
     if vivos:
@@ -222,6 +278,25 @@ def _tile(tipo: TipoTile, variante: int) -> pygame.Surface:
     pygame.draw.rect(base, _TRONCO, pygame.Rect(3, 5, 2, 3))
     pygame.draw.rect(base, _COPA[variante % len(_COPA)], pygame.Rect(1, 1, 6, 4))
     pygame.draw.rect(base, _COPA[(variante + 1) % len(_COPA)], pygame.Rect(2, 2, 4, 2))
+    return _escalar(base)
+
+
+@cache
+def _tile_vecino(tipo: TipoTile, hoja: str, mascara: int) -> pygame.Surface:
+    """Tile del kit elegido por los vecinos; procedural de siempre si falta el tileset."""
+    kit = assets.tile_wang(hoja, mascara)
+    if kit is not None:
+        return kit
+    return _tile(tipo, mascara % 3)
+
+
+@cache
+def _arbol() -> pygame.Surface:
+    """Árbol procedural si falta `props/acacia.png`: la copa del tile de bosque."""
+    base = pygame.Surface((_LADO_BASE, _LADO_BASE), pygame.SRCALPHA)
+    pygame.draw.rect(base, _TRONCO, pygame.Rect(3, 5, 2, 3))
+    pygame.draw.rect(base, _COPA[0], pygame.Rect(1, 1, 6, 4))
+    pygame.draw.rect(base, _COPA[1], pygame.Rect(2, 2, 4, 2))
     return _escalar(base)
 
 
