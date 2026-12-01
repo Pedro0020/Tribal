@@ -122,6 +122,10 @@ ya cargado— y el resto queda entre 0,68 y 0,98 s. La mediana y el p95 se publi
 sobre las 20 decisiones; la primera no representa la latencia en caliente y se
 dice.
 
+> Nota (2026-12-01): la fila de abajo se agregó con la primera incluida (código
+> previo). Desde LLM-REAL `benchmark._resumen` publica `primera` aparte y calcula
+> mediana y p95 sin ella; las cifras nuevas de §4.1 usan ese criterio.
+
 | Backend | n | Elección | Acierto | Cumplimiento | Justificación | Latencia mediana / p95 |
 |---|---:|---:|---:|---:|---:|---:|
 | `simulado-competente` (`eval.backend_competente`) | 20 | 20/20 | 20/20 | 20/20 | **0/20** | 0,060 / 0,086 ms |
@@ -150,6 +154,34 @@ Lectura del resultado, sin maquillarlo:
   construcción de prompt y respuesta en proceso. La de `http` es real
   (~0,84 s de mediana en caliente), pero incluye la variabilidad de una sola
   corrida y la primera petición en frío; no es un benchmark de rendimiento.
+
+### 4.1 Efecto del enum (2026-12-01, GPU, n=20, semilla 42)
+
+`llm benchmark --backend http --timeout 120` con `--enum` y con `--no-enum`
+(`esquema_para(candidatas, enum=False)`: mismo contrato, sin lista en `accion`).
+Un calentamiento previo se descartó. Tras la primera inferencia, `/api/ps`
+devolvió `size_vram = 3674336132` sobre `size = 3674336132`: el modelo está
+entero en VRAM, así que la etiqueta es **GPU**. Fecha: 2026-12-01.
+
+| Brazo | n | Elección | Fuera de candidatas | Acierto | Cumplimiento | Justificación | Primera | Mediana | p95 (sin primera) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `--enum` | 20 | 20/20 | 0/20 | 12/20 | 20/20 | 18/20 | 1109,4 ms | 791,2 ms | 921,3 ms |
+| `--no-enum` | 20 | 20/20 | 0/20 | 12/20 | 20/20 | 18/20 | 836,5 ms | 808,4 ms | 930,7 ms |
+
+- **El enum no mueve ninguna medida.** Sin la lista en `format`, el modelo sigue
+  eligiendo una candidata en 20/20; el acierto (12/20) y la justificación (18/20)
+  son idénticos, y las acciones son las mismas caso a caso. Repetido en orden
+  inverso, igual (mediana 805,1 / 818,8 ms). En esta batería y con este modelo,
+  la instrucción del prompt basta y el `enum` es redundante.
+- **La conformidad no es la métrica.** `cumplimiento` 20/20 se satura en las dos
+  ramas y no distingue nada; lo que separa es `acierto` y `fuera_de_candidatas`
+  (0/20 en ambas). La conformidad del JSON se mide aparte (`veredicto-geng-2025`).
+- **Primera y caliente.** La primera decisión de cada corrida cuesta 0,84–1,73 s;
+  la carga del modelo, medida en la corrida de calentamiento descartada, 10,58 s.
+  Mediana y p95 excluyen la primera; `n=20` incluye todas.
+- **Límite.** n=20, una réplica por brazo, un 3B local y esta máquina. Un 0/20 de
+  fuera de candidatas con 20 muestras no descarta que el enum ayude en estados
+  con candidatas más ambiguas que estos 20.
 
 ## 5. Lo que no se sostiene
 

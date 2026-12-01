@@ -51,6 +51,7 @@ from tribal.gate_f1 import (
     parsear_semillas,
 )
 from tribal.gate_f2 import SEMILLAS_PUERTA_F2, TICKS_PUERTA_F2, medir_puerta
+from tribal.llm import benchmark as modulo_benchmark
 from tribal.llm import replay as modulo_replay
 from tribal.llm.cliente import (
     ENDPOINT_POR_DEFECTO,
@@ -992,6 +993,47 @@ def build_parser() -> argparse.ArgumentParser:
     )
     evaluar_llm.add_argument("--json", action="store_true", help="Informe como objeto JSON.")
 
+    benchmark_llm = llm_sub.add_parser(
+        "benchmark",
+        help="Corre los 20 dilemas congelados y publica cada caso.",
+        description=(
+            "Mide elección, acierto, cumplimiento, justificación y latencia por "
+            "decisión sobre los 20 dilemas de `dilemas.json` (semilla fija). "
+            "`--backend stub` es determinista y no toca la red; `--backend http` "
+            "mide el modelo real contra Ollama. `--no-enum` omite la lista del "
+            "esquema para medir cuánto constriñe el decodificador."
+        ),
+    )
+    benchmark_llm.add_argument(
+        "--backend",
+        choices=("stub", "http"),
+        default="stub",
+        help="`stub` (control justificado, CI) o `http` (Ollama real).",
+    )
+    benchmark_llm.add_argument(
+        "--enum",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="Restringir `accion` a las candidatas en `format` (default sí).",
+    )
+    benchmark_llm.add_argument(
+        "--endpoint",
+        default=ENDPOINT_POR_DEFECTO,
+        help=f"Endpoint de Ollama para `--backend http` (default {ENDPOINT_POR_DEFECTO}).",
+    )
+    benchmark_llm.add_argument(
+        "--modelo",
+        default=MODELO_POR_DEFECTO,
+        help=f"Identificador del modelo (default {MODELO_POR_DEFECTO}).",
+    )
+    benchmark_llm.add_argument(
+        "--timeout",
+        type=float,
+        default=TIMEOUT_POR_DEFECTO,
+        help=f"Timeout en segundos (default {TIMEOUT_POR_DEFECTO}; con http suele hacer falta más).",
+    )
+    benchmark_llm.add_argument("--json", action="store_true", help="Informe como objeto JSON.")
+
     replay = sub.add_parser(
         "replay",
         help="Paquete de reproducción por experimento (Baltes et al., 2026).",
@@ -1114,6 +1156,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.command == "llm":
         if args.llm == "eval":
             return _llm_eval(args)
+        if args.llm == "benchmark":
+            return _llm_benchmark(args)
         return _llm_selfcheck(args)
     if args.command == "replay":
         if args.replay == "grabar":
@@ -2146,6 +2190,56 @@ def _llm_eval(args: argparse.Namespace) -> int:
             f"corregidas {informe['corregidas']}  sin_decision {informe['sin_decision']}  "
             f"narracion ok {narracion['ok']}/{narracion['corridas']}"
         )
+    return 0
+
+
+def _llm_benchmark(args: argparse.Namespace) -> int:
+    """`llm benchmark`: los 20 dilemas con el backend elegido, caso a caso."""
+    if args.timeout <= 0:
+        print("error: --timeout debe ser mayor que 0", file=sys.stderr)
+        return 2
+    transporte = (
+        transporte_http if args.backend == "http" else modulo_benchmark.backend_justificado()
+    )
+    cliente = ClienteLLM(
+        endpoint=args.endpoint,
+        modelo=args.modelo,
+        timeout=args.timeout,
+        transporte=transporte,
+        enum=args.enum,
+    )
+    informe = modulo_benchmark.medir(cliente)
+    informe["backend"] = args.backend
+    informe["enum"] = args.enum
+
+    if args.json:
+        print(json.dumps(informe, ensure_ascii=True))
+        return 0
+
+    print(
+        f"backend {args.backend}  enum {args.enum}  casos {informe['casos']}  "
+        f"corridas {informe['corridas']}  semilla {informe['semilla']}"
+    )
+    for fila in informe["detalle"]:
+        print(
+            f"  {fila['caso']}  accion {fila['accion'] or '-'}  "
+            f"eligio {fila['eligio']}  acierto {fila['acierto']}  "
+            f"cumple {fila['cumple']}  justifica {fila['justifica']}  "
+            f"{fila['latencia_ms']} ms"
+        )
+    print(
+        f"eleccion {informe['eleccion']['ok']}/{informe['eleccion']['total']}  "
+        f"acierto {informe['acierto']['ok']}/{informe['acierto']['total']}  "
+        f"cumplimiento {informe['cumplimiento']['ok']}/{informe['cumplimiento']['total']}  "
+        f"justificacion {informe['justificacion']['ok']}/{informe['justificacion']['total']}  "
+        f"fuera_de_candidatas {informe['fuera_de_candidatas']}  "
+        f"abstenciones {informe['abstenciones']}"
+    )
+    latencia = informe["latencia_ms"]
+    print(
+        f"latencia n {latencia['muestras']}  primera {latencia['primera']} ms  "
+        f"mediana {latencia['mediana']} ms  p95 {latencia['p95']} ms (sin primera)"
+    )
     return 0
 
 

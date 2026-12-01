@@ -10,6 +10,7 @@ from typing import Any
 import pytest
 
 from tribal.cli import main
+from tribal.llm import benchmark
 from tribal.llm.cliente import (
     MAX_TOKENS,
     ClienteLLM,
@@ -157,6 +158,83 @@ def test_decidir_accion_fuera_de_candidatas_es_error() -> None:
     resultado = ClienteLLM(transporte=transporte).decidir({}, ("comer", "descansar"))
     assert resultado.estado == "error"
     assert "beber" in (resultado.motivo or "")
+
+
+def test_sin_enum_el_format_no_restriñe_la_accion() -> None:
+    """`enum=False`: el contrato viaja, la lista no. El motor sigue validando."""
+    visto: dict[str, Any] = {}
+
+    def transporte(
+        metodo: str, url: str, cuerpo: dict[str, Any] | None, timeout: float
+    ) -> tuple[int, bytes]:
+        visto.update(cuerpo=cuerpo)
+        return 200, json.dumps(_ollama(_valida())).encode()
+
+    cliente = ClienteLLM(transporte=transporte, enum=False)
+    candidatas = ("comer", "descansar")
+    resultado = cliente.decidir({}, candidatas)
+
+    assert visto["cuerpo"]["format"] == esquema_para(candidatas, enum=False)
+    assert "enum" not in visto["cuerpo"]["format"]["properties"]["accion"]
+    assert visto["cuerpo"]["format"]["properties"]["accion"]["type"] == "string"
+    assert visto["cuerpo"]["format"]["required"] == ["accion", "objetivo", "razon", "dialogo"]
+    # El cliente revalida contra las candidatas aunque el decodificador no lo haga.
+    assert resultado.estado == "error"
+    assert "beber" in (resultado.motivo or "")
+
+
+def test_decidir_con_enum_sigue_igual() -> None:
+    """El default no cambia: `enum=True` es el esquema de siempre."""
+    visto: dict[str, Any] = {}
+
+    def transporte(
+        metodo: str, url: str, cuerpo: dict[str, Any] | None, timeout: float
+    ) -> tuple[int, bytes]:
+        visto.update(cuerpo=cuerpo)
+        return 200, json.dumps(_ollama(_valida())).encode()
+
+    ClienteLLM(transporte=transporte).decidir({}, CANDIDATAS)
+
+    assert visto["cuerpo"]["format"]["properties"]["accion"] == {
+        "type": "string",
+        "enum": list(CANDIDATAS),
+    }
+
+
+def test_el_cli_benchmark_pasa_no_enum_y_publica_por_caso(
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    formatos: list[dict[str, Any]] = []
+    base = benchmark.backend_justificado()
+
+    def espia(
+        metodo: str, url: str, cuerpo: dict[str, Any] | None, timeout: float
+    ) -> tuple[int, bytes]:
+        if cuerpo is not None:
+            formatos.append(cuerpo["format"])
+        return base(metodo, url, cuerpo, timeout)
+
+    monkeypatch.setattr(benchmark, "backend_justificado", lambda: espia)
+    assert main(["llm", "benchmark", "--backend", "stub", "--no-enum", "--json"]) == 0
+
+    informe = json.loads(capsys.readouterr().out)
+    assert informe["backend"] == "stub"
+    assert informe["enum"] is False
+    assert len(informe["detalle"]) == 20
+    assert len(formatos) == 20
+    assert all("enum" not in formato["properties"]["accion"] for formato in formatos)
+
+
+def test_el_cli_benchmark_sin_json_imprime_una_linea_por_caso(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    assert main(["llm", "benchmark", "--backend", "stub"]) == 0
+    salida = capsys.readouterr().out.splitlines()
+    assert salida[0].startswith("backend stub  enum True  casos 20")
+    assert sum(1 for linea in salida if linea.startswith("  ")) == 20
+    assert "fuera_de_candidatas" in salida[-2]
+    assert "primera" in salida[-1]
 
 
 @pytest.mark.parametrize(

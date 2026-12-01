@@ -1,10 +1,10 @@
 # 🏹 Tribal
 
 ![Python](https://img.shields.io/badge/Python-3.12+-blue?logo=python&logoColor=white)
-![Version](https://img.shields.io/badge/Version-0.1.82-green)
+![Version](https://img.shields.io/badge/Version-0.1.83-green)
 ![Author](https://img.shields.io/badge/Author-Pedro0020-blueviolet)
 
-**Versión:** 0.1.82
+**Versión:** 0.1.83
 
 > Una banda de homínidos despierta en un mundo hostil sin nada y, generación tras generación, **la civilización aparece sola**.
 
@@ -565,6 +565,26 @@ la primera decisión paga la carga del modelo y con el timeout por defecto de 3 
 en frío, todas se degradan; en caliente el reviewer midió 19/20 decisiones (1
 abstención). Tabla, corrida y límites en
 [`veredicto-patil-2025.md`](vault/01_PROYECTO/veredicto-patil-2025.md).
+
+**El enum no cambió nada en esta batería (2026-12-01, GPU, n=20, semilla 42).**
+`llm benchmark --backend http --timeout 120` corrió los mismos 20 dilemas con
+`--enum` y con `--no-enum` (el `format` conserva el contrato y omite la lista de
+candidatas) tras un calentamiento descartado. La GPU está confirmada por
+`/api/ps` después de la primera inferencia: `size_vram = 3674336132`, el modelo
+entero en VRAM.
+
+| Brazo | n | Elección | Fuera de candidatas | Acierto | Cumplimiento | Justificación | Primera | Mediana | p95 (sin primera) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `--enum` | 20 | 20/20 | 0/20 | 12/20 | 20/20 | 18/20 | 1109,4 ms | 791,2 ms | 921,3 ms |
+| `--no-enum` | 20 | 20/20 | 0/20 | 12/20 | 20/20 | 18/20 | 836,5 ms | 808,4 ms | 930,7 ms |
+
+Las dos corridas eligen lo mismo caso a caso; repetidas en orden inverso dan
+las mismas cifras (mediana 805–819 ms). Lectura: el modelo ya obedece la lista
+de candidatas que viaja en el prompt, así que el `enum` del decodificador no
+aporta ni quita aciertos aquí; el `cumplimiento` 20/20 se satura y **no** mide
+calidad. La primera decisión de una corrida en caliente cuesta 0,84–1,73 s; la
+carga del modelo medida aparte costó 10,58 s. La latencia se publica sin la
+primera porque esa no representa la decisión en caliente.
 
 El presupuesto son dos cosas: como mucho `--llm-max-en-vuelo` peticiones
 aceptadas sin respuesta (4 por defecto; si está lleno, el individuo sigue por

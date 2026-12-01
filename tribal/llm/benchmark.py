@@ -16,7 +16,9 @@ entrada para todos los backends y cinco medidas separadas.
   ese hecho es verdadero en el estado. Es una medida léxica y acotada, no una
   prueba de razonamiento: se explica y se prueba con casos positivos y negativos
   en `tests/test_paper_patil_2025.py`.
-- **latencia**: milisegundos por decisión, con `time.perf_counter`.
+- **latencia**: milisegundos por decisión, con `time.perf_counter`; la primera
+  se publica aparte y la mediana y el p95 se calculan sin ella, porque esa
+  decisión paga la carga del modelo.
 
 No hay índice combinado: un backend puede elegir siempre una candidata válida y
 no justificarla, que es exactamente lo que hacen el backend competente y el
@@ -205,9 +207,15 @@ def _correr(cliente: ClienteLLM, caso: Caso, replica: int, semilla: int) -> dict
 def _resumen(
     conjunto: Dilemas, filas: Sequence[Mapping[str, Any]], replicas: int
 ) -> dict[str, Any]:
-    """Agrega las filas por medida, sin fundirlas en un índice."""
+    """Agrega las filas por medida, sin fundirlas en un índice.
+
+    La mediana y el p95 se calculan **sin la primera**: esa decisión paga la
+    carga del modelo y no representa la latencia en caliente, así que se
+    publica aparte en `primera`.
+    """
     corridas = len(filas)
     latencias = [float(fila["latencia_ms"]) for fila in filas]
+    sin_primera = latencias[1:]
     con_decision = sum(1 for fila in filas if fila["accion"] is not None)
     conformes = sum(1 for fila in filas if fila["cumple"])
     return {
@@ -222,9 +230,10 @@ def _resumen(
         "abstenciones": corridas - con_decision,
         "fuera_de_candidatas": con_decision - sum(1 for fila in filas if fila["eligio"]),
         "latencia_ms": {
-            "mediana": round(statistics.median(latencias), 3) if latencias else None,
-            "p95": round(_percentil(latencias, 0.95), 3) if latencias else None,
             "muestras": len(latencias),
+            "primera": round(latencias[0], 3) if latencias else None,
+            "mediana": round(statistics.median(sin_primera), 3) if sin_primera else None,
+            "p95": round(_percentil(sin_primera, 0.95), 3) if sin_primera else None,
         },
         "detalle": list(filas),
     }
@@ -235,7 +244,7 @@ def _peticion(cliente: ClienteLLM, caso: Caso, semilla: int) -> Resultado:
     cuerpo: dict[str, Any] = {
         "model": cliente.modelo,
         "messages": construir_prompt(caso.estado, caso.candidatas, cliente.ejemplos),
-        "format": esquema_para(caso.candidatas),
+        "format": esquema_para(caso.candidatas, enum=cliente.enum),
         "stream": False,
         "options": {
             "temperature": TEMPERATURA,

@@ -3130,3 +3130,29 @@ $ ruff + format + mypy -> limpios (147 ficheros) | invariantes -> 56 passed
 ```
 
 </details>
+
+## LLM-REAL — Medir el modelo real: format, selector y latencia
+
+- **Cerrada:** 2026-12-01
+- **Verificación:** ./init.sh en verde · 854 passed in 574.53s (0:09:34)
+- **Certeza del reviewer:** 0.87
+- **Cambios:** tribal/llm/esquema.py (enum=True); tribal/llm/cliente.py (enum); tribal/llm/benchmark.py (primera, sin primera en mediana/p95, por caso); tribal/cli.py (llm benchmark --enum/--no-enum); tests/test_llm_benchmark.py / test_llm_decision.py; README.md; vault/01_PROYECTO/veredicto-patil-2025.md
+- **Decisiones:** El hallazgo es negativo y se publica tal cual: el enum en format no cambia ni una respuesta en los 20 dilemas (0/20 fuera en ambos brazos, 12/20 de acierto, acciones identicas caso a caso e insensibles al orden). No se presenta como mejora. La conformidad del JSON (20/20) se mantiene aparte y NO se usa como calidad. La etiqueta GPU no se supuso: se comprobo size_vram == size en /api/ps tras inferir; las cifras previas de 2026-11-28 quedan sin etiqueta y sin borrar. La primera decision se descarta de mediana/p95 y se publica aparte.
+- **Pendiente:** _(nada)_
+
+<details><summary>Evidencia</summary>
+
+```
+VEREDICTO REVIEWER: aprobado | Certeza: 0.87
+$ harness gate -> success=true, 854 passed in 576.13s | suite completa -> 1510 passed, 15 skipped
+$ ruff + mypy -> limpios (147 ficheros)
+GPU CONFIRMADA POR DATO: /api/ps tras inferencia -> size_vram = size = 3674336132 (modelo entero en VRAM)
+MEDICION REAL (Ollama, n=20, semilla 42, 2026-12-01):
+  --enum    : eleccion 20/20, fuera de candidatas 0/20, acierto 12/20, cumplimiento 20/20, justificacion 18/20, primera 1109.4 ms, mediana 786.7, p95 910.5
+  --no-enum : eleccion 20/20, fuera de candidatas 0/20, acierto 12/20, cumplimiento 20/20, justificacion 18/20, primera 836.5 ms, mediana 798.8, p95 935.1
+  -> EL ENUM NO MUEVE NADA en esta bateria: acciones identicas caso a caso. Se publica como resultado NULO, no como mejora.
+  -> orden inverso: mismas acciones (sin efecto de orden)
+CALIDAD != CONFORMIDAD: el 20/20 de eleccion se publica aparte y declarado no
+```
+
+</details>

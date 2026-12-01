@@ -141,10 +141,14 @@ class ClienteLLM:
         *,
         transporte: Transporte | None = None,
         ejemplos: Sequence[Mapping[str, Any]] | None = None,
+        enum: bool = True,
     ) -> None:
         self.endpoint = endpoint.rstrip("/")
         self.modelo = modelo
         self.timeout = timeout
+        #: Brazo de comparación del benchmark: con `enum=False` el `format`
+        #: conserva el contrato pero no restringe `accion` a las candidatas.
+        self.enum = enum
         self._transporte = transporte or transporte_http
         self._ejemplos: Sequence[Mapping[str, Any]] = (
             EJEMPLOS if ejemplos is None else tuple(ejemplos)
@@ -187,7 +191,7 @@ class ClienteLLM:
         cuerpo: dict[str, Any] = {
             "model": self.modelo,
             "messages": construir_prompt(contexto, candidatas, self._ejemplos),
-            "format": esquema_para(candidatas),
+            "format": esquema_para(candidatas, enum=self.enum),
             "stream": False,
             "options": {"temperature": TEMPERATURA, "num_predict": MAX_TOKENS},
         }

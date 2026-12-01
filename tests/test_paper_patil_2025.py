@@ -31,7 +31,13 @@ from tribal.gate_f2 import backend_guionizado
 from tribal.llm import benchmark
 from tribal.llm.candidatas import candidatas, estado_para
 from tribal.llm.cliente import ClienteLLM, Transporte
-from tribal.llm.eval import backend_competente, escenarios
+from tribal.llm.esquema import ACCIONES
+from tribal.llm.eval import (
+    _candidatas_del_prompt,
+    _ultimo_mensaje,
+    backend_competente,
+    escenarios,
+)
 
 RAIZ = Path(__file__).resolve().parents[1]
 MD = RAIZ / "docs/papers/md/patil-2025.md"
@@ -374,6 +380,58 @@ def test_la_latencia_mide_cada_decision(monkeypatch: pytest.MonkeyPatch) -> None
     assert informe["latencia_ms"]["muestras"] == 20
     assert informe["latencia_ms"]["mediana"] == pytest.approx(10.0)
     assert informe["latencia_ms"]["p95"] == pytest.approx(10.0)
+
+
+def test_la_latencia_publica_la_primera_aparte(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Primera incluida en `n`; mediana y p95 sin ella (paga la carga del modelo)."""
+    ticks = [0.0, 5.0]
+    inicio = 5.0
+    for indice in range(1, 20):
+        fin = inicio + indice * 0.01
+        ticks.extend([inicio, fin])
+        inicio = fin
+    reloj = iter(ticks)
+    monkeypatch.setattr(benchmark, "perf_counter", lambda: next(reloj))
+
+    informe = _medir(benchmark.backend_justificado())
+
+    assert informe["latencia_ms"]["muestras"] == 20
+    assert informe["latencia_ms"]["primera"] == pytest.approx(5000.0)
+    # 19 muestras en caliente de 10..190 ms: la mediana y el p95 cambian si la
+    # primera entra en la agregación (105 ms y 190 ms), así que el test la caza.
+    assert informe["latencia_ms"]["mediana"] == pytest.approx(100.0)
+    assert informe["latencia_ms"]["p95"] == pytest.approx(180.0)
+
+
+def _backend_que_obedece_el_enum() -> Transporte:
+    """Con `enum` elige la primera candidata; sin él, una acción que no lo es."""
+
+    def transporte(
+        metodo: str,
+        _url: str,
+        cuerpo: dict[str, Any] | None,
+        _timeout: float,
+    ) -> tuple[int, bytes]:
+        if metodo != "POST" or cuerpo is None:
+            return 200, b'{"models": []}'
+        opciones = _candidatas_del_prompt(_ultimo_mensaje(cuerpo))
+        enum = cuerpo["format"]["properties"]["accion"].get("enum")
+        elegida = enum[0] if enum else next(a for a in ACCIONES if a not in opciones)
+        return _sobre({"accion": elegida, "objetivo": "", "razon": "fija", "dialogo": ""})
+
+    return transporte
+
+
+def test_sin_enum_el_decodificador_puede_salir_de_las_candidatas() -> None:
+    """Criterio 1: el enum constriñe; sin él, la respuesta fuera cuenta aparte."""
+    con = _medir(_backend_que_obedece_el_enum())
+    sin = benchmark.medir(ClienteLLM(transporte=_backend_que_obedece_el_enum(), enum=False))
+
+    assert con["eleccion"]["ok"] == 20
+    assert con["fuera_de_candidatas"] == 0
+    assert sin["eleccion"]["ok"] == 0
+    assert sin["fuera_de_candidatas"] == 20
+    assert sin["cumplimiento"]["ok"] == 0
 
 
 def test_un_backend_sin_servicio_se_publica_como_abstencion() -> None:

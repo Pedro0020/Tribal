@@ -1819,8 +1819,11 @@
         "sin servicio, declararlo",
         "no usar la conformidad del JSON como calidad"
       ],
-      "status": "pending",
-      "depends_on": []
+      "status": "done",
+      "depends_on": [],
+      "started": "2026-12-01",
+      "review_rounds": 0,
+      "closed": "2026-12-01"
     },
     {
       "id": "LLM-COLD-START",

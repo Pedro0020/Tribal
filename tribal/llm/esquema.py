@@ -40,15 +40,19 @@ ESQUEMA_RESPUESTA: dict[str, Any] = {
 }
 
 
-def esquema_para(candidatas: Sequence[str]) -> dict[str, Any]:
+def esquema_para(candidatas: Sequence[str], *, enum: bool = True) -> dict[str, Any]:
     """Mismo esqueleto que `ESQUEMA_RESPUESTA`, con el `enum` de las candidatas.
 
     El modelo no puede inventar una acción fuera de las que las reglas
-    consideran viables en este estado (contrato F2-CONTRATO).
+    consideran viables en este estado (contrato F2-CONTRATO). Con `enum=False`
+    el tipo y el resto del contrato se mantienen y solo se omite la lista: es
+    el brazo de comparación para medir cuánto constriñe el decodificador.
     """
     esquema = dict(ESQUEMA_RESPUESTA)
     propiedades = dict(esquema["properties"])
-    propiedades["accion"] = {"type": "string", "enum": list(candidatas)}
+    propiedades["accion"] = (
+        {"type": "string", "enum": list(candidatas)} if enum else {"type": "string"}
+    )
     esquema["properties"] = propiedades
     return esquema
 
