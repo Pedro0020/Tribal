@@ -1840,6 +1840,22 @@
       "started": "2026-12-01",
       "review_rounds": 0,
       "closed": "2026-12-01"
+    },
+    {
+      "id": "CIERRE-FASE",
+      "title": "Cierre de fase: cero pendientes y puerta en verde",
+      "description": "Cierre de fase: cero pendientes y puerta en verde",
+      "acceptance_criteria": [
+        "0 features pending y 0 in_progress",
+        "gate final en verde",
+        "13 features cerradas y commiteadas en la sesion 2026-11-29/12-01",
+        "lo no medible queda declarado en su ticket"
+      ],
+      "status": "done",
+      "depends_on": [],
+      "started": "2026-12-01",
+      "review_rounds": 0,
+      "closed": "2026-12-01"
     }
   ]
 }
