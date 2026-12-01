@@ -219,7 +219,8 @@ class DocumentationAgent(BaseAgent):
         """
         Actualiza el número de versión en `pyproject.toml` (`version = "..."`),
         `project.yml` (`project_version: X`) y `README.md` (el badge
-        `Version-X-green` y la línea `**Versión:** X`) — comprobé estos sitios
+        `Version-X-green`, la línea `**Versión:** X` y el ejemplo `# tribal X`
+        del bloque de instalación) — comprobé estos sitios
         exactos leyendo el
         `README.md`/`pyproject.toml` reales de este template antes de escribir
         este método, no son una suposición.
@@ -262,10 +263,12 @@ class DocumentationAgent(BaseAgent):
             warnings.append("No existe project.yml en la raíz del proyecto.")
 
         if self.ctx.readme_file.exists():
-            text = self.ctx.readme_file.read_text(encoding="utf-8")
+            original = self.ctx.readme_file.read_text(encoding="utf-8")
+            text = original
             text, n_badge = re.subn(r"Version-[^-]+-green", f"Version-{new_version}-green", text, count=1)
             text, n_line = re.subn(r"(\*\*Versión:\*\*\s*)[^\s{·]+", rf"\g<1>{new_version}", text, count=1)
-            if n_badge or n_line:
+            text, _ = re.subn(r"^# tribal \S+$", f"# tribal {new_version}", text, count=1, flags=re.MULTILINE)
+            if text != original:
                 self.ctx.readme_file.write_text(text, encoding="utf-8")
                 changed_files.append(str(self.ctx.readme_file.relative_to(self.ctx.root)))
             if not n_badge:

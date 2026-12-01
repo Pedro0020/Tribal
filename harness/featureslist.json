@@ -1953,6 +1953,110 @@
       ],
       "status": "pending",
       "depends_on": []
+    },
+    {
+      "id": "CONFIG-BUMP",
+      "title": "commit_feature debe mantener tambien el ejemplo de version del README",
+      "description": "commit_feature debe mantener tambien el ejemplo de version del README",
+      "acceptance_criteria": [
+        "bump_version actualiza las cuatro fuentes: pyproject, project.yml, badge y ejemplo # tribal X",
+        "el README del repo vuelve a coincidir",
+        "test que cae si el ejemplo se queda atras",
+        "suite y gate verdes"
+      ],
+      "status": "done",
+      "depends_on": [],
+      "started": "2026-12-01",
+      "review_rounds": 0,
+      "closed": "2026-12-01"
+    },
+    {
+      "id": "UI-ARRANQUE",
+      "title": "Un solo comando para arrancar y cerrar",
+      "description": "Un solo comando para arrancar y cerrar",
+      "acceptance_criteria": [
+        "existe arrancar.ps1 y arrancar.cmd que comprueban el entorno, crean data/ y abren la ventana (con --fresh si no hay partida)",
+        "si pygame no puede abrir ventana, mensaje legible con la causa y no una traza cruda",
+        "README con el comando y las teclas",
+        "test de humo que abre y cierra con --ticks 5 sin colgarse",
+        "suite y gate verdes"
+      ],
+      "status": "pending",
+      "depends_on": []
+    },
+    {
+      "id": "UI-HUD",
+      "title": "El HUD debe contar lo que el proyecto mide",
+      "description": "El HUD debe contar lo que el proyecto mide",
+      "acceptance_criteria": [
+        "el HUD muestra tick, poblacion, energia, sed, estacion, nodos activos y era cuando la hay, mas la tecla de salida",
+        "sin era no revienta",
+        "no cambia la simulacion (resumen byte-identico)",
+        "test del texto y de los casos vacios",
+        "suite y gate verdes"
+      ],
+      "status": "pending",
+      "depends_on": []
+    },
+    {
+      "id": "UI-CONTROLES",
+      "title": "Pausa, velocidad, zoom, guardar y salir desde la ventana",
+      "description": "Pausa, velocidad, zoom, guardar y salir desde la ventana",
+      "acceptance_criteria": [
+        "ESPACIO pausa y reanuda",
+        "1/2/3 cambian velocidad (1x/2x/5x)",
+        "+/- cambian zoom",
+        "F5 guarda la partida o avisa si no hay db",
+        "ESC y la X cierran",
+        "la ventana no excede la pantalla",
+        "test con eventos simulados de cada tecla y del cierre",
+        "suite y gate verdes"
+      ],
+      "status": "pending",
+      "depends_on": []
+    },
+    {
+      "id": "ART-CAMPO",
+      "title": "Orillas con transiciones Wang y arboles en el bosque",
+      "description": "Orillas con transiciones Wang y arboles en el bosque",
+      "acceptance_criteria": [
+        "el tileset 4x4 de 16 px elige el tile por los vecinos (orillas y esquinas) de forma determinista",
+        "el bosque dibuja arbol",
+        "si falta el tileset cae al procedural",
+        "test de la eleccion por vecinos y del fallback",
+        "suite y gate verdes"
+      ],
+      "status": "pending",
+      "depends_on": []
+    },
+    {
+      "id": "ART-ANIMACION",
+      "title": "Frames de animacion para caminar, comer y ensenar",
+      "description": "Frames de animacion para caminar, comer y ensenar",
+      "acceptance_criteria": [
+        "el kit solo tiene 1 frame por direccion",
+        "o se generan los frames necesarios o se declara no disponible con motivo",
+        "no se simula animacion con interpolacion inventada",
+        "si se generan, el render los usa y hay test de que cambia el frame con el tick",
+        "suite y gate verdes"
+      ],
+      "status": "pending",
+      "depends_on": []
+    },
+    {
+      "id": "EXE-WINDOWS",
+      "title": "Ejecutable de Windows que abra el juego sin uv",
+      "description": "Ejecutable de Windows que abra el juego sin uv",
+      "acceptance_criteria": [
+        "se versiona el spec de PyInstaller y un script de build, no el binario",
+        "el .exe abre la ventana en un Windows limpio sin uv ni Python",
+        "resuelve docs/art empaquetado (sys._MEIPASS o onedir) y si falta cae al procedural",
+        "ESC y la X cierran",
+        "build reproducible documentado",
+        "test de que el .exe responde a --version y abre/cierra con --ticks 5"
+      ],
+      "status": "pending",
+      "depends_on": []
     }
   ]
 }

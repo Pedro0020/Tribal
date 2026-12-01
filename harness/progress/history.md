@@ -3302,3 +3302,23 @@ docs/source/conf.py -> 'Tribal'. Procedencia legitima (Portado
 ```
 
 </details>
+
+## CONFIG-BUMP — commit_feature debe mantener tambien el ejemplo de version del README
+
+- **Cerrada:** 2026-12-01
+- **Verificación:** ./init.sh en verde · 866 passed in 671.17s (0:11:11)
+- **Certeza del reviewer:** 0.94
+- **Cambios:** agents/agents/documentation_agent.py (bump_version actualiza # tribal X); README.md (0.1.89); tests/test_config_sync.py (test de bump e idempotencia)
+- **Decisiones:** El bump tenia tres fuentes y el README guarda una cuarta (el ejemplo # tribal X). Se actualiza con re.subn solo si el texto cambia, para que dos bumps seguidos no dejen bytes distintos. El hueco lo detecto el test de CONFIG-SYNC, no una revision a ojo: por eso el test existe.
+- **Pendiente:** _(nada)_
+
+<details><summary>Evidencia</summary>
+
+```
+VEREDICTO REVIEWER: aprobado | Certeza: 0.94
+$ harness gate -> success=true, 866 passed, 0 avisos | ruff + mypy -> limpios
+CUATRO FUENTES = 0.1.89: pyproject, project_version, badge y ejemplo `# tribal X` (test_config_sync 4 passed)
+BUMP: re.subn(r^#
+```
+
+</details>

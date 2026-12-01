@@ -12,6 +12,7 @@ añade aquí una entrada por cada feature cerrada del arnés.
 
 ### Añadido
 
+- el bump mantiene tambien el ejemplo de version del README (CONFIG-BUMP)
 - una sola fuente de version y env sin restos de otro proyecto (CONFIG-SYNC)
 - cargar el kit de pixel art en el render con fallback procedural (ART-RENDER)
 - el evaluador del RAG compara rutas normalizadas: hit real 0.75 (RAG-EVAL-WINDOWS)
