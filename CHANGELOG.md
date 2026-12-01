@@ -8,6 +8,12 @@ añade aquí una entrada por cada feature cerrada del arnés.
 
 ---
 
+## [Unreleased] — 2026-12-01
+
+### Añadido
+
+- medir novedad, retencion y efecto con sus limites (EMERGENCIA-MEDIDA)
+
 ## [Unreleased] — 2026-11-30
 
 ### Añadido

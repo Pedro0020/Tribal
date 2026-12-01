@@ -35,7 +35,7 @@ from tribal.calibracion import (
 )
 from tribal.calibracion import calibrar as calibrar_abc
 from tribal.config import MAX_INDIVIDUOS, MIN_INDIVIDUOS, SimConfig
-from tribal.culture import graphlets
+from tribal.culture import emergencia, graphlets
 from tribal.culture.ablacion import CANALES, TICKS_POR_DEFECTO
 from tribal.culture.ablacion import correr as correr_ablacion
 from tribal.culture.consulta import consultar
@@ -91,6 +91,9 @@ TICKS_INFORME = 600
 #: apaga y la rama de sustitución no se ejecuta. A 2000 la semilla 42 pierde
 #: `tradicion_roles_1` en el tick 1711 y el caso existe.
 TICKS_MEMORIA = 2000
+#: `report emergencia` corre la partida que fija el documento de medición:
+#: semilla 42 y 1200 ticks (la misma que usan los veredictos de los papers).
+TICKS_EMERGENCIA = 1200
 #: Cada cuántos ticks muestrea `report telemetry`: 10 filas para 600 ticks.
 INTERVALO_TELEMETRIA = 60
 #: Columnas del CSV de telemetría, en el orden en que se escriben.
@@ -482,6 +485,58 @@ def build_parser() -> argparse.ArgumentParser:
     )
     kpi.add_argument("--db", type=Path, required=True, help="Base SQLite de la partida.")
     kpi.add_argument("--json", action="store_true", help="Informe como un único objeto JSON.")
+
+    emergencia = informes.add_parser(
+        "emergencia",
+        help="Las tres dimensiones: novedad estructural, retención y efecto conductual.",
+        description=(
+            "Mide las tres dimensiones de `vault/01_PROYECTO/kpi-emergencia.md` "
+            "sobre una partida: graphlets 2-5 del grafo final contra el seed "
+            "persistido y 20 nulos con semilla fija, nodos vivos con portador y "
+            "vida activa, y energía de portadores frente a no portadores al "
+            "terminar (asociación, no causalidad). Sin `--db` corre una partida "
+            "headless determinista con `--seed/--ticks` y el LLM apagado por "
+            "defecto; con `--db` lee el grafo y la población guardados."
+        ),
+    )
+    emergencia.add_argument(
+        "--seed",
+        type=int,
+        default=None,
+        help="Semilla del mundo; manda sobre la del --config (default 42).",
+    )
+    emergencia.add_argument(
+        "--ticks",
+        type=int,
+        default=TICKS_EMERGENCIA,
+        help=f"Ticks a simular (default {TICKS_EMERGENCIA}).",
+    )
+    emergencia.add_argument(
+        "--config",
+        type=Path,
+        default=None,
+        help="Fichero JSON con los parámetros de la partida (ver docs/config-ejemplo.json).",
+    )
+    emergencia.add_argument(
+        "--crisis",
+        action="store_true",
+        help="Simula la crisis (sequía) durante la corrida.",
+    )
+    emergencia.add_argument(
+        "--llm",
+        choices=("off", "stub"),
+        default="off",
+        help="Capa LLM de la corrida: `off` (default, determinista) o `stub`.",
+    )
+    emergencia.add_argument(
+        "--db",
+        type=Path,
+        default=None,
+        help="Lee el grafo y la población de esa base SQLite en vez de simular.",
+    )
+    emergencia.add_argument(
+        "--json", action="store_true", help="Informe como un único objeto JSON."
+    )
 
     ablacion = informes.add_parser(
         "ablacion",
@@ -1049,6 +1104,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             return _report_db(args)
         if args.report == "kpi":
             return _report_kpi(args)
+        if args.report == "emergencia":
+            return _report_emergencia(args)
         if args.report == "ablacion":
             return _report_ablacion(args)
         return _report(args)
@@ -1632,6 +1689,160 @@ def _report_kpi(args: argparse.Namespace) -> int:
     else:
         print(kpi.texto(args.db))
     return 0
+
+
+def _report_emergencia(args: argparse.Namespace) -> int:
+    """`report emergencia`: las tres dimensiones, sin fundirlas en una nota.
+
+    Sin `--db` corre la partida determinista de `--seed/--ticks` y mide sobre la
+    simulación viva; con `--db` lee el grafo y la población guardados. En ningún
+    caso escribe en la base ni toca `run --json`: es un informe aparte.
+    """
+    if args.db is not None:
+        return _report_emergencia_db(args)
+
+    try:
+        base = SimConfig.desde_json(args.config) if args.config else SimConfig()
+    except (OSError, ValueError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+
+    seed = base.seed if args.seed is None else args.seed
+    if args.ticks <= 0:
+        print("error: --ticks debe ser mayor que 0", file=sys.stderr)
+        return 2
+
+    cola = None
+    if args.llm != "off":
+        cola = ColaLLM(ClienteLLM(transporte=backend_stub()), sincrona=True)
+
+    config = replace(base, seed=seed, crisis=base.crisis or args.crisis)
+    simulacion = run_sim(
+        args.ticks,
+        seed,
+        headless=True,
+        individuos=config.individuos,
+        config=config,
+        cola=cola,
+    )
+    informe: dict[str, Any] = {
+        "seed": seed,
+        "ticks": args.ticks,
+        "llm": args.llm,
+        "crisis": config.crisis,
+        "novedad_estructural": emergencia.novedad_estructural(
+            simulacion.grafo, simulacion.nodos_semilla
+        ),
+        "retencion": emergencia.retencion(
+            simulacion.grafo, simulacion.mundo.tick, mundo=simulacion.mundo
+        ),
+        "efecto_conductual": emergencia.efecto_conductual(simulacion),
+    }
+    informe["huella"] = emergencia.huella(informe)
+    if args.json:
+        print(json.dumps(informe, ensure_ascii=True))
+    else:
+        print(_texto_emergencia(informe))
+    return 0
+
+
+def _report_emergencia_db(args: argparse.Namespace) -> int:
+    """`report emergencia --db`: lee la partida, no resimula.
+
+    La novedad y la retención salen del grafo y de las filas de individuos. El
+    efecto necesita el mundo vivo completo: si la base no trae el volcado de
+    reanudar, se publica `medible=False` con el motivo en vez de inventarlo.
+    """
+    if not args.db.exists():
+        print(f"error: no existe la base {args.db}", file=sys.stderr)
+        return 2
+    try:
+        repositorio = Repositorio(args.db, crear=False)
+    except BaseInvalida as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    try:
+        estado = repositorio.cargar()
+    finally:
+        repositorio.cerrar()
+
+    informe: dict[str, Any] = {
+        "db": str(args.db),
+        "seed": estado.seed,
+        "ticks": estado.tick,
+        "novedad_estructural": emergencia.novedad_estructural(estado.grafo, estado.grafo.semilla),
+        "retencion": emergencia.retencion(estado.grafo, estado.tick, poblacion=estado.poblacion),
+        "efecto_conductual": _efecto_desde_estado(estado),
+    }
+    informe["huella"] = emergencia.huella(informe)
+    if args.json:
+        print(json.dumps(informe, ensure_ascii=True))
+    else:
+        print(_texto_emergencia(informe))
+    return 0
+
+
+def _efecto_desde_estado(estado: Any) -> dict[str, Any]:
+    """Efecto de una base leída: asociación si hay mundo completo, n/a si no."""
+    if estado.partida is None:
+        return {
+            "medible": False,
+            "motivo": (
+                "la base no trae el volcado completo del mundo; `report emergencia "
+                "--seed/--ticks` sí mide el efecto sobre la partida viva"
+            ),
+        }
+    contadores = estado.partida.contadores
+    sumas = contadores.get("utilidad_suma", {})
+    cuentas = contadores.get("utilidad_cuenta", {})
+    utilidad_media = {
+        str(nodo_id): round(suma / cuentas[nodo_id], 4)
+        for nodo_id, suma in sumas.items()
+        if cuentas.get(nodo_id)
+    }
+    return emergencia.asociacion(estado.grafo, estado.partida.mundo, utilidad_media)
+
+
+def _texto_emergencia(informe: dict[str, Any]) -> str:
+    """Una línea por dimensión, con el número, su lectura y la huella."""
+    novedad = informe["novedad_estructural"]
+    retencion = informe["retencion"]
+    efecto = informe["efecto_conductual"]
+    con_verificable = retencion["con_portador_verificable"]
+    verificable = (
+        "n/a"
+        if con_verificable is None
+        else f"{con_verificable}/{retencion['nodos_con_habilidad']}"
+    )
+    pct_verificable = (
+        "n/a"
+        if retencion["pct_retenidos_verificable"] is None
+        else f"{retencion['pct_retenidos_verificable']}%"
+    )
+    lineas = [
+        f"emergencia: seed {informe['seed']}, {informe['ticks']} ticks",
+        (
+            f"novedad estructural: media {novedad['media']} al seed "
+            f"(z {novedad['z']}, {novedad['pct_nulos_superados']}% de nulos superados)"
+        ),
+        (
+            f"retencion: {retencion['vivos']}/{retencion['nodos_totales']} vivos "
+            f"({retencion['pct_retenidos']}%, trivial), "
+            f"vida media {retencion['vida_media']}"
+        ),
+        (
+            f"retencion verificable: {verificable} con portador real, "
+            f"{pct_verificable}; "
+            f"{retencion['sin_habilidad']['nodos']} nodos sin HABILIDAD_POR_NODO (no medibles)"
+        ),
+        f"limite: {retencion['limite']}",
+    ]
+    if efecto.get("medible"):
+        lineas.append(f"efecto conductual: asociacion en {len(efecto['por_nodo'])} nodos")
+    else:
+        lineas.append(f"efecto conductual: n/a ({efecto.get('motivo', 'sin datos')})")
+    lineas.append(f"huella: {informe['huella']}")
+    return "\n".join(lineas)
 
 
 def _report_ablacion(args: argparse.Namespace) -> int:

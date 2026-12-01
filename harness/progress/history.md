@@ -3061,3 +3061,25 @@ CRITERIO 1 (verificado, ya se cumplia): SISTEMA_PROPUESTA no menciona rama/adyac
 ```
 
 </details>
+
+## EMERGENCIA-MEDIDA — Medir las tres dimensiones de emergencia
+
+- **Cerrada:** 2026-12-01
+- **Verificación:** ./init.sh en verde · 846 passed in 629.60s (0:10:29)
+- **Certeza del reviewer:** 0.85
+- **Cambios:** tribal/culture/emergencia.py (nuevo: novedad contra seed+nulos, retencion verificable, efecto/asociacion); tribal/cli.py (report emergencia); tests/test_emergencia.py (nuevo); README.md; vault/01_PROYECTO/kpi-emergencia.md
+- **Decisiones:** Las tres dimensiones se publican con su limite, no con un numero que parezca mas de lo que es: la novedad z=0.44 no se separa del azar; la retencion base es n/a porque los 28 nodos son nivel 0 sin HABILIDAD_POR_NODO y portadores contaria toda la poblacion (se marca trivial); el efecto es n/a sin crisis y asociacion causal:false con crisis, nunca contrafactual. La reproducibilidad se corrigio de verdad: el SHA cubre JSON canonico sin db ni huella, y dos corridas dan 3152 B y 5D0C6041..., sustituyendo el E54B403F irreproducible. No se toco el KPI.
+- **Pendiente:** _(nada)_
+
+<details><summary>Evidencia</summary>
+
+```
+VEREDICTO REVIEWER (ronda 2): aprobado | Certeza: 0.85
+$ harness gate -> success=true, 846 passed | uv run pytest -q -> 1502 passed, 15 skipped (709 s)
+$ ruff + format + mypy -> limpios (147 ficheros) | test_cli_run + test_emergencia -> 13 passed
+NOVEDAD ESTRUCTURAL (seed 42, 1200 ticks, --llm off): media 0.019345 vs nulos 0.019033, z 0.4391, 45.0 % de nulos superados (28 nodos)
+  -> NO SE SEPARA DEL AZAR. Se publica asi, no como hallazgo positivo. (El seed persistido no tiene aristas: limite declarado.)
+RETENCION: base -> nodos_con_habilidad 0, portadores_verificables 0, pct_retenidos_verificable n/a; 28 sin habilidad con motivo sin
+```
+
+</details>

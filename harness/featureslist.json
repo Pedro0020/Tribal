@@ -1731,8 +1731,11 @@
         "la retencion publica cuantos nodos siguen vivos y con portador",
         "el efecto conductual se mide o se demuestra que no es medible con lo que hay"
       ],
-      "status": "pending",
-      "depends_on": []
+      "status": "done",
+      "depends_on": [],
+      "started": "2026-11-30",
+      "review_rounds": 2,
+      "closed": "2026-12-01"
     },
     {
       "id": "UPSTREAM-001",

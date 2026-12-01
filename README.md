@@ -1,10 +1,10 @@
 # 🏹 Tribal
 
 ![Python](https://img.shields.io/badge/Python-3.12+-blue?logo=python&logoColor=white)
-![Version](https://img.shields.io/badge/Version-0.1.79-green)
+![Version](https://img.shields.io/badge/Version-0.1.80-green)
 ![Author](https://img.shields.io/badge/Author-Pedro0020-blueviolet)
 
-**Versión:** 0.1.79
+**Versión:** 0.1.80
 
 > Una banda de homínidos despierta en un mundo hostil sin nada y, generación tras generación, **la civilización aparece sola**.
 
@@ -1118,6 +1118,29 @@ separación tipada viene de ahí y se declara como límite. Se acota a 60 nodos 
 queda memoizado por estructura
 (`vault/01_PROYECTO/veredicto-przulj-2007.md`).
 
+Las **tres dimensiones de emergencia** que pide
+`vault/01_PROYECTO/kpi-emergencia.md` —novedad estructural, retención y efecto
+conductual— se publican juntas desde `tribal/culture/emergencia.py` con
+`report emergencia`, un informe aparte que no toca `run --json`. El documento
+era una propuesta; la medición del **2026-11-30** (semilla 42, 1200 ticks,
+`--llm off`, sin crisis) da: **novedad media al seed 0.019345** (z 0.4391;
+45.0 % de los 20 nulos superados; 28 nodos frente a un seed de 6 sin aristas,
+sin separación clara del nulo); **retención medida solo en los nodos con
+habilidad**: la corrida no descubre ninguno (`nodos_con_habilidad: 0`), así que
+`portadores_verificables` es **0** y `pct_retenidos_verificable` es **`n/a`**
+con motivo `sin HABILIDAD_POR_NODO` — el 100 % de `pct_retenidos` y la vida
+media de 1067.1 son **triviales** porque los nodos sin habilidad nunca pierden
+portador; **efecto `n/a`** en esa corrida porque no termina con ningún nodo con
+efecto. Con `--crisis` la retención verificable sí se mide (5 nodos con
+habilidad, 5 con portador real, 100.0 %) y el efecto también, como
+**asociación** y no como causalidad: `caceria_dirigida` +19.09 de energía media
+(14 portadores), `canto_ritual` +11.58, `raedera` +11.58, `turnos_de_vigilia`
++19.09 y `cuchillo_al_fuego` −8.76. Dos corridas seguidas dan el mismo JSON byte
+a byte (3152 bytes, SHA-256 `5D0C6041…13D04B278`) y el informe publica `huella`,
+el mismo digest calculado solo sobre contenido estable (sin la ruta de la base);
+los nulos usan su propio `random.Random(42)`, no el de la partida
+(`vault/01_PROYECTO/kpi-emergencia.md` §10).
+
 El árbol sigue decidiendo el nivel: una práctica solo descubre el siguiente
 escalón si sus prerrequisitos están activos, y como mucho nace **un nodo por
 tick**. En calma, la lítica, el fuego, el lenguaje y el símbolo se recorren
@@ -1236,6 +1259,7 @@ exige remedir y actualizar `PARES_E2E` y el escenario a la vez.
 uv run python -m tribal report culture             # legible
 uv run python -m tribal report culture --json      # nodos, pct_fuera_seed, novedad, efecto, trayectoria y graphlets
 uv run python -m tribal report culture --seed 7 --ticks 900 --crisis
+uv run python -m tribal report emergencia --seed 42 --ticks 1200 --llm off --json  # las tres dimensiones
 ```
 
 El JSON incluye `fuera_arbol`: la lista de nodos que no son escalones del árbol
