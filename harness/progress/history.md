@@ -3391,3 +3391,27 @@ LOS 24 FALLOS DEL WORKTREE NO EXISTEN AQUI: habia docs/papers y CONFIG-BUMP ya c
 ```
 
 </details>
+
+## UI-ARRANQUE — Un solo comando para arrancar y cerrar
+
+- **Cerrada:** 2026-12-01
+- **Verificación:** ./init.sh en verde · 875 passed in 580.67s (0:09:40)
+- **Certeza del reviewer:** 0.9
+- **Cambios:** arrancar.ps1; arrancar.cmd; tribal/ui/__init__.py (ErrorVentana); tribal/ui/app.py; tribal/cli.py (captura ErrorVentana con error()); tests/test_arranque.py
+- **Decisiones:** Arrancar y cerrar ya funcionaba; el trabajo es de comodidad y diagnostico: un comando, mensaje legible si no hay driver de video, y que --fresh explicito no choque con el --resume que anadia el script. El conflicto con WORLD-RESUME en cli.py se resolvio combinando ambos: error() para BaseInvalida y ErrorVentana, sin perder el stdout sin consola.
+- **Pendiente:** _(nada)_
+
+<details><summary>Evidencia</summary>
+
+```
+VEREDICTO REVIEWER (ronda 2): aprobado | Certeza: 0.9
+$ harness gate -> success=true, 875 passed in 629 s | ruff + mypy -> limpios
+ARRANQUE: arrancar.cmd y arrancar.ps1 comprueban entorno, crean data/, eligen modo y abren ventana
+  sin db -> fresh ; con db -> resume ; fresh explicito con db -> exit 0 (el bug de la ronda 1: el script anadia resume y chocaban)
+  --ticks 5 intacto; exit code propagado; rutas relativas
+SIN VENTANA: SDL_VIDEODRIVER=noexiste -> mensaje legible con la opcion headless, exit 2, sin traza
+CONFLICTO DE CLI.PY RESUELTO SIN PERDER NADA: se conserva el helper error() de WORLD-RESUME y se anade except ErrorVentana; git ls-files -u vacio
+MUTACIONES: 3 aisladas (modo explicito, resume por fresh, if false) matan el caso correcto
+```
+
+</details>

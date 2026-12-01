@@ -12,6 +12,7 @@ añade aquí una entrada por cada feature cerrada del arnés.
 
 ### Añadido
 
+- un comando para arrancar y cerrar, con mensaje claro sin ventana (UI-ARRANQUE)
 - indice en POSIX: sin tests, file_type real y encoding avisado (hit 0.833) (RAG-WINDOWS-PATHS)
 - orillas Wang y arboles en el bosque, sin tocar el arte (ART-CAMPO)
 - la segunda partida reanuda en vez de salir con exit 2 (WORLD-RESUME)

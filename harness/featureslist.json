@@ -1983,8 +1983,9 @@
         "test de humo que abre y cierra con --ticks 5 sin colgarse",
         "suite y gate verdes"
       ],
-      "status": "pending",
-      "depends_on": []
+      "status": "done",
+      "depends_on": [],
+      "closed": "2026-12-01"
     },
     {
       "id": "UI-HUD",

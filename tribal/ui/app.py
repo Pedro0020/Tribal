@@ -11,16 +11,20 @@ from __future__ import annotations
 import pygame
 
 from tribal.sim import Simulacion
-from tribal.ui import render
+from tribal.ui import ErrorVentana, render
 
 FPS = 60
 
 
 def bucle(simulacion: Simulacion, ticks_max: int = 0) -> None:
     """Corre la simulación en ventana hasta ESC, cierre, o `ticks_max` ticks."""
-    pygame.display.init()
-    pygame.font.init()
-    pantalla = pygame.display.set_mode(render.tamano_ventana(simulacion.mundo))
+    try:
+        pygame.display.init()
+        pygame.font.init()
+        pantalla = pygame.display.set_mode(render.tamano_ventana(simulacion.mundo))
+    except pygame.error as exc:
+        pygame.display.quit()
+        raise ErrorVentana(str(exc) or "sin driver de vídeo") from exc
     pygame.display.set_caption("Tribal (Fase 0)")
     reloj = pygame.time.Clock()
 

@@ -84,6 +84,7 @@ from tribal.sim import MS_FRAME, run_muestreado
 from tribal.sim import run as run_sim
 from tribal.store.export import ExportInvalido, exportar_obsidian
 from tribal.store.repositorio import BaseInvalida, Repositorio
+from tribal.ui import ErrorVentana
 
 #: Ticks por defecto de `report culture`: con 600 la tribu ya comió y el árbol
 #: tiene nodos. La corrida es headless, corta y determinista — ver `_report`.
@@ -1283,6 +1284,13 @@ def _run(args: argparse.Namespace) -> int:
         )
     except BaseInvalida as exc:
         return error(str(exc))
+    except ErrorVentana as exc:
+        return error(
+            f"no se pudo abrir la ventana: {exc}\n"
+            "  ¿Sin pantalla? Una sesión SSH, un servidor o CI no tienen driver de\n"
+            "  vídeo. Ejecuta en una terminal con escritorio o usa el modo sin ventana:\n"
+            "  uv run python -m tribal run --headless --ticks 600"
+        )
     if cola is not None and not cola.cerrar():
         print(
             "warning: la capa LLM no cerró limpia: el hilo tribal-llm sigue vivo",

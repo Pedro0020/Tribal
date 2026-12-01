@@ -1,138 +1,134 @@
-# Implementer — UI-ARRANQUE
+# implementer · UI-ARRANQUE
+
+- **Fecha:** 2026-12-01
+- **Veredicto:** ok
+
+# Implementer — UI-ARRANQUE (ronda 2: `--fresh` explícito con base existente)
 
 ## Qué cambié
 
-- `arrancar.ps1`: arranque en Windows de un solo comando. Comprueba que exista
-  `uv` (si no, mensaje legible con cómo instalarlo), crea `.venv` con
-  `uv sync` si falta, crea `data/`, elige `--resume` cuando existe
-  `data/world.db` y `--fresh` cuando no, ejecuta
-  `uv run python -m tribal run <modo>` y sale con `$LASTEXITCODE`. Acepta
-  argumentos extra (`--ticks`, etc.) y los pasa al comando.
-- `arrancar.cmd`: envoltorio de `arrancar.ps1` con
-  `-ExecutionPolicy Bypass`; le pasa `%*` y propaga el código con
-  `exit /b %ERRORLEVEL%`.
-- `tribal/ui/__init__.py`: añade `ErrorVentana`, el error de «no hay ventana».
-- `tribal/ui/app.py`: envuelve `display.init()`/`font.init()`/`set_mode()` y
-  convierte un `pygame.error` en `ErrorVentana`, cerrando SDL antes de
-  propagar. El bucle normal no cambia.
-- `tribal/cli.py`: captura `ErrorVentana` en `_run` y publica un mensaje
-  legible (causa + qué hacer: escritorio local o `run --headless`), exit 2.
-  También se importa `ErrorVentana` (paquete `tribal.ui`, sin Pygame).
-- `tests/test_arranque.py`: 3 tests nuevos (scripts, humo `--ticks 5`,
-  error sin ventana).
+- `arrancar.ps1`: si los argumentos ya traen `--fresh` o `--resume`, no se añade
+  ningún modo (`$modo = @()`); si no, se mantiene la regla anterior (`--resume`
+  con `data/world.db`, `--fresh` sin él). Los mensajes "reanudando/empezando"
+  solo salen cuando el modo lo elige el script; con modo explícito imprime
+  "modo elegido en los argumentos".
+- `arrancar.cmd`: sin cambio de lógica (reenvía `%*` tal cual, ya no sintetiza
+  flags); el comentario de cabecera ahora lo dice explícitamente para que nadie
+  añada un modo en el envoltorio.
+- `tests/test_arranque.py`: `_args_que_recibe_arrancar()` copia el ps1 a
+  `tmp_path`, le pone un `uv.cmd` de mentira en el PATH que anota los argumentos
+  de `tribal run` y ejecuta el script real con `powershell -File`; el test nuevo
+  `test_arrancar_no_mezcla_fresh_y_resume` cubre los tres casos. Se salta si no
+  hay `powershell` (CI es ubuntu).
 
-No toqué `README.md`, `harness/` ni el backlog. No hay commits ni push.
-
-## Cómo se usa (va al README al mergear)
-
-```
-.\arrancar.cmd          # o: powershell -ExecutionPolicy Bypass -File .\arrancar.ps1
-```
-
-Crea `data/` y abre la ventana. `ESC` o la X cierran y guardan la partida.
-La segunda vez reanuda `data/world.db`; si quieres empezar de cero, borra
-`data/world.db` o pasa `--fresh`. Los argumentos se reenvían:
-`.\arrancar.cmd --ticks 5` abre y cierra solo. Si no hay ventana posible, el
-comando imprime la causa y sugiere
-`uv run python -m tribal run --headless --ticks 600`.
+No toqué `cli.py`, `README.md`, `harness/` ni el resto de la feature. Sin
+commits ni push.
 
 ## Criterios de aceptación
 
-1. **Scripts con comprobación de entorno y modo** — `uv run pytest
-   tests/test_arranque.py::test_scripts_existen_y_llaman_al_comando_correcto`
-   (pasa) y ejecución real: `cmd /c arrancar.cmd --ticks 5` con
-   `SDL_VIDEODRIVER=dummy` imprime «empezando una partida nueva» y sale 0;
-   la segunda ejecución imprime «reanudando la partida guardada» y sale 0.
-2. **Error legible si no hay ventana** — `uv run pytest
-   tests/test_arranque.py::test_sin_ventana_da_mensaje_legible` (pasa) y
-   ejecución real con `SDL_VIDEODRIVER=noexiste`: mensaje
-   «error: no se pudo abrir la ventana: noexiste not available» + qué hacer,
-   sin traza, exit 2.
-3. **Humo `--ticks 5`** — `uv run pytest
-   tests/test_arranque.py::test_humo_abre_y_cierra_con_ticks_cinco` (pasa:
-   `main(["run","--fresh","--ticks","5"]) == 0` y crea `data/world.db`).
-   También verificado por subprocess vía `arrancar.cmd --ticks 5` (exit 0).
-4. **Test de los scripts** — mismo test del punto 1: comprueba que existen,
-   que llaman a `python -m tribal run`, que contienen `--fresh`/`--resume`,
-   `data`, `world.db`, la comprobación de `uv`/`.venv` y la propagación del
-   exit code.
-5. **Suite y gate** — ver «Evidencia»: 1532 pasan, 16 skipped; el único fallo
-   es `test_config_sync` por el README de la base de este worktree, no por
-   este cambio.
+1. **Sin args y sin db → `--fresh`** —
+   `uv run pytest tests/test_arranque.py::test_arrancar_no_mezcla_fresh_y_resume`
+   (primera mitad: `--fresh` presente, `--resume` ausente).
+2. **Sin args y con db → `--resume`** — mismo test, segunda mitad
+   (`data/world.db` creado antes de la llamada).
+3. **`--fresh` explícito con db → no añade `--resume`** — mismo test, tercera
+   mitad: `explicitos.count("--fresh") == 1`, `"--resume" not in explicitos`,
+   `--ticks 5` llega intacto.
+4. **A mano: `arrancar.cmd --fresh --ticks 5` con db existente → exit 0** —
+   ver Evidencia (y `arrancar.cmd --ticks 5` con db sigue reanudando, exit 0).
+   La base de `data/` se copió a `%TEMP%\tribal-db-backup` antes y se restauró
+   después de ambas corridas.
+5. **Suite + ruff + mypy** — ver Evidencia.
 
 ## Evidencia
 
 ```
-> uv run pytest tests/test_arranque.py tests/test_cli_run.py -q
-.........                                                                [100%]
-9 passed in 6.93s
+$ uv run pytest tests/test_arranque.py -q
+....                                                                     [100%]
+4 passed in 2.01s
 
-> uv run ruff check .
+$ uv run pytest tests/test_arranque.py tests/test_cli_run.py -q
+.............                                                            [100%]
+13 passed in 3.76s
+
+$ uv run pytest -q          # suite completa
+1559 passed, 1 skipped in 740.37s (0:12:20)
+PYTEST_EXIT=0
+
+$ uv run ruff check tribal/ tests/ agents/ tools/
 All checks passed!
+$ uv run ruff format --check tribal/ tests/ tools/
+150 files already formatted
 
-> uv run mypy tribal
-Success: no issues found in 69 source files
+$ uv run mypy tribal/ tests/ tools/
+Success: no issues found in 150 source files
+
+$ & "C:\Program Files\Git\bin\bash.exe" init.sh
+━━ init.sh · arnés de Tribal ━━
+
+Entorno
+  ✔ python                 ./.venv/Scripts/python.exe 3.12
+  ✔ uv                     uv 0.10.7 (08ab1a344 2026-02-27)
+  ✔ venv                   .venv presente
+
+Arnés
+  ✔ AGENTS.md              presente
+  ✔ featureslist.json      presente
+  ✔ current.md             presente
+  ✔ history.md             presente
+  ✔ subagentes             lider, implementer, reviewer, explorer
+
+Backlog
+  ✔ featureslist           110 features · 5 pending · 0 in_progress · 92 done · 5 blocked · 8 discarded
+  ✔ siguiente tarea        UI-ARRANQUE — Un solo comando para arrancar y cerrar [pending]
+
+Proyecto
+  ✔ paquete                tribal/ presente (project.yml)
+  ✔ pyproject              presente
+  ✔ tests                  77 ficheros de test
+
+Verificación
+  ✔ pytest                 875 passed in 633.03s (0:10:33)
+
+━━ ENTORNO LISTO ━━  0 aviso(s)
+INIT_EXIT=0
 ```
 
-Suite completa (tras restaurar los `docs/papers` ignorados que no viajan al
-worktree):
+Verificación manual (db existente, copia restaurada al terminar):
 
 ```
-1 failed, 1532 passed, 16 skipped in 760.77s (0:12:40)
-FAILED tests/test_config_sync.py::test_las_cuatro_fuentes_de_version_coinciden
-AssertionError: ejemplo '# tribal X' del README (0.1.88) != pyproject.toml (0.1.89)
-```
-
-Gate del arnés (`uv run python -m agents --json run harness gate`):
-
-```
-"status": "fail", "check": "pytest",
-"detail": "FAILED tests/test_config_sync.py::test_las_cuatro_fuentes_de_version_coinciden ..."
-```
-
-El resto de checks estructurales salen `ok` (`subagentes`, `featureslist`,
-`paquete`, `pyproject`, `tests`, …). La suite de papers pasa al restaurar los
-ficheros ignorados: `199 passed in 87.51s`.
-
-Ejecución real de los scripts:
-
-```
-> cmd /c arrancar.cmd --ticks 5
-empezando una partida nueva en data\world.db
+$ cmd /c arrancar.cmd --fresh --ticks 5
+modo elegido en los argumentos
 ESC o cerrar la ventana para salir.
+pygame-ce 2.5.8 (SDL 2.32.10, Python 3.12.12)
 seed 42  ticks 5  poblacion 12 -> 12
-exit1=0
+muertes 0  nacimientos 0  individuos movidos 8
+depredadores 1  ataques 0  agrupamiento max 0  huidas 0
+media energia 89.42  media sed 11.7
+estacion sin estacion  parches 19  migraciones 0
+diario entradas 1  narradas 0  dialogos 0
+      2  primer_fuego       (sin narracion)
+EXIT=0
 
-> cmd /c arrancar.cmd --ticks 5
+$ cmd /c arrancar.cmd --ticks 5
 reanudando la partida guardada en data\world.db
-seed 42  ticks 10  poblacion 12 -> 12
-exit2=0
-
-> cmd /c arrancar.cmd --individuos 1
-error: --individuos debe estar entre 8 y 15 (recibido 1)
-exit3=2
-
-> SDL_VIDEODRIVER=noexiste uv run python -m tribal run --fresh --ticks 5
-error: no se pudo abrir la ventana: noexiste not available
-  ¿Sin pantalla? Una sesión SSH, un servidor o CI no tienen driver de
-  vídeo. Ejecuta en una terminal con escritorio o usa el modo sin ventana:
-  uv run python -m tribal run --headless --ticks 600
-exit=2
+ESC o cerrar la ventana para salir.
+pygame-ce 2.5.8 (SDL 2.32.10, Python 3.12.12)
+seed 1  ticks 10  poblacion 12 -> 12
+muertes 0  nacimientos 0  individuos movidos 9
+depredadores 1  ataques 0  agrupamiento max 2  huidas 0
+media energia 86.15  media sed 8.74
+estacion sin estacion  parches 21  migraciones 0
+diario entradas 2  narradas 0  dialogos 0
+      3  primer_fuego       (sin narracion)
+      4  primer_rito        (sin narracion)
+EXIT=0
 ```
 
 ## Qué falta
 
-- **Gate rojo por un artefacto de la base del worktree, no por este cambio.**
-  Este worktree está en `4467df0`; `main` ya tiene `2c0c851
-  feat(CONFIG-BUMP)`, que deja el ejemplo `# tribal 0.1.89` del README
-  alineado con `pyproject.toml`. Al mergear sobre ese commit,
-  `test_config_sync` pasa y el gate queda verde. No toqué `README.md` por
-  indicación explícita.
-- `docs/papers/` está en `.gitignore` y no existe en el worktree; copié los
-  ficheros desde el repo principal (contenido ignorado, no versionado) para
-  poder ejecutar la suite de papers. Sin esa copia fallan 23 tests ajenos a
-  esta feature.
-- `make` no existe en Windows: lint/typecheck/test se ejecutaron con
-  `uv run ruff`, `uv run mypy` y `uv run pytest`.
-- No se usa `pythonw`/`--windowed`: se mantiene consola para que el mensaje
-  del criterio 2 se vea sin tener que bucear en un log.
+- El caso «argumentos con `--headless` y sin `--db`» sigue igual que antes: el
+  script añade un modo y la CLI puede pedir `--db`. Es de la feature original,
+  no de este arreglo; no lo toco.
+- Nada más. El test de los scripts se salta en ubuntu (CI) porque `arrancar.ps1`
+  es Windows-only; aquí corre.
