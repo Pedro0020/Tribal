@@ -330,7 +330,8 @@ class GitAgent(BaseAgent):
         Cierre de una feature del arnés: README y versión al día + commit.
 
         Es el paso que el arnés espera tras `harness finish`: sube el patch de
-        la versión (0.1.0 → 0.1.1) en pyproject.toml y README, añade la
+        la versión (0.1.0 → 0.1.1) en pyproject.toml, project.yml y README,
+        añade la
         feature al CHANGELOG y commitea todo junto con un mensaje Conventional
         (`feat(<id>): <title>`). No crea tag: el tag es de `tag_release`.
 
@@ -467,6 +468,7 @@ class GitAgent(BaseAgent):
         """
         paths = [
             self.ctx.pyproject_file,
+            self.ctx.root / "project.yml",
             self.ctx.readme_file,
             self.ctx.changelog_file,
             self.ctx.root / "uv.lock",

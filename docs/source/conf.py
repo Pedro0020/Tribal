@@ -3,7 +3,7 @@ import sys
 
 sys.path.insert(0, os.path.abspath('../..'))
 
-project = 'MeshHarmes'
+project = 'Tribal'
 copyright = '2026, cacelass'
 author = 'cacelass'
 

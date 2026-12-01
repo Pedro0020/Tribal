@@ -18,6 +18,9 @@ def _write_versioned_files(root):
         "![Version](https://img.shields.io/badge/Version-0.1.0-green)\n\n**Versión:** 0.1.0\n",
         encoding="utf-8",
     )
+    (root / "project.yml").write_text(
+        "project_slug: mi_paquete\nproject_version: 0.1.0\n", encoding="utf-8"
+    )
 
 
 def test_commit_feature_dry_run_no_escribe_nada_y_propone(context):
@@ -53,6 +56,7 @@ def test_commit_feature_cierra_con_bump_y_commit_sin_tag(context):
     assert 'version = "0.1.1"' in (context.root / "pyproject.toml").read_text(encoding="utf-8")
     readme = (context.root / "README.md").read_text(encoding="utf-8")
     assert "Version-0.1.1-green" in readme and "**Versión:** 0.1.1" in readme
+    assert "project_version: 0.1.1" in (context.root / "project.yml").read_text(encoding="utf-8")
 
     changelog = (context.root / "CHANGELOG.md").read_text(encoding="utf-8")
     assert "Primera pieza funcional (FEAT-001)" in changelog and "## [Unreleased]" in changelog
@@ -67,6 +71,7 @@ def test_commit_feature_cierra_con_bump_y_commit_sin_tag(context):
         ["git", "show", "--stat", "HEAD"], cwd=context.root, capture_output=True, text=True, check=True
     ).stdout
     assert "pyproject.toml" in show and "README.md" in show and "CHANGELOG.md" in show
+    assert "project.yml" in show
 
 
 def test_commit_feature_sin_version_en_pyproject_avisa_y_commitea(context):
@@ -106,9 +111,13 @@ def test_el_readme_del_repo_lleva_la_linea_de_version_coherente(context):
     (context.root / "pyproject.toml").write_text(
         f'[project]\nname = "x"\nversion = "{version}"\n', encoding="utf-8"
     )
+    (context.root / "project.yml").write_text(
+        f"project_slug: x\nproject_version: {version}\n", encoding="utf-8"
+    )
     resultado = DocumentationAgent(context=context).bump_version(new_version="9.9.9")
 
     assert resultado.success, resultado.message
     assert not resultado.warnings, resultado.warnings
     nuevo = (context.root / "README.md").read_text(encoding="utf-8")
     assert "Version-9.9.9-green" in nuevo and "**Versión:** 9.9.9" in nuevo
+    assert "project_version: 9.9.9" in (context.root / "project.yml").read_text(encoding="utf-8")

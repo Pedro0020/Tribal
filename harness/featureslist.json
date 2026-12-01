@@ -1935,8 +1935,9 @@
         "test que cae si las versiones divergen",
         "suite y gate verdes"
       ],
-      "status": "pending",
-      "depends_on": []
+      "status": "done",
+      "depends_on": [],
+      "closed": "2026-12-01"
     },
     {
       "id": "WORLD-RESUME",

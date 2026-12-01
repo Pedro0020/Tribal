@@ -217,9 +217,10 @@ class DocumentationAgent(BaseAgent):
 
     def bump_version(self, *, new_version: str) -> AgentResult:
         """
-        Actualiza el número de versión en `pyproject.toml` (`version = "..."`)
-        y en `README.md` (el badge `Version-X-green` y la línea
-        `**Versión:** X`) — comprobé estos tres sitios exactos leyendo el
+        Actualiza el número de versión en `pyproject.toml` (`version = "..."`),
+        `project.yml` (`project_version: X`) y `README.md` (el badge
+        `Version-X-green` y la línea `**Versión:** X`) — comprobé estos sitios
+        exactos leyendo el
         `README.md`/`pyproject.toml` reales de este template antes de escribir
         este método, no son una suposición.
 
@@ -244,6 +245,21 @@ class DocumentationAgent(BaseAgent):
                 warnings.append("No se encontró 'version = \"...\"' en pyproject.toml — no se tocó.")
         else:
             warnings.append("No existe pyproject.toml en la raíz del proyecto.")
+
+        project_yml = self.ctx.root / "project.yml"
+        if project_yml.exists():
+            text = project_yml.read_text(encoding="utf-8")
+            new_text, n = re.subn(
+                r"^project_version:.*$", f"project_version: {new_version}",
+                text, count=1, flags=re.MULTILINE,
+            )
+            if n:
+                project_yml.write_text(new_text, encoding="utf-8")
+                changed_files.append(str(project_yml.relative_to(self.ctx.root)))
+            else:
+                warnings.append("No se encontró 'project_version:' en project.yml — no se tocó.")
+        else:
+            warnings.append("No existe project.yml en la raíz del proyecto.")
 
         if self.ctx.readme_file.exists():
             text = self.ctx.readme_file.read_text(encoding="utf-8")

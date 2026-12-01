@@ -3279,3 +3279,26 @@ LIMITES PUBLICADOS: hierba del kit es relleno liso y variante se descarta; sin t
 ```
 
 </details>
+
+## CONFIG-SYNC — Sincronizar version y limpiar restos de otro proyecto
+
+- **Cerrada:** 2026-12-01
+- **Verificación:** ./init.sh en verde · 865 passed in 650.12s (0:10:50)
+- **Certeza del reviewer:** 0.88
+- **Cambios:** project.yml (project_version 0.1.88); agents/agents/documentation_agent.py (bump_version reescribe project.yml); agents/agents/git_agent.py (rollback incluye project.yml); .env.example (solo variables leidas); docs/source/conf.py ('Tribal'); README.md (ejemplo 0.1.88); tests/test_config_sync.py (nuevo); agents/tests/test_git_commit_feature.py
+- **Decisiones:** La version tenia tres fuentes y el bump solo tocaba dos: ahora commit_feature actualiza tambien project.yml, asi que el desfase no se repite. El .env.example se reduce a lo que el codigo lee de verdad; se conservan las menciones de procedencia a MeshHarmes porque son trazabilidad de UPSTREAM-001, no restos. El trabajo se hizo en un worktree en paralelo y se aplico como parche UTF-8; el primer intento con Set-Content cambio los EOL de README y se revirtio antes de publicar.
+- **Pendiente:** _(nada)_
+
+<details><summary>Evidencia</summary>
+
+```
+VEREDICTO REVIEWER (worktree): aprobado | Certeza: 0.88
+CUATRO FUENTES = 0.1.88: pyproject, project_version, badge y `# tribal X` (test_las_cuatro_fuentes_de_version_coinciden, 3 passed)
+doctor reporta `tribal v0.1.88`
+ENV LIMPIO: .env.example sin MeshHarmes ni DB_*/OPENAI_*/ANTHROPIC_*/LOG_LEVEL; 6 variables y las 6 las lee el codigo (not-read: [])
+BUMP SINCRONIZADO: documentation_agent.bump_version reescribe project_version en project.yml y lo anade a changed_files; git_agent lo incluye en el snapshot de rollback
+  Mutacion project_version->0.1.34 -> test de divergencia FAILED; mutacion del reemplazo a 0.0.0 -> 2 failed en test_git_commit_feature
+docs/source/conf.py -> 'Tribal'. Procedencia legitima (Portado
+```
+
+</details>
