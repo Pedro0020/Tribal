@@ -12,6 +12,7 @@ añade aquí una entrada por cada feature cerrada del arnés.
 
 ### Añadido
 
+- el evaluador del RAG compara rutas normalizadas: hit real 0.75 (RAG-EVAL-WINDOWS)
 - rag search y status dejan de caerse; status usa las mismas fuentes que index (RAG-SEARCH-FIX)
 - cerrar la fase con cero pendientes y la puerta en verde (CIERRE-FASE)
 - calentar al arrancar: el cold start deja de costar decisiones (LLM-COLD-START)

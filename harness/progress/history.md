@@ -3229,3 +3229,27 @@ HALLAZGO NUEVO (no bloqueante, va a feature aparte): rag evaluate hit_rate 0.167
 ```
 
 </details>
+
+## RAG-EVAL-WINDOWS — rag evaluate compara rutas con barra invertida y da hit_rate falso
+
+- **Cerrada:** 2026-12-01
+- **Verificación:** ./init.sh en verde · 859 passed in 618.02s (0:10:18)
+- **Certeza del reviewer:** 0.9
+- **Cambios:** agents/evals/rag_eval.py (_normaliza/_cubre con PurePosixPath en _acierta, _posicion_primer_acierto y cubiertas/recall); agents/tests/test_rag_eval.py (4 tests de recall)
+- **Decisiones:** El 0.167 era falso por construccion: startswith comparaba rutas con separadores distintos. El fix es de comparacion, no de datos: no se reindexo ni se toco el golden. El hit real es 0.75 y los 3 fallos que quedan son de ranking del indice, publicados con lo que devolvio cada consulta. El embedder ingles es secundario y el hibrido lo tapa; cambiarlo no se hace sin medir el coste (470 MB, adaptador ONNX, reindexado).
+- **Pendiente:** _(nada)_
+
+<details><summary>Evidencia</summary>
+
+```
+VEREDICTO REVIEWER (ronda 2): aprobado | Certeza: 0.9
+$ harness gate -> success=true, 859 passed in 624.44s | ruff + mypy -> limpios
+ANTES: hit 0.167, recall@5 0.167, MRR 0.069 (2/12 POR CONSTRUCCION: startswith agents/b.py contra agents\b.py solo acertaba los 2 sin separador)
+DESPUES: hit 0.750, recall@5 0.569, MRR 0.444 (x2 estable); solo-vector 0.083 -> 0.583
+  MISMO indice (10379 chunks, index_up_to_date false) y GOLDEN INTACTO: el 0.75 no se consiguio reindexando ni reescribiendo el golden
+RECALL DEFENDIDO: 4 tests (2 esperadas/1 cubierta=0.5; fuente \ cubre /; prefijo con y sin barra final=1.0; POSIX)
+  Mutacion A startswith crudo -> 2 caen (0.0==0.5, 0.0==1.0); mutacion B len(esperadas) -> 2 caen
+3 FALLOS RESTANTES DEL INDICE, publicados con su got: como
+```
+
+</details>

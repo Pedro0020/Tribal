@@ -10,6 +10,7 @@ de cálculo pasaría desapercibido.
 from __future__ import annotations
 
 import json
+from pathlib import Path
 
 from agents.evals import rag_eval
 
@@ -29,12 +30,71 @@ def test_la_comparacion_es_por_prefijo():
     assert rag_eval._acierta(["harness/progress/"], ["harness/progress/history.md"], "any")
 
 
+def test_una_fuente_con_barra_invertida_cuenta_como_acierto():
+    """En Windows el índice guarda `\\`; el golden escribe `/`. Misma fuente."""
+    assert rag_eval._acierta(["harness/progress/"], ["harness\\progress\\history.md"], "any")
+    assert (
+        rag_eval._posicion_primer_acierto(["harness/progress/"], ["harness\\progress\\history.md"])
+        == 1
+    )
+
+
+def test_una_esperada_con_barra_invertida_tambien_cuenta():
+    assert rag_eval._acierta(["agents\\tools\\rag_tool.py"], ["agents/tools/rag_tool.py"], "any")
+
+
 def test_sin_aciertos_no_hay_posicion():
     assert rag_eval._posicion_primer_acierto(["a.md"], ["b.md", "c.md"]) is None
 
 
 def test_la_posicion_es_1_indexada():
     assert rag_eval._posicion_primer_acierto(["b.md"], ["a.md", "b.md"]) == 2
+
+
+# -- recall (esperadas cubiertas por el top-k) ---------------------------------
+def _caso_con_fuentes(monkeypatch, esperadas: list[str], devueltas: list[str]) -> dict:
+    """Evalúa un caso con resultados fijos, sin índice ni chromadb."""
+    monkeypatch.setattr(
+        rag_eval.RagTool, "search",
+        lambda *a, **k: [{"source": s} for s in devueltas],
+    )
+    return rag_eval._evaluar_caso(
+        Path("."), {"query": "q", "expected": esperadas}, top_k=5, hybrid=True,
+    )
+
+
+def test_el_recall_es_la_fraccion_de_esperadas_cubiertas(monkeypatch):
+    """Dos esperadas, el top-k trae una: recall 0.5, no 1.0."""
+    caso = _caso_con_fuentes(monkeypatch, ["a.md", "b.md"], ["a.md", "z.md"])
+    assert caso["recall"] == 0.5
+
+
+def test_el_recall_cuenta_una_fuente_con_barra_invertida(monkeypatch):
+    """Sin normalizar, `agents\\prompts\\x.md` no cubre `agents/prompts/x.md`."""
+    caso = _caso_con_fuentes(
+        monkeypatch,
+        ["agents/prompts/x.md", "harness/progress/"],
+        ["agents\\prompts\\x.md", "otra.md"],
+    )
+    assert caso["recall"] == 0.5
+
+
+def test_el_recall_casa_por_prefijo_de_directorio_con_y_sin_barra_final(monkeypatch):
+    """
+    `a/b.py` cubre la esperada `a/`. Las dos grafías valen porque
+    `PurePosixPath(...).as_posix()` recorta la barra final: `a/` y `a` son la
+    misma esperada, y el caso se fija aquí para que ese detalle no se pierda.
+    """
+    assert rag_eval._normaliza("a/") == rag_eval._normaliza("a")
+    con_barra = _caso_con_fuentes(monkeypatch, ["harness/progress/"], ["harness\\progress\\history.md"])
+    sin_barra = _caso_con_fuentes(monkeypatch, ["harness/progress"], ["harness\\progress\\history.md"])
+    assert con_barra["recall"] == 1.0
+    assert sin_barra["recall"] == 1.0
+
+
+def test_el_recall_casa_en_posix(monkeypatch):
+    caso = _caso_con_fuentes(monkeypatch, ["harness/progress/"], ["harness/progress/history.md"])
+    assert caso["recall"] == 1.0
 
 
 # -- agregación ----------------------------------------------------------------

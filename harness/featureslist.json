@@ -1874,6 +1874,81 @@
       "started": "2026-12-01",
       "review_rounds": 0,
       "closed": "2026-12-01"
+    },
+    {
+      "id": "RAG-EVAL-WINDOWS",
+      "title": "rag evaluate compara rutas con barra invertida y da hit_rate falso",
+      "description": "rag evaluate compara rutas con barra invertida y da hit_rate falso",
+      "acceptance_criteria": [
+        "rag evaluate normaliza las rutas (golden y fuente) antes de comparar, en Windows y en POSIX",
+        "se publica el hit_rate real antes/despues con la fecha",
+        "test que cae si vuelve la comparacion literal con '/'",
+        "suite y gate verdes"
+      ],
+      "status": "done",
+      "depends_on": [],
+      "started": "2026-12-01",
+      "review_rounds": 0,
+      "closed": "2026-12-01"
+    },
+    {
+      "id": "ART-RENDER",
+      "title": "Cablear el kit de pixel art al render con fallback",
+      "description": "Cablear el kit de pixel art al render con fallback",
+      "acceptance_criteria": [
+        "render carga tilesets, personajes y props desde docs/art",
+        "mapeo determinista de TipoTile a tileset y de individuo a personaje por sexo/edad/genoma",
+        "si falta un PNG o falla la carga, cae al dibujo procedural sin reventar",
+        "escala 16 a 32 px",
+        "test que cae si se quita el fallback y si el mapeo no es determinista",
+        "suite y gate verdes"
+      ],
+      "status": "pending",
+      "depends_on": []
+    },
+    {
+      "id": "RAG-WINDOWS-PATHS",
+      "title": "Rutas POSIX en el indice: exclusion, file_type y encoding",
+      "description": "Rutas POSIX en el indice: exclusion, file_type y encoding",
+      "acceptance_criteria": [
+        "EXCLUIDOS y _file_type usan separadores normalizados y --file_type vault/prompt devuelve mas de 0",
+        "agents/tests no contamina el indice",
+        "UnicodeDecodeError no se traga: se cuenta y se avisa",
+        "test que cae con cada uno",
+        "reindexar y publicar el hit_rate antes/despues",
+        "suite y gate verdes"
+      ],
+      "status": "pending",
+      "depends_on": []
+    },
+    {
+      "id": "CONFIG-SYNC",
+      "title": "Sincronizar version y limpiar restos de otro proyecto",
+      "description": "Sincronizar version y limpiar restos de otro proyecto",
+      "acceptance_criteria": [
+        "project.yml declara la misma version que pyproject y README",
+        "doctor reporta la version real",
+        ".env.example sin MeshHarmes",
+        "test que cae si las versiones divergen",
+        "suite y gate verdes"
+      ],
+      "status": "pending",
+      "depends_on": []
+    },
+    {
+      "id": "WORLD-RESUME",
+      "title": "La segunda partida debe arrancar sin exit 2",
+      "description": "La segunda partida debe arrancar sin exit 2",
+      "acceptance_criteria": [
+        "tribal run sin flags con data/world.db existente REANUDA la partida y abre ventana, en vez de salir con exit 2",
+        "--fresh sigue empezando de cero",
+        "--resume sigue funcionando y en headless sigue exigiendo --db con mensaje claro",
+        "el mensaje de error es visible tambien sin consola (stdout o dialogo)",
+        "test de los tres caminos, actualizando a proposito test_save y test_telemetria que hoy fijan el exit 2",
+        "suite y gate verdes"
+      ],
+      "status": "pending",
+      "depends_on": []
     }
   ]
 }

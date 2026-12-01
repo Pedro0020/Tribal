@@ -32,7 +32,7 @@ preguntas que en tu proyecto real devuelven basura.
 from __future__ import annotations
 
 import json
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any
 
 from agents.tools.rag_tool import RagTool
@@ -72,15 +72,30 @@ def cargar_umbrales(ruta: Path | None = None) -> dict[str, float]:
     return {**UMBRALES, **(_leer_golden(ruta).get("thresholds") or {})}
 
 
+def _normaliza(ruta: str) -> str:
+    """Una ruta en POSIX, para que `a\\b.py` y `a/b.py` sean la misma fuente.
+
+    El golden escribe las esperadas con `/` y en Windows el índice guarda el
+    separador nativo, así que comparar en crudo convierte un acierto en un
+    fallo. La normalización es solo de comparación: el índice no se toca.
+    """
+    return PurePosixPath(str(ruta).replace("\\", "/")).as_posix()
+
+
+def _cubre(esperada: str, fuentes: list[str]) -> bool:
+    objetivo = _normaliza(esperada)
+    return any(_normaliza(f).startswith(objetivo) for f in fuentes)
+
+
 def _acierta(esperadas: list[str], fuentes: list[str], modo: str) -> bool:
     """`any`: basta una de las esperadas. `all`: tienen que estar todas."""
-    encontradas = {e for e in esperadas if any(f.startswith(e) for f in fuentes)}
+    encontradas = {e for e in esperadas if _cubre(e, fuentes)}
     return len(encontradas) == len(esperadas) if modo == "all" else bool(encontradas)
 
 
 def _posicion_primer_acierto(esperadas: list[str], fuentes: list[str]) -> int | None:
     for i, fuente in enumerate(fuentes):
-        if any(fuente.startswith(e) for e in esperadas):
+        if any(_cubre(e, [fuente]) for e in esperadas):
             return i + 1
     return None
 
@@ -98,7 +113,7 @@ def _evaluar_caso(root: Path, caso: dict, top_k: int, hybrid: bool) -> dict[str,
     modo = caso.get("require", "any")
     acierto = _acierta(esperadas, fuentes, modo)
     posicion = _posicion_primer_acierto(esperadas, fuentes)
-    cubiertas = sum(1 for e in esperadas if any(f.startswith(e) for f in fuentes))
+    cubiertas = sum(1 for e in esperadas if _cubre(e, fuentes))
     lexicos = sum(1 for r in resultados if r.get("match") in ("lexico", "ambos"))
 
     return {
