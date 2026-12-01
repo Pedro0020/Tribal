@@ -12,6 +12,7 @@ añade aquí una entrada por cada feature cerrada del arnés.
 
 ### Añadido
 
+- compartir barridos y subprocess sin tocar aserciones (-7.8 por ciento) (PERF-TESTS)
 - medir novedad, retencion y efecto con sus limites (EMERGENCIA-MEDIDA)
 
 ## [Unreleased] — 2026-11-30

@@ -1765,8 +1765,11 @@
         "si algo no se puede acelerar sin perder deteccion, se deja y se dice",
         "suite completa y harness gate en verde"
       ],
-      "status": "pending",
-      "depends_on": []
+      "status": "done",
+      "depends_on": [],
+      "started": "2026-12-01",
+      "review_rounds": 0,
+      "closed": "2026-12-01"
     },
     {
       "id": "DOC-DISCREPANCIAS",

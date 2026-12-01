@@ -3083,3 +3083,28 @@ RETENCION: base -> nodos_con_habilidad 0, portadores_verificables 0, pct_retenid
 ```
 
 </details>
+
+## PERF-TESTS — Acelerar la suite sin perder deteccion
+
+- **Cerrada:** 2026-12-01
+- **Verificación:** ./init.sh en verde · 846 passed in 583.40s (0:09:43)
+- **Certeza del reviewer:** 0.86
+- **Cambios:** tribal/gate_f1.py (brazo_de extraido); tests/conftest.py (BarridosCompartidos, ProcesosCompartidos); tests/test_divergencia.py; tests/test_reproduccion.py; tests/test_export.py; tests/test_llm_cola.py; tests/test_saliencia.py; README.md 8.1
+- **Decisiones:** Solo se optimiza trabajo duplicado, nunca la asercion: los tres barridos de 8000 ticks son el objeto del test y se dejan. La ganancia real es -7.8 % del total (no el 12 % estimado ni el 41 % del enunciado, que es 32 %); se publica la cifra medida. El cache es seguro porque las dataclasses compartidas son frozen y no se retiene la Simulacion; ningun consumidor cacheado corre bajo monkeypatch. test_final se deja intacto a proposito: bajar sus procesos perderia la comparacion byte a byte entre procesos, que es lo que prueba.
+- **Pendiente:** _(nada)_
+
+<details><summary>Evidencia</summary>
+
+```
+VEREDICTO REVIEWER: aprobado | Certeza: 0.86
+$ harness gate -> success=true, 846 passed in 581.78s | uv run pytest -q -> 1502 passed, 15 skipped in 657.65s
+$ ruff + mypy -> limpios (147 ficheros)
+ANTES -> DESPUES (pytest --durations): 713.09 s -> 657.65 s (-7.8 %); gate 584-582 s
+IDENTIDAD (seed 1, 8000 ticks): calma nac=40 / persona-ticks=131835 ; crisis nac=27 / persona-ticks=103827 ; Brazo == medir_brazo ; balance 0 en cada nacimiento
+INVARIANTES INTACTAS: (1,1), (0,3) y margen 1.10 sin tocar; el diff de tests solo anade fixtures/plumbing, NINGUNA asercion, semilla, tick ni umbral
+CACHE SIN FUGA: Brazo/Fila/Barrido frozen=True, la Simulacion no se retiene y ningun consumidor cacheado corre bajo monkeypatch
+QUE SE ACELERO: 6 corridas de 8000 ticks compartidas entre test_divergencia y test_reproduccion; plantilla module-scoped + copia SQLite en test_export; subprocess identicos compartidos en test_llm_cola/test_saliencia
+QUE NO SE ACELERA (dicho en README 8.1): los tres barridos de 8000 ticks son la asercion; test_final/test_semillas/hashseed necesitan procesos separados; nada paralelizado porque hay tests que miden reloj. El 41 % del enunciado es 32 % real y se corrige.
+```
+
+</details>

@@ -328,8 +328,17 @@ def medir_brazo(
         familias=familias,
     )
     simulacion = run(ticks, seed, True, individuos=individuos, config=config)
-    resumen = simulacion.resumen()
     divergencias = [individuo.genoma.divergencia for individuo in simulacion.mundo.individuos]
+    return brazo_de(simulacion.resumen(), divergencias)
+
+
+def brazo_de(resumen: dict[str, Any], divergencias: list[float]) -> Brazo:
+    """Lo que el barrido publica de una corrida ya terminada.
+
+    Recibe el resumen y el rasgo ya leídos: así el test puede correr el mismo
+    motor con un subtipo (auditoría de energía) y publicar el mismo `Brazo` sin
+    abrir un segundo sitio de lectura de `divergencia`.
+    """
     poblacion = len(divergencias)
     nodos = resumen["nodos_por_origen"]
     return Brazo(

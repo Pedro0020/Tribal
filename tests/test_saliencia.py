@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import json
 import random
-import subprocess
 import sys
 import time
 from typing import Any
@@ -394,18 +393,8 @@ def test_cli_stub_publica_top_de_saliencia_y_pensamientos(
     assert bloque["max_en_vuelo"] <= 4
 
 
-def test_stub_sincrono_es_determinista_y_publica_saliencia() -> None:
-    primera = _correr_stub()
-    segunda = _correr_stub()
-
-    assert primera == segunda
-    datos = json.loads(primera)
-    assert datos["saliencia"]["max_pensando"] <= datos["config"]["max_pensando"]
-    assert sum(datos["saliencia"]["pensamientos"].values()) == datos["llm"]["peticiones"]
-
-
-def _correr_stub() -> str:
-    resultado = subprocess.run(
+def test_stub_sincrono_es_determinista_y_publica_saliencia(procesos: Any) -> None:
+    primera, segunda = procesos.dos_veces(
         [
             sys.executable,
             "-m",
@@ -418,9 +407,10 @@ def _correr_stub() -> str:
             "--llm-sincrono",
             "--ticks",
             "300",
-        ],
-        capture_output=True,
-        text=True,
-        check=True,
+        ]
     )
-    return resultado.stdout
+
+    assert primera == segunda
+    datos = json.loads(primera)
+    assert datos["saliencia"]["max_pensando"] <= datos["config"]["max_pensando"]
+    assert sum(datos["saliencia"]["pensamientos"].values()) == datos["llm"]["peticiones"]

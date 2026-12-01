@@ -3,13 +3,13 @@
 from __future__ import annotations
 
 import json
-import subprocess
 import sys
 import threading
 import time
 import urllib.error
 import urllib.request
 from collections.abc import Callable
+from typing import Any
 
 import pytest
 
@@ -264,15 +264,8 @@ def test_sin_llm_el_resumen_no_cambia(capsys: pytest.CaptureFixture[str]) -> Non
     assert "llm" not in json.loads(capsys.readouterr().out)
 
 
-def test_stub_sincrono_es_determinista_entre_procesos() -> None:
-    primera = _correr_stub()
-    segunda = _correr_stub()
-    assert primera == segunda
-    assert json.loads(primera)["llm"]["peticiones"] > 0
-
-
-def _correr_stub() -> str:
-    resultado = subprocess.run(
+def test_stub_sincrono_es_determinista_entre_procesos(procesos: Any) -> None:
+    primera, segunda = procesos.dos_veces(
         [
             sys.executable,
             "-m",
@@ -285,9 +278,7 @@ def _correr_stub() -> str:
             "--llm-sincrono",
             "--ticks",
             "300",
-        ],
-        capture_output=True,
-        text=True,
-        check=True,
+        ]
     )
-    return resultado.stdout
+    assert primera == segunda
+    assert json.loads(primera)["llm"]["peticiones"] > 0

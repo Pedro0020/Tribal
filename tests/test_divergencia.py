@@ -8,6 +8,7 @@ import subprocess
 import sys
 from dataclasses import FrozenInstanceError
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -452,16 +453,14 @@ def test_el_divergente_que_descubre_aprende_la_habilidad(monkeypatch: pytest.Mon
     assert individuo.habilidades.sabe("fabricar")
 
 
-def test_la_crisis_no_es_el_regimen_favorable() -> None:
+def test_la_crisis_no_es_el_regimen_favorable(barridos: Any) -> None:
     """La crisis no puede ser el régimen favorable: población y extinciones.
 
     Se mide con el criterio de la puerta sobre 5 semillas (el proxy de
     nacimientos de una sola semilla es demasiado ruidoso cuando la calma ya no
     migra). Umbral: crisis ≤ calma en ≥3/5 y no más extinciones en crisis.
     """
-    from tribal.gate_f1 import medir_barrido
-
-    barrido = medir_barrido((1, 2, 3, 4, 5), ticks=8000)
+    barrido = barridos.barrido((1, 2, 3, 4, 5), ticks=8000)
     filas = barrido.filas
 
     assert sum(1 for fila in filas if fila.crisis.poblacion <= fila.calma.poblacion) >= 3

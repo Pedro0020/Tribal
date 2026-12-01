@@ -11,6 +11,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import shutil
 import sqlite3
 from pathlib import Path
 
@@ -55,10 +56,14 @@ def _hash_arbol(carpeta: Path) -> str:
     return resumen.hexdigest()
 
 
-@pytest.fixture()
-def partida(tmp_path: Path) -> tuple[Path, Grafo]:
-    """Partida con títulos repetidos, colisión de slug y un nodo apagado."""
-    ruta = tmp_path / "tribu.db"
+@pytest.fixture(scope="module")
+def _plantilla(tmp_path_factory: pytest.TempPathFactory) -> tuple[Path, Grafo]:
+    """Partida con títulos repetidos, colisión de slug y un nodo apagado.
+
+    Se corre una vez por módulo; cada test recibe su propia copia de la base
+    para que el test de la arista colgante no contamine a los demás.
+    """
+    ruta = tmp_path_factory.mktemp("export") / "tribu.db"
     simulacion = run(600, 42, headless=True)
     simulacion.grafo.agregar(Nodo("eco uno", "simbolico", 9, "Mismo", "Uno."))
     simulacion.grafo.agregar(Nodo("eco-uno", "simbolico", 9, "Mismo", "Dos."))
@@ -76,6 +81,14 @@ def partida(tmp_path: Path) -> tuple[Path, Grafo]:
     finally:
         repositorio.cerrar()
     return ruta, simulacion.grafo
+
+
+@pytest.fixture()
+def partida(tmp_path: Path, _plantilla: tuple[Path, Grafo]) -> tuple[Path, Grafo]:
+    plantilla, grafo = _plantilla
+    ruta = tmp_path / "tribu.db"
+    shutil.copyfile(plantilla, ruta)
+    return ruta, grafo
 
 
 def test_un_md_por_nodo_y_dos_wikilinks_por_arista(

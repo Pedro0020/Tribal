@@ -9,11 +9,11 @@ from __future__ import annotations
 
 import ast
 from pathlib import Path
+from typing import Any
 
 import pytest
 
 from tribal.config import SimConfig
-from tribal.core import mundo as modulo_mundo
 from tribal.core.modelos import Individuo, Mundo
 from tribal.sim import ENERGIA_CRIA, UMBRAL_REPRODUCCION, Simulacion, crear
 
@@ -111,42 +111,18 @@ def test_la_crisis_no_tiene_umbral_de_reproduccion_propio() -> None:
             )
 
 
-class _SimulacionAuditada(Simulacion):
-    """Simulación que anota la energía neta que crea cada nacimiento."""
-
-    def __init__(self, mundo: Mundo, config: SimConfig) -> None:
-        super().__init__(mundo, config)
-        self.balance: list[float] = []
-
-    def _nacer(self, madre: Individuo, padre: Individuo) -> None:
-        antes = _energia_total(self.mundo)
-        super()._nacer(madre, padre)
-        self.balance.append(_energia_total(self.mundo) - antes)
-
-
-def _partida(seed: int, *, crisis: bool) -> tuple[int, int, list[float]]:
-    """Nacimientos, persona-ticks y balance de cada nacimiento en 8000 ticks."""
-    config = SimConfig(seed=seed, individuos=12, crisis=crisis)
-    simulacion = _SimulacionAuditada(modulo_mundo.crear(seed, 12, config=config), config)
-    persona_ticks = 0
-    for _ in range(TICKS):
-        simulacion.step()
-        persona_ticks += simulacion.poblacion
-    return simulacion.nacimientos, persona_ticks, simulacion.balance
-
-
-def test_la_crisis_no_es_mas_fertil_que_la_calma() -> None:
+def test_la_crisis_no_es_mas_fertil_que_la_calma(barridos: Any) -> None:
     """En una sequía no nacen más crías por persona-tick que en calma."""
     tasa: dict[bool, float] = {}
     for crisis in (False, True):
         nacimientos = persona_ticks = 0
         for seed in SEMILLAS:
-            partida, ticks_persona, balance = _partida(seed, crisis=crisis)
-            assert all(abs(delta) < 1e-9 for delta in balance), (
+            corrida = barridos.corrida(seed, crisis, ticks=TICKS)
+            assert all(abs(delta) < 1e-9 for delta in corrida.balance), (
                 f"seed={seed} crisis={crisis}: un nacimiento inyectó energía"
             )
-            nacimientos += partida
-            persona_ticks += ticks_persona
+            nacimientos += corrida.nacimientos
+            persona_ticks += corrida.persona_ticks
         tasa[crisis] = nacimientos / persona_ticks * 1000
 
     assert tasa[True] <= tasa[False] * MARGEN_RUIDO, (

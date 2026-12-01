@@ -1,10 +1,10 @@
 # 🏹 Tribal
 
 ![Python](https://img.shields.io/badge/Python-3.12+-blue?logo=python&logoColor=white)
-![Version](https://img.shields.io/badge/Version-0.1.80-green)
+![Version](https://img.shields.io/badge/Version-0.1.81-green)
 ![Author](https://img.shields.io/badge/Author-Pedro0020-blueviolet)
 
-**Versión:** 0.1.80
+**Versión:** 0.1.81
 
 > Una banda de homínidos despierta en un mundo hostil sin nada y, generación tras generación, **la civilización aparece sola**.
 
@@ -360,6 +360,39 @@ El test corre **10 semillas** con `--llm stub --llm-sincrono`, 1200 ticks y una
 base temporal, y exige que dos procesos dejen el resumen y el `report kpi
 --json` **byte a byte iguales**: mismos hitos, mismo porcentaje y mismo
 veredicto.
+
+### 8.1. Rendimiento de la suite (2026-12-01)
+
+La suite completa (**1502 tests**) tarda unos 11 min. Tres barridos de 8000
+ticks concentraban el coste (229 s, 32 % del total):
+
+| Test | Antes | Después |
+|---|---|---|
+| `test_divergencia::test_la_crisis_no_es_el_regimen_favorable` | 94.36 s | 93.18 s |
+| `test_puerta_f1::test_el_barrido_reproduce_el_limite_del_reparto` | 84.56 s | 85.31 s |
+| `test_reproduccion::test_la_crisis_no_es_mas_fertil_que_la_calma` | 49.50 s | reusa (0 s) |
+| **Total suite** | **713.09 s** | **657.65 s** |
+
+Se aceleró **sin cambiar ninguna aserción ni semilla**, verificando resultados
+idénticos:
+
+- `test_reproduccion` reusa las 6 corridas de 8000 ticks (semillas 1-3, calma y
+  crisis) que ya hace `test_divergencia`: misma configuración y la auditoría de
+  energía dentro del mismo motor. Se comprobó que el `Brazo` completo, los
+  nacimientos y el balance (0 en cada nacimiento) coinciden corrida a corrida.
+- `test_export` corre la partida de 600 ticks una vez por módulo y cada test
+  recibe una copia de la SQLite (antes: 4 corridas idénticas).
+- `test_llm_cola` y `test_saliencia` comparten el par de procesos
+  `run --llm stub --llm-sincrono --ticks 300`: se lanzan dos procesos
+  independientes una vez y ambos tests verifican que coinciden.
+
+**No se puede acelerar sin perder el test:** los tres barridos no son
+reducibles porque el baseline exacto `(1,1)`, el `(0,3)` con reparto y el
+margen 1.10 sobre 3 semillas *son* la aserción; y las comparaciones entre
+procesos (`test_final` con 40 procesos, `test_semillas`, `PYTHONHASHSEED`)
+necesitan el intérprete separado como sujeto. Tampoco se paraleliza la suite:
+los tests que miden reloj (`test_f2_http`, `test_llm_cola`) se volverían
+inestables.
 
 ### 9. Paquete de reproducción por experimento (PAPER-025)
 
