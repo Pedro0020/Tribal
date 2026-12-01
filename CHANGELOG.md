@@ -12,6 +12,7 @@ añade aquí una entrada por cada feature cerrada del arnés.
 
 ### Añadido
 
+- pausa, velocidad, zoom, guardar y salir desde la ventana (UI-CONTROLES)
 - el HUD muestra nodos y era sin tocar el motor (UI-HUD)
 - un comando para arrancar y cerrar, con mensaje claro sin ventana (UI-ARRANQUE)
 - indice en POSIX: sin tests, file_type real y encoding avisado (hit 0.833) (RAG-WINDOWS-PATHS)

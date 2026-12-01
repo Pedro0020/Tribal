@@ -3437,3 +3437,26 @@ NO TOCA EL MOTOR: resumen() identico, era_texto es propiedad de solo lectura, re
 ```
 
 </details>
+
+## UI-CONTROLES — Pausa, velocidad, zoom, guardar y salir desde la ventana
+
+- **Cerrada:** 2026-12-01
+- **Verificación:** ./init.sh en verde · 885 passed in 565.89s (0:09:25)
+- **Certeza del reviewer:** 0.9
+- **Cambios:** tribal/ui/app.py (pausa, velocidad, zoom, F5, ajuste a pantalla); tribal/ui/render.py (AYUDA_TECLAS y estado en el HUD); tests/test_render.py (6 tests con eventos simulados + test de para_pantalla)
+- **Decisiones:** Pausa, velocidad y zoom son de la vista: no cambian la simulación ni el determinismo. F5 guarda si hay base y si no avisa en pantalla, sin reventar. La ventana se reduce por divisor entero para no salirse. La llamada a para_pantalla dentro de bucle quedaba sin defensor y se cerro con un test que la espia: desconectarla ahora cae.
+- **Pendiente:** _(nada)_
+
+<details><summary>Evidencia</summary>
+
+```
+VEREDICTO REVIEWER (ronda 2): aprobado | Certeza: 0.90
+$ harness gate -> success=true, 885 passed in 649.85s | suite completa -> 1569 passed, 1 skipped
+TECLAS: ESPACIO pausa (no avanza ticks), 1/2/3 velocidad 1x/2x/5x, + y - zoom 1x-3x, F5 guarda con base o avisa, ESC y X cierran
+VENTANA: divisor entero segun pantalla; test que espia para_pantalla (800x600 -> divisor 2 -> 480x279)
+  mutacion: desconectar el uso en bucle -> 1 failed, 16 passed (cae solo ese test)
+EL ZOOM NO TOCA EL MUNDO: mismo tick con distinto zoom da el mismo resumen
+4 GUARDIAS (pausa, velocidad, F5, escalado) mueren con su test al mutarlas
+```
+
+</details>

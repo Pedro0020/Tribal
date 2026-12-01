@@ -4,9 +4,14 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pygame
 import pytest
+
+if TYPE_CHECKING:
+    from tribal.core.modelos import Mundo
+    from tribal.sim import Simulacion
 
 
 @pytest.fixture
@@ -263,7 +268,9 @@ def test_hud_cuenta_nodos_era_y_pinta_la_ayuda(pygame_dummy: None) -> None:
     for clave in ("tick 7", "pob 4", "energia", "sed", "est otono", "nodos 3"):
         assert clave in texto
     assert "era la tribu aprendio el fuego" in texto
-    assert render.AYUDA_TECLAS == "ESC salir"
+    assert render.AYUDA_TECLAS == (
+        "ESPACIO pausa  1/2/3 velocidad  +/- zoom  F5 guardar  ESC salir"
+    )
 
     superficie = render.dibujar_frame(mundo, nodos=3, era="la tribu aprendio el fuego")
     # La ayuda va en su propia línea, abajo: la franja oscura está pintada.
@@ -306,3 +313,198 @@ def test_hud_no_cambia_el_resumen(pygame_dummy: None) -> None:
     )
 
     assert json.dumps(simulacion.resumen(), sort_keys=True) == antes
+
+
+# -- controles de la ventana: teclas simuladas -------------------------------
+
+
+def _tecla(key: int) -> pygame.event.Event:
+    return pygame.event.Event(pygame.KEYDOWN, key=key)
+
+
+def _guion(monkeypatch: pytest.MonkeyPatch, frames: list[list[pygame.event.Event]]) -> None:
+    """`pygame.event.get()` devuelve el guion frame a frame; vacío al agotarse."""
+    pendiente = list(frames)
+
+    def get() -> list[pygame.event.Event]:
+        return pendiente.pop(0) if pendiente else []
+
+    monkeypatch.setattr(pygame.event, "get", get)
+
+
+def _nueva(individuos: int = 4, db: Path | None = None) -> Simulacion:
+    from tribal.core import mundo as modulo_mundo
+    from tribal.sim import Simulacion
+
+    return Simulacion(modulo_mundo.crear(seed=1, individuos=individuos), db=db)
+
+
+def test_espacio_pausa_y_reanuda_sin_avanzar_ticks(
+    pygame_dummy: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from tribal.ui import app
+
+    simulacion = _nueva()
+    _guion(
+        monkeypatch,
+        [[_tecla(pygame.K_SPACE)], [], [], [_tecla(pygame.K_SPACE)], [_tecla(pygame.K_ESCAPE)]],
+    )
+
+    app.bucle(simulacion, ticks_max=99)
+
+    # Cuatro frames en pausa no avanzan nada; al reanudar, solo el de la tecla.
+    assert simulacion.mundo.tick == 1
+
+
+def test_teclas_de_velocidad_cambian_los_steps_por_frame(
+    pygame_dummy: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from tribal.ui import app
+
+    simulacion = _nueva()
+    _guion(
+        monkeypatch,
+        [
+            [_tecla(pygame.K_3)],
+            [],
+            [_tecla(pygame.K_2)],
+            [],
+            [_tecla(pygame.K_ESCAPE)],
+        ],
+    )
+
+    app.bucle(simulacion, ticks_max=99)
+
+    # 5 (3x) + 5 + 2 (2x) + 2 = 14 ticks; 1x habría dado 4.
+    assert simulacion.mundo.tick == 14
+
+
+def test_zoom_escala_la_surface_y_no_toca_el_mundo(
+    pygame_dummy: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import json
+
+    from tribal.ui import app, render
+
+    con_zoom = _nueva()
+    _guion(
+        monkeypatch,
+        [
+            [_tecla(pygame.K_PLUS)],
+            [_tecla(pygame.K_PLUS)],
+            [_tecla(pygame.K_MINUS)],
+            [_tecla(pygame.K_ESCAPE)],
+        ],
+    )
+    app.bucle(con_zoom, ticks_max=99)
+
+    _guion(monkeypatch, [])
+    sin_zoom = _nueva()
+    app.bucle(sin_zoom, ticks_max=3)
+
+    assert json.dumps(con_zoom.resumen(), sort_keys=True) == json.dumps(
+        sin_zoom.resumen(), sort_keys=True
+    )
+
+    frame = render.dibujar_frame(con_zoom.mundo)
+    antes = pygame.image.tobytes(frame, "RGBA")
+    ampliada = app.para_pantalla(frame, 3, 1)
+    assert ampliada.get_size() == (frame.get_width() * 3, frame.get_height() * 3)
+    assert pygame.image.tobytes(frame, "RGBA") == antes
+
+
+def test_f5_guarda_con_db_y_avisa_sin_db(
+    pygame_dummy: None, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    from tribal.ui import app, render
+
+    estados: list[str] = []
+    dibujar = render.dibujar_frame
+
+    def espia(
+        mundo: Mundo,
+        nodos: int | None = None,
+        era: str | None = None,
+        estado: str | None = None,
+    ) -> pygame.Surface:
+        if estado:
+            estados.append(estado)
+        return dibujar(mundo, nodos=nodos, era=era, estado=estado)
+
+    monkeypatch.setattr(render, "dibujar_frame", espia)
+
+    db = tmp_path / "partida.db"
+    con_db = _nueva(db=db)
+    _guion(monkeypatch, [[_tecla(pygame.K_F5)], [_tecla(pygame.K_ESCAPE)]])
+    app.bucle(con_db, ticks_max=99)
+    con_db.cerrar()
+    assert db.is_file()
+    assert any("guardado" in estado for estado in estados)
+
+    # Sin `--db` no revienta y lo dice en pantalla.
+    estados.clear()
+    sin_db = _nueva()
+    _guion(monkeypatch, [[_tecla(pygame.K_F5)], [_tecla(pygame.K_ESCAPE)]])
+    app.bucle(sin_db, ticks_max=99)
+    assert any("sin --db" in estado for estado in estados)
+
+
+def test_esc_y_la_x_cierran(pygame_dummy: None, monkeypatch: pytest.MonkeyPatch) -> None:
+    from tribal.ui import app
+
+    _guion(monkeypatch, [[pygame.event.Event(pygame.QUIT)]])
+    por_la_x = _nueva()
+    app.bucle(por_la_x, ticks_max=99)
+    assert por_la_x.mundo.tick == 0
+
+    _guion(monkeypatch, [[_tecla(pygame.K_ESCAPE)]])
+    por_esc = _nueva()
+    app.bucle(por_esc, ticks_max=99)
+    assert por_esc.mundo.tick == 0
+
+
+def test_la_ventana_no_excede_la_pantalla() -> None:
+    from tribal.ui.app import escala_que_cabe
+
+    assert escala_que_cabe((960, 558), (1920, 1080)) == 1
+    assert escala_que_cabe((960, 558), (960, 558)) == 1
+    assert escala_que_cabe((960, 558), (800, 600)) == 2
+    assert escala_que_cabe((960, 558), (480, 279)) == 2
+    assert escala_que_cabe((960, 558), (0, 0)) == 1
+
+
+def test_el_bucle_pasa_el_frame_por_para_pantalla(
+    pygame_dummy: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """El frame dibujado sale por `para_pantalla`, ya con el divisor de pantalla."""
+    from types import SimpleNamespace
+
+    from tribal.ui import app, render
+
+    # Pantalla menor que el mundo: el divisor tiene que ser 2.
+    monkeypatch.setattr(
+        pygame.display,
+        "Info",
+        lambda: SimpleNamespace(current_w=800, current_h=600),
+    )
+    llamadas: list[tuple[tuple[int, int], tuple[int, int], int, int]] = []
+    original = app.para_pantalla
+
+    def espia(frame: pygame.Surface, zoom: int, divisor: int) -> pygame.Surface:
+        salida = original(frame, zoom, divisor)
+        llamadas.append((frame.get_size(), salida.get_size(), zoom, divisor))
+        return salida
+
+    monkeypatch.setattr(app, "para_pantalla", espia)
+    _guion(monkeypatch, [])
+
+    simulacion = _nueva()
+    app.bucle(simulacion, ticks_max=2)
+
+    assert llamadas, "el bucle pintó sin pasar el frame por para_pantalla"
+    tamano = render.tamano_ventana(simulacion.mundo)
+    frame, pintado, zoom, divisor = llamadas[-1]
+    assert divisor == app.escala_que_cabe(tamano, (800, 600)) == 2
+    assert zoom == 1
+    assert frame == tamano
+    assert pintado == (tamano[0] // 2, tamano[1] // 2)

@@ -40,8 +40,8 @@ _PROP_PARCHE = {
 }
 COLOR_HUD = (26, 26, 30)
 COLOR_TEXTO = (232, 226, 210)
-#: Teclas que atiende `tribal.ui.app.bucle`; no hay F5: guardar es del CLI.
-AYUDA_TECLAS = "ESC salir"
+#: Teclas que atiende `tribal.ui.app.bucle`.
+AYUDA_TECLAS = "ESPACIO pausa  1/2/3 velocidad  +/- zoom  F5 guardar  ESC salir"
 
 _HIERBA = [(74, 140, 72), (82, 148, 76), (68, 132, 68)]
 _HIERBA_PUNTO = (54, 112, 58)
@@ -108,11 +108,14 @@ def _escalar(base: pygame.Surface) -> pygame.Surface:
     return pygame.transform.scale(base, (base.get_width() * factor, base.get_height() * factor))
 
 
-def texto_hud(mundo: Mundo, nodos: int | None = None, era: str | None = None) -> str:
+def texto_hud(
+    mundo: Mundo, nodos: int | None = None, era: str | None = None, estado: str | None = None
+) -> str:
     """Línea del HUD: lo que el proyecto mide, con `—`/`n/a` cuando falta el dato.
 
     Es una función pura: el HUD lee el mundo y los datos culturales que le pasa
-    la app, nunca los calcula ni los modifica.
+    la app, nunca los calcula ni los modifica. `estado` es el texto de la vista
+    (pausa, velocidad, zoom, avisos) que solo se pinta.
     """
     vivos = mundo.individuos
     if vivos:
@@ -125,14 +128,22 @@ def texto_hud(mundo: Mundo, nodos: int | None = None, era: str | None = None) ->
         texto += f"  est {mundo.estacion}"
     texto += f"  nodos {nodos if nodos is not None else '—'}"
     texto += f"  era {era or '—'}"
+    if estado:
+        texto += f"  {estado}"
     return texto
 
 
-def dibujar_frame(mundo: Mundo, nodos: int | None = None, era: str | None = None) -> pygame.Surface:
+def dibujar_frame(
+    mundo: Mundo,
+    nodos: int | None = None,
+    era: str | None = None,
+    estado: str | None = None,
+) -> pygame.Surface:
     """Dibuja el mundo entero en una Surface nueva (no toca el estado del mundo).
 
     `nodos` y `era` son datos culturales que solo se pintan; sin ellos el HUD
-    muestra `—` y el frame es el mismo que sin HUD cultural.
+    muestra `—` y el frame es el mismo que sin HUD cultural. `estado` añade a
+    la línea la pausa, la velocidad y el zoom que lleva la app.
     """
     lienzo = pygame.Surface(tamano_ventana(mundo))
     lienzo.fill(COLOR_HUD)
@@ -167,7 +178,7 @@ def dibujar_frame(mundo: Mundo, nodos: int | None = None, era: str | None = None
             (int(depredador.x * TILE_PX), ALTO_HUD + int(depredador.y * TILE_PX)),
         )
 
-    _dibujar_hud(lienzo, mundo, nodos, era)
+    _dibujar_hud(lienzo, mundo, nodos, era, estado)
     return lienzo
 
 
@@ -267,11 +278,15 @@ def _dibujar_bosque(lienzo: pygame.Surface, mundo: Mundo) -> None:
 
 
 def _dibujar_hud(
-    lienzo: pygame.Surface, mundo: Mundo, nodos: int | None = None, era: str | None = None
+    lienzo: pygame.Surface,
+    mundo: Mundo,
+    nodos: int | None = None,
+    era: str | None = None,
+    estado: str | None = None,
 ) -> None:
     """Dos líneas: las medidas arriba y la ayuda de teclas abajo, sobre el mapa."""
     fuente = _fuente()
-    lienzo.blit(fuente.render(texto_hud(mundo, nodos, era), False, COLOR_TEXTO), (3, 2))
+    lienzo.blit(fuente.render(texto_hud(mundo, nodos, era, estado), False, COLOR_TEXTO), (3, 2))
     ayuda = fuente.render(AYUDA_TECLAS, False, COLOR_TEXTO)
     borde = pygame.Rect(
         0,

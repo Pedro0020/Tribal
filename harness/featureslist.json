@@ -2016,8 +2016,11 @@
         "test con eventos simulados de cada tecla y del cierre",
         "suite y gate verdes"
       ],
-      "status": "pending",
-      "depends_on": []
+      "status": "done",
+      "depends_on": [],
+      "started": "2026-12-01",
+      "review_rounds": 0,
+      "closed": "2026-12-01"
     },
     {
       "id": "ART-CAMPO",
