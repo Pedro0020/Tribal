@@ -7,6 +7,7 @@ el mundo y devuelve una `Surface`; quién la pinta en pantalla es `tribal.ui.app
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from functools import cache, lru_cache
 
 import pygame
@@ -148,21 +149,13 @@ def dibujar_frame(
     lienzo = pygame.Surface(tamano_ventana(mundo))
     lienzo.fill(COLOR_HUD)
 
-    for y, fila in enumerate(mundo.tiles):
-        for x, tipo in enumerate(fila):
-            hoja, mascara = _wang(mundo, x, y, tipo)
-            lienzo.blit(_tile_vecino(tipo, hoja, mascara), (x * TILE_PX, ALTO_HUD + y * TILE_PX))
-
-    _dibujar_bosque(lienzo, mundo)
-    _tinte_estacion(lienzo, mundo)
+    lienzo.blit(_capa_estatica(*_clave_capa(mundo)), (0, ALTO_HUD))
 
     for recurso in mundo.recursos:
         if recurso.tipo == TipoRecurso.BAYAS and recurso.cantidad > 0:
             lienzo.blit(_marcador_bayas(), (recurso.x * TILE_PX, ALTO_HUD + recurso.y * TILE_PX))
         elif recurso.tipo == TipoRecurso.CAZA and recurso.cantidad > 0:
             lienzo.blit(_marcador_caza(), (recurso.x * TILE_PX, ALTO_HUD + recurso.y * TILE_PX))
-
-    _dibujar_parches(lienzo, mundo)
 
     for individuo in mundo.individuos:
         cria = individuo.edad < individuo.madurez
@@ -182,44 +175,110 @@ def dibujar_frame(
     return lienzo
 
 
-def _tinte_estacion(lienzo: pygame.Surface, mundo: Mundo) -> None:
+def _clave_capa(
+    mundo: Mundo,
+) -> tuple[
+    int,
+    int,
+    tuple[tuple[TipoTile, ...], ...],
+    str | None,
+    tuple[tuple[TipoRecurso, float, float, bool], ...],
+]:
+    """Lo que identifica la capa estática: su **contenido**, no el objeto mundo.
+
+    `id(mundo)` sería una trampa: la dirección de un `Mundo` liberado se
+    reutiliza y dos partidas distintas acabarían compartiendo terreno. La
+    clave es el mapa de tiles, la estación y el estado visible de cada parche.
+    """
+    return (
+        mundo.ancho,
+        mundo.alto,
+        tuple(tuple(fila) for fila in mundo.tiles),
+        mundo.estacion,
+        _parches_visibles(mundo),
+    )
+
+
+def _parches_visibles(mundo: Mundo) -> tuple[tuple[TipoRecurso, float, float, bool], ...]:
+    """Tipo, centro y si conserva comida de cada parche: lo que se pinta de él.
+
+    Es la parte de la capa estática que cambia con el tiempo: un parche agotado
+    pinta el punto gris y, cuando migra, se mueve.
+    """
+    con_comida = {recurso.id for recurso in mundo.recursos if recurso.cantidad > 0}
+    return tuple(
+        (parche.tipo, parche.x, parche.y, any(fuente in con_comida for fuente in parche.fuentes))
+        for parche in mundo.parches
+    )
+
+
+@lru_cache(maxsize=4)
+def _capa_estatica(
+    ancho: int,
+    alto: int,
+    tiles: tuple[tuple[TipoTile, ...], ...],
+    estacion: str | None,
+    parches: tuple[tuple[TipoRecurso, float, float, bool], ...],
+) -> pygame.Surface:
+    """Terreno ya pintado: tiles, bosque, tinte y parches, sin HUD ni actores.
+
+    Se dibuja **una vez por contenido** y se reutiliza entre frames. Lo que
+    cambia cada tick (individuos, depredadores, marcadores de recursos y HUD)
+    queda fuera. El tinte y los parches entran porque la estación y el
+    agotamiento son estado del mundo, y por eso forman parte de la clave:
+    cuando cambian, la capa se repinta sola.
+    """
+    lienzo = pygame.Surface((ancho * TILE_PX, alto * TILE_PX))
+    _pintar_tiles(lienzo, tiles)
+    _dibujar_bosque(lienzo, tiles)
+    _tinte_estacion(lienzo, ancho, alto, estacion)
+    _dibujar_parches(lienzo, parches)
+    return lienzo
+
+
+def _pintar_tiles(lienzo: pygame.Surface, tiles: Sequence[Sequence[TipoTile]]) -> None:
+    """Los 2.040 blits del terreno: el trozo caro que se cachea."""
+    for y, fila in enumerate(tiles):
+        for x, tipo in enumerate(fila):
+            hoja, mascara = _wang_en(tiles, x, y, tipo)
+            lienzo.blit(_tile_vecino(tipo, hoja, mascara), (x * TILE_PX, y * TILE_PX))
+
+
+def _tinte_estacion(lienzo: pygame.Surface, ancho: int, alto: int, estacion: str | None) -> None:
     """Velo de color sobre el mapa en otoño e invierno: la estación se ve."""
-    tinte = _TINTE_ESTACION.get(mundo.estacion or "")
+    tinte = _TINTE_ESTACION.get(estacion or "")
     if tinte is None:
         return
     color, alfa = tinte
-    velo = pygame.Surface((mundo.ancho * TILE_PX, mundo.alto * TILE_PX), pygame.SRCALPHA)
+    velo = pygame.Surface((ancho * TILE_PX, alto * TILE_PX), pygame.SRCALPHA)
     velo.fill((*color, alfa))
-    lienzo.blit(velo, (0, ALTO_HUD))
+    lienzo.blit(velo, (0, 0))
 
 
-def _dibujar_parches(lienzo: pygame.Surface, mundo: Mundo) -> None:
+def _dibujar_parches(
+    lienzo: pygame.Surface, parches: Sequence[tuple[TipoRecurso, float, float, bool]]
+) -> None:
     """Prop del kit en el centro de cada parche; punto 2×2 si no hay arte.
 
     El punto sigue siendo el respaldo (y la marca de parche agotado), así que
     sin `docs/art` el resultado es el de antes.
     """
-    for parche in mundo.parches:
-        fuentes = set(parche.fuentes)
-        lleno = any(recurso.cantidad > 0 for recurso in mundo.recursos if recurso.id in fuentes)
+    for tipo, x, y, lleno in parches:
         prop = None
         if lleno:
-            nombre = _PROP_PARCHE.get(parche.tipo)
+            nombre = _PROP_PARCHE.get(tipo)
             prop = assets.prop(nombre) if nombre else None
         if prop is not None:
             lienzo.blit(
                 prop,
                 (
-                    int(parche.x * TILE_PX) + (TILE_PX - prop.get_width()) // 2,
-                    ALTO_HUD + int(parche.y * TILE_PX) + (TILE_PX - prop.get_height()) // 2,
+                    int(x * TILE_PX) + (TILE_PX - prop.get_width()) // 2,
+                    int(y * TILE_PX) + (TILE_PX - prop.get_height()) // 2,
                 ),
             )
             continue
-        color = _PARCHE[parche.tipo] if lleno else _PARCHE_AGOTADO
-        lienzo.fill(
-            color,
-            pygame.Rect(int(parche.x * TILE_PX), ALTO_HUD + int(parche.y * TILE_PX), 2, 2),
-        )
+        color = _PARCHE[tipo] if lleno else _PARCHE_AGOTADO
+        lienzo.fill(color, pygame.Rect(int(x * TILE_PX), int(y * TILE_PX), 2, 2))
 
 
 def _mascara(norte: bool, sur: bool, este: bool, oeste: bool) -> int:
@@ -237,34 +296,41 @@ def _mascara(norte: bool, sur: bool, este: bool, oeste: bool) -> int:
     )
 
 
-def _vecino(mundo: Mundo, x: int, y: int, tipo: TipoTile) -> TipoTile:
+def _vecino(tiles: Sequence[Sequence[TipoTile]], x: int, y: int, tipo: TipoTile) -> TipoTile:
     """Tile en (x, y); fuera del mapa cuenta como el propio `tipo`."""
-    if 0 <= y < len(mundo.tiles) and 0 <= x < len(mundo.tiles[y]):
-        return mundo.tiles[y][x]
+    if 0 <= y < len(tiles) and 0 <= x < len(tiles[y]):
+        return tiles[y][x]
     return tipo
 
 
 def _wang(mundo: Mundo, x: int, y: int, tipo: TipoTile) -> tuple[str, int]:
     """Hoja Wang y máscara del tile: la esquina es `upper` si no toca el terreno inferior."""
+    return _wang_en(mundo.tiles, x, y, tipo)
+
+
+def _wang_en(
+    tiles: Sequence[Sequence[TipoTile]], x: int, y: int, tipo: TipoTile
+) -> tuple[str, int]:
+    """`_wang` sobre un mapa ya materializado (la clave cacheada, no el `Mundo`)."""
     if tipo == TipoTile.BOSQUE:
         hoja, inferior = "hierba-bosque", TipoTile.BOSQUE
     else:
         hoja, inferior = "agua-hierba", TipoTile.AGUA
     mascara = _mascara(
-        _vecino(mundo, x, y - 1, tipo) != inferior,
-        _vecino(mundo, x, y + 1, tipo) != inferior,
-        _vecino(mundo, x + 1, y, tipo) != inferior,
-        _vecino(mundo, x - 1, y, tipo) != inferior,
+        _vecino(tiles, x, y - 1, tipo) != inferior,
+        _vecino(tiles, x, y + 1, tipo) != inferior,
+        _vecino(tiles, x + 1, y, tipo) != inferior,
+        _vecino(tiles, x - 1, y, tipo) != inferior,
     )
     return hoja, mascara
 
 
-def _dibujar_bosque(lienzo: pygame.Surface, mundo: Mundo) -> None:
+def _dibujar_bosque(lienzo: pygame.Surface, tiles: Sequence[Sequence[TipoTile]]) -> None:
     """Acacia determinista en el bosque: un árbol cada `(x*31 + y*17) % 3 == 0`."""
     arbol = assets.prop("acacia")
     if arbol is None:
         arbol = _arbol()
-    for y, fila in enumerate(mundo.tiles):
+    for y, fila in enumerate(tiles):
         for x, tipo in enumerate(fila):
             if tipo != TipoTile.BOSQUE or (x * 31 + y * 17) % 3:
                 continue
@@ -272,7 +338,7 @@ def _dibujar_bosque(lienzo: pygame.Surface, mundo: Mundo) -> None:
                 arbol,
                 (
                     x * TILE_PX + (TILE_PX - arbol.get_width()) // 2,
-                    ALTO_HUD + y * TILE_PX + (TILE_PX - arbol.get_height()) // 2,
+                    y * TILE_PX + (TILE_PX - arbol.get_height()) // 2,
                 ),
             )
 

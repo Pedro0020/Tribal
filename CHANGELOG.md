@@ -8,6 +8,12 @@ añade aquí una entrada por cada feature cerrada del arnés.
 
 ---
 
+## [Unreleased] — 2026-12-21
+
+### Añadido
+
+- cachear la capa de terreno y bajar el frame a 1,5 ms (UI-FRAME)
+
 ## [Unreleased] — 2026-12-01
 
 ### Añadido

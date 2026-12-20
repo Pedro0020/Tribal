@@ -2084,6 +2084,104 @@
       "started": "2026-12-01",
       "review_rounds": 0,
       "closed": "2026-12-01"
+    },
+    {
+      "id": "UI-FRAME",
+      "title": "Cachear la capa de terreno: 60 fps con la tribu llena",
+      "description": "Cachear la capa de terreno: 60 fps con la tribu llena",
+      "acceptance_criteria": [
+        "dibujar_frame <= 3 ms con 73 individuos, medido con time.perf_counter sobre 200 frames",
+        "la capa estatica (tiles, bosque, tinte, parches) se dibuja una vez por mundo y se reutiliza entre frames",
+        "un test espia los blits de tiles y comprueba que no crecen con el numero de frames",
+        "a 1x con 73 vivos: step + frame <= 16,67 ms por frame (el presupuesto del motor a 5x vive en MOTOR-RENDIMIENTO)"
+      ],
+      "status": "done",
+      "depends_on": [],
+      "review_rounds": 0,
+      "started": "2026-12-20",
+      "closed": "2026-12-21"
+    },
+    {
+      "id": "UI-LEGIBILIDAD",
+      "title": "Personajes a 24 px y con direccion",
+      "description": "Personajes a 24 px y con direccion",
+      "acceptance_criteria": [
+        "cada individuo se dibuja a 24x24 px con los pies anclados al tile (no centrado)",
+        "el sprite usa una de las 8 rotaciones del kit segun el ultimo movimiento",
+        "parado conserva la ultima direccion",
+        "no se mezclan escalas: crias y adultos con la misma logica de anclaje",
+        "si hay que guardar la direccion en el individuo, no entra en el resumen determinista ni cambia el JSON de la partida",
+        "test: un individuo que se mueve al este usa la celda de rotacion este y su sprite mide 24 px"
+      ],
+      "status": "pending",
+      "depends_on": []
+    },
+    {
+      "id": "UI-CRONICA",
+      "title": "El diario en pantalla: hitos, muertes y tradiciones",
+      "description": "El diario en pantalla: hitos, muertes y tradiciones",
+      "acceptance_criteria": [
+        "cada entrada nueva del diario aparece en pantalla con tick y tipo",
+        "una entrada permanece visible al menos 3 s (180 ticks a 60 fps)",
+        "las 5 entradas de los primeros 18 ticks se muestran en cola, sin perder ninguna",
+        "el ticker no tapa la ultima fila del mapa ni el HUD superior",
+        "test: 3 entradas nuevas producen 3 lineas visibles y desaparecen tras 180 ticks cada una"
+      ],
+      "status": "pending",
+      "depends_on": []
+    },
+    {
+      "id": "UI-ESCENA",
+      "title": "Campamento y caminos: los props que el kit ya tiene",
+      "description": "Campamento y caminos: los props que el kit ya tiene",
+      "acceptance_criteria": [
+        "tipi, campfire, cueva y silex se dibujan al menos una vez en 600 ticks",
+        "los caminos son solo visuales: no crean TipoTile nuevo, no tocan pisable ni el motor",
+        "el campamento es determinista por seed y no cambia el JSON de la partida",
+        "test: los 4 props aparecen en el frame y el resumen de la partida no cambia byte a byte"
+      ],
+      "status": "pending",
+      "depends_on": []
+    },
+    {
+      "id": "UI-FOCO",
+      "title": "Seleccionar un individuo con el raton",
+      "description": "Seleccionar un individuo con el raton",
+      "acceptance_criteria": [
+        "clic izquierdo sobre un tile con individuo lo selecciona y dibuja un marco visible",
+        "el panel muestra id, edad, energia, sed, rol y habilidades en 5 lineas como maximo",
+        "clic en vacio deselecciona",
+        "la seleccion es solo de la vista: no cambia el motor ni el determinismo",
+        "test: un clic sobre (x,y) con individuo devuelve ese id y un clic en vacio devuelve None"
+      ],
+      "status": "pending",
+      "depends_on": []
+    },
+    {
+      "id": "UI-HUD-FIX",
+      "title": "HUD sin campos muertos y sin tapar el mapa",
+      "description": "HUD sin campos muertos y sin tapar el mapa",
+      "acceptance_criteria": [
+        "sin LLM el campo era no se muestra (ni el guion)",
+        "la barra de ayuda no tapa ningun pixel de la ultima fila del mapa",
+        "la estacion solo aparece cuando esta activa",
+        "test: con era vacia el texto del HUD no contiene 'era' y la barra inferior queda fuera del area del mapa"
+      ],
+      "status": "pending",
+      "depends_on": []
+    },
+    {
+      "id": "MOTOR-RENDIMIENTO",
+      "title": "El 5x de verdad: step() a <= 2,9 ms con 73 vivos",
+      "description": "El 5x de verdad: step() a <= 2,9 ms con 73 vivos",
+      "acceptance_criteria": [
+        "step() <= 2,9 ms con 73 individuos vivos (media de 200 ticks, time.perf_counter, seed 7 tras 1800 ticks)",
+        "a 5x con 73 vivos: 5*step + frame <= 16,67 ms por frame",
+        "el resultado de la partida es identico byte a byte al de antes del cambio (misma seed, mismos ticks, mismo resumen JSON)",
+        "ningun test existente del motor se relaja"
+      ],
+      "status": "pending",
+      "depends_on": []
     }
   ]
 }

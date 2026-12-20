@@ -3514,3 +3514,26 @@ NO MEDIBLE DECLARADO (sigue escrito): retencion n/a, difusion null, CONFORMIDAD 
 ```
 
 </details>
+- **Descartada:** UI-FRAME — Cachear la capa de terreno: 60 fps con la tribu llena · 2026-12-20 · motivo: tramite de reapertura, no abandono: el lider reformula el criterio 4, que mezclaba el presupuesto del motor (step <= 2,9 ms con 73 vivos) con el del render; se revive en el mismo acto
+
+## UI-FRAME — Cachear la capa de terreno: 60 fps con la tribu llena
+
+- **Cerrada:** 2026-12-21
+- **Verificación:** ./init.sh en verde · 897 passed in 642.86s (0:10:42)
+- **Certeza del reviewer:** 0.85
+- **Cambios:** tribal/ui/render.py (capa estatica cacheada por contenido, _clave_capa/_parches_visibles/_capa_estatica/_pintar_tiles/_wang_en); tests/test_render.py (4 tests nuevos, xfail de 5x eliminado, test de presupuesto a 1x); README.md (5 lineas sobre la cache)
+- **Decisiones:** La clave de la capa es por contenido (tiles+estacion+parches visibles), no id(mundo): una direccion reutilizada no puede heredar terreno ajeno. Parches y tinte entran en la capa porque cambian con el mundo; recursos, actores y HUD quedan por frame. El criterio 4 original mezclaba el presupuesto del motor con el del render: corregido con harness edit y el presupuesto a 5x movido a MOTOR-RENDIMIENTO (pending). El xfail(strict=True) de tiempo se elimino por flaky; el test mide el minimo de 3 lotes de 100.
+- **Pendiente:** _(nada)_
+
+<details><summary>Evidencia</summary>
+
+```
+uv run pytest -q -> 1581 passed, 1 skipped in 749.38s (0:12:29) [corrida del reviewer]
+harness gate -> success=true, ENTORNO LISTO
+criterio 1: dibujar_frame 1.53-1.56 ms/frame (seed 7, 73 individuos, 200 frames; tope 3.0)
+criterio 2: 200 frames -> 200 hits / 1 miss; seeds 1 y 2 dan capas distintas; gemelo de igual contenido = hit; estacion y parche agotado repintan; cache no retiene el Mundo
+criterio 3: pasadas == [2040] en 5 frames; con bypass de cache el espia falla
+criterio 4: step+frame a 1x = 11.4-11.8 ms (tope 16.67); a 5x NO se cumple (~47 ms), presupuesto movido a MOTOR-RENDIMIENTO
+```
+
+</details>

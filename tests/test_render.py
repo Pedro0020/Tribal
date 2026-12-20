@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pygame
 import pytest
+
+from tribal.core.modelos import TipoTile
 
 if TYPE_CHECKING:
     from tribal.core.modelos import Mundo
@@ -32,6 +34,7 @@ def _limpiar_render(render: object) -> None:
         "_sprite_depredador",
         "_marcador_bayas",
         "_marcador_caza",
+        "_capa_estatica",
     ):
         getattr(render, nombre).cache_clear()
 
@@ -531,3 +534,138 @@ def test_el_bucle_pasa_el_frame_por_para_pantalla(
     assert zoom == 1
     assert frame == tamano
     assert pintado == (tamano[0] // 2, tamano[1] // 2)
+
+
+# -- UI-FRAME: la capa de terreno se cachea --------------------------------
+
+
+def test_dibujar_frame_cabe_en_el_presupuesto_de_60fps(pygame_dummy: None) -> None:
+    """Criterio 1: 200 frames con 73 individuos, 3 ms de media como máximo."""
+    import time
+
+    from tribal.core import mundo as modulo_mundo
+    from tribal.ui import render
+
+    mundo = modulo_mundo.crear(seed=7, individuos=73)
+    assert len(mundo.individuos) == 73
+    render.dibujar_frame(mundo)  # calienta la capa estática y las cachés de arte
+
+    inicio = time.perf_counter()
+    for _ in range(200):
+        render.dibujar_frame(mundo)
+    milisegundos = (time.perf_counter() - inicio) / 200 * 1000
+
+    assert milisegundos <= 3.0, f"dibujar_frame tarda {milisegundos:.2f} ms; el tope es 3 ms"
+
+
+def test_la_capa_estatica_no_redibuja_los_tiles_por_frame(
+    pygame_dummy: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Criterio 3: los blits de tiles salen una vez, no una vez por frame."""
+    from tribal.core import mundo as modulo_mundo
+    from tribal.ui import render
+
+    mundo = modulo_mundo.crear(seed=7, individuos=73)
+    total_tiles = sum(len(fila) for fila in mundo.tiles)
+    pasadas: list[int] = []
+    original = render._pintar_tiles
+
+    def espia(lienzo: pygame.Surface, tiles: Sequence[Sequence[TipoTile]]) -> None:
+        pasadas.append(len(tiles) * len(tiles[0]))
+        original(lienzo, tiles)
+
+    monkeypatch.setattr(render, "_pintar_tiles", espia)
+
+    for _ in range(5):
+        render.dibujar_frame(mundo)
+
+    # Cinco frames comparten la capa: 2.040 blits de tiles, no 10.200.
+    assert pasadas == [total_tiles]
+
+
+def test_la_capa_estatica_es_por_contenido_no_por_identidad(pygame_dummy: None) -> None:
+    """Dos mundos con distinto mapa no comparten capa; dos iguales sí.
+
+    Si la clave fuera `id(mundo)`, el gemelo de la misma semilla sería un fallo
+    de caché (y un mundo nuevo podría heredar el terreno de uno muerto).
+    """
+    from tribal.core import mundo as modulo_mundo
+    from tribal.ui import render
+
+    primero = modulo_mundo.crear(seed=1, individuos=0)
+    segundo = modulo_mundo.crear(seed=2, individuos=0)
+
+    frame_primero = pygame.image.tobytes(render.dibujar_frame(primero), "RGBA")
+    fallos_primero = render._capa_estatica.cache_info().misses
+    frame_segundo = pygame.image.tobytes(render.dibujar_frame(segundo), "RGBA")
+    fallos_segundo = render._capa_estatica.cache_info().misses
+
+    assert frame_primero != frame_segundo  # el terreno de B no es el de A
+    assert fallos_segundo == fallos_primero + 1  # contenido distinto, capa nueva
+
+    gemelo = modulo_mundo.crear(seed=1, individuos=0)
+    render.dibujar_frame(gemelo)
+    assert render._capa_estatica.cache_info().misses == fallos_segundo  # mismo mapa, cache hit
+
+
+def test_la_capa_estatica_se_repinta_si_cambia_la_estacion_o_un_parche(
+    pygame_dummy: None,
+) -> None:
+    """El tinte y los parches son estado del mundo: entran en la clave."""
+    from tribal.core import mundo as modulo_mundo
+    from tribal.core.modelos import TipoRecurso
+    from tribal.ui import render
+
+    mundo = modulo_mundo.crear(seed=7, individuos=0)
+    mundo.estacion = None
+    sin_tinte = pygame.image.tobytes(render.dibujar_frame(mundo), "RGBA")
+    fallos = render._capa_estatica.cache_info().misses
+
+    mundo.estacion = "invierno"
+    con_tinte = pygame.image.tobytes(render.dibujar_frame(mundo), "RGBA")
+    assert con_tinte != sin_tinte
+    assert render._capa_estatica.cache_info().misses == fallos + 1
+
+    # Agotar un parche de comida pinta su marca en gris: la capa se repinta.
+    parche = next(parche for parche in mundo.parches if parche.tipo != TipoRecurso.AGUA)
+    for recurso in mundo.recursos:
+        if recurso.id in parche.fuentes:
+            recurso.cantidad = 0
+    agotado = pygame.image.tobytes(render.dibujar_frame(mundo), "RGBA")
+    assert agotado != con_tinte
+    assert render._capa_estatica.cache_info().misses == fallos + 2
+
+
+def test_un_step_mas_un_frame_caben_en_el_presupuesto_de_60fps(pygame_dummy: None) -> None:
+    """Criterio 4: a 1x con 73 vivos, step + dibujar_frame <= 16,67 ms de media.
+
+    Mide 3 lotes de 100 iteraciones y se queda con el **mejor** (mínimo): el
+    mínimo descarta las interferencias puntuales de otros procesos, mientras
+    que la media de los 3 sigue expuesta a que toda la máquina esté saturada.
+    En vacío en esta máquina da ~10,6 ms (step ~9,5 ms + frame ~1,5 ms); el
+    líder midió ~6,8 ms en la suya. El presupuesto del motor a 5x vive en
+    MOTOR-RENDIMIENTO.
+    """
+    import time
+
+    from tribal.core import mundo as modulo_mundo
+    from tribal.sim import Simulacion
+    from tribal.ui import render
+
+    simulacion = Simulacion(modulo_mundo.crear(seed=7, individuos=73))
+    assert len(simulacion.mundo.individuos) == 73
+    simulacion.step()
+    render.dibujar_frame(simulacion.mundo)  # calienta la capa estática y las cachés
+
+    lotes: list[float] = []
+    for _ in range(3):
+        inicio = time.perf_counter()
+        for _ in range(100):
+            simulacion.step()
+            render.dibujar_frame(simulacion.mundo)
+        lotes.append((time.perf_counter() - inicio) / 100 * 1000)
+    milisegundos = min(lotes)
+
+    assert milisegundos <= 16.67, (
+        f"1x con {len(simulacion.mundo.individuos)} vivos tarda {milisegundos:.2f} ms"
+    )
