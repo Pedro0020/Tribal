@@ -36,7 +36,10 @@ def _limpiar_render(render: object) -> None:
         "_marcador_caza",
         "_capa_estatica",
     ):
-        getattr(render, nombre).cache_clear()
+        # Un test puede haber sustituido la función cacheada por un espía.
+        limpiar = getattr(getattr(render, nombre), "cache_clear", None)
+        if limpiar is not None:
+            limpiar()
 
 
 def _colores(superficie: pygame.Surface) -> set[tuple[int, ...]]:
@@ -140,16 +143,16 @@ def test_bucle_pinta_un_frame_por_tick(pygame_dummy: None, monkeypatch: pytest.M
 
 
 def test_usa_el_kit_y_dibuja_al_tamano_nuevo(pygame_dummy: None) -> None:
-    """Con `docs/art` presente, tiles y personajes salen del kit a 16 px."""
+    """Con `docs/art` presente, tiles a 16 px y personajes a 24 px desde el kit."""
     from tribal.core import mundo as modulo_mundo
     from tribal.core.modelos import TipoTile
     from tribal.ui import assets, render
 
     assert assets.tile("hierba") is not None
     assert render._tile(TipoTile.HIERBA, 0) is assets.tile("hierba")
-    assert render._sprite("cazador") is assets.personaje("cazador")
+    assert render._sprite("cazador") is assets.personaje("cazador", 0)
     assert render._tile(TipoTile.HIERBA, 0).get_size() == (render.TILE_PX, render.TILE_PX)
-    assert render._sprite("cazador").get_size() == (render.TILE_PX, render.TILE_PX)
+    assert render._sprite("cazador").get_size() == (render.LADO_SPRITE, render.LADO_SPRITE)
 
     mundo = modulo_mundo.crear(seed=1, individuos=4)
     # La ventana se duplica a propósito: 60×34 tiles de 16 px + 14 de HUD.
@@ -452,10 +455,11 @@ def test_f5_guarda_con_db_y_avisa_sin_db(
         nodos: int | None = None,
         era: str | None = None,
         estado: str | None = None,
+        direcciones: dict[int, int] | None = None,
     ) -> pygame.Surface:
         if estado:
             estados.append(estado)
-        return dibujar(mundo, nodos=nodos, era=era, estado=estado)
+        return dibujar(mundo, nodos=nodos, era=era, estado=estado, direcciones=direcciones)
 
     monkeypatch.setattr(render, "dibujar_frame", espia)
 
@@ -668,4 +672,181 @@ def test_un_step_mas_un_frame_caben_en_el_presupuesto_de_60fps(pygame_dummy: Non
 
     assert milisegundos <= 16.67, (
         f"1x con {len(simulacion.mundo.individuos)} vivos tarda {milisegundos:.2f} ms"
+    )
+
+
+# -- UI-LEGIBILIDAD: personajes a 24 px, anclados por los pies y con 8 giros ---
+
+
+def test_personaje_mide_24_px_y_se_ancla_por_los_pies(pygame_dummy: None) -> None:
+    """Criterio 1: sprite de 24 px y borde inferior en el borde inferior del tile."""
+    from tribal.core import mundo as modulo_mundo
+    from tribal.core.modelos import TILE_PX
+    from tribal.ui import assets, render
+
+    adulto = render._sprite("cazador")
+    assert adulto.get_size() == (assets.LADO_SPRITE, assets.LADO_SPRITE) == (24, 24)
+    # La caja de píxeles opacos llega al borde inferior del lienzo: los pies
+    # pisan el fondo del tile, no flotan en su centro.
+    assert adulto.get_bounding_rect().bottom == 24
+
+    mundo = modulo_mundo.crear(seed=7, individuos=1)
+    bicho = mundo.individuos[0]
+    x, y = render._posicion_sprite(bicho)
+    assert y + render.LADO_SPRITE == render.ALTO_HUD + int(bicho.y * TILE_PX) + TILE_PX
+    assert x == int(bicho.x * TILE_PX) - (render.LADO_SPRITE - TILE_PX) // 2
+    assert render.dibujar_frame(mundo).get_size() == render.tamano_ventana(mundo)
+
+
+def test_cria_y_adulto_comparten_el_anclaje_de_24_px(pygame_dummy: None) -> None:
+    """Criterio 4: no se mezclan escalas; la cría procedural va anclada igual."""
+    from tribal.ui import assets, render
+
+    for sexo in ("m", "f"):
+        cria = render._sprite_cria(sexo)
+        assert cria.get_size() == (assets.LADO_SPRITE, assets.LADO_SPRITE)
+        assert cria.get_bounding_rect().bottom == 24
+    assert render._sprite("anciano").get_bounding_rect().bottom == 24
+
+
+def test_direccion_este_usa_la_celda_este_del_kit_y_mide_24(
+    pygame_dummy: None,
+) -> None:
+    """Criterio 6: moverse al este elige la rotación 2 y el sprite mide 24 px."""
+    from tribal.ui import assets, render
+
+    assert render.direccion(1.0, 0.0) == 2  # este
+    assert render.direccion(0.0, 0.0) is None  # sin desplazamiento no hay giro
+    assert [render.direccion(*paso) for paso in ((0, 1), (1, 1), (1, 0), (1, -1))] == [
+        0,
+        1,
+        2,
+        3,
+    ]
+    assert [render.direccion(*paso) for paso in ((0, -1), (-1, -1), (-1, 0), (-1, 1))] == [
+        4,
+        5,
+        6,
+        7,
+    ]
+
+    este = render._sprite("cazador", 2)
+    assert este is assets.personaje("cazador", 2)
+    assert este.get_size() == (assets.LADO_SPRITE, assets.LADO_SPRITE)
+    sur = render._sprite("cazador", 0)
+    assert pygame.image.tobytes(este, "RGBA") != pygame.image.tobytes(sur, "RGBA")
+
+
+def test_dibujar_frame_pinta_el_giro_que_le_pasan(
+    pygame_dummy: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Criterio 2: el giro de `direcciones` llega al sprite, no se queda en el argumento.
+
+    Mutación que caza: pasar `direcciones=None` dentro de `dibujar_frame` deja
+    los 29 tests en verde si falta este.
+    """
+    from tribal.core import mundo as modulo_mundo
+    from tribal.ui import render
+
+    mundo = modulo_mundo.crear(seed=7, individuos=3)
+    bicho = mundo.individuos[0]
+    rol = render.personaje_para(bicho)
+    pedidas: list[tuple[str, int]] = []
+    original = render._sprite
+
+    def espia(nombre: str, rotacion: int = 0) -> pygame.Surface:
+        pedidas.append((nombre, rotacion))
+        return original(nombre, rotacion)
+
+    monkeypatch.setattr(render, "_sprite", espia)
+    render.dibujar_frame(mundo, direcciones={bicho.id: 2})
+
+    assert (rol, 2) in pedidas, f"el sprite de {bicho.id} no pidió la rotación este: {pedidas}"
+    assert pedidas.count((rol, 2)) == 1
+
+
+def test_el_bucle_pasa_las_direcciones_a_dibujar_frame(
+    pygame_dummy: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Criterio 2: `app.bucle` entrega a `dibujar_frame` una rotación por individuo vivo.
+
+    Mutación que caza: quitar `direcciones=` de la llamada en `bucle` dejaba la
+    suite entera en verde antes de este test.
+    """
+    from tribal.core import mundo as modulo_mundo
+    from tribal.sim import Simulacion
+    from tribal.ui import app, render
+
+    _guion(monkeypatch, [])
+    simulacion = Simulacion(modulo_mundo.crear(seed=7, individuos=8))
+    recibidas: list[dict[int, int] | None] = []
+    original = render.dibujar_frame
+
+    def espia(
+        mundo: Mundo,
+        nodos: int | None = None,
+        era: str | None = None,
+        estado: str | None = None,
+        direcciones: dict[int, int] | None = None,
+    ) -> pygame.Surface:
+        recibidas.append(direcciones)
+        return original(mundo, nodos=nodos, era=era, estado=estado, direcciones=direcciones)
+
+    monkeypatch.setattr(render, "dibujar_frame", espia)
+    app.bucle(simulacion, ticks_max=5)
+
+    assert recibidas, "el bucle no dibujó"
+    assert all(isinstance(giros, dict) for giros in recibidas)
+    vivos = {individuo.id for individuo in simulacion.mundo.individuos}
+    assert recibidas[-1] is not None and set(recibidas[-1]) == vivos
+    # Con 5 ticks ya hubo movimiento: algún giro distinto de sur (0).
+    assert any(giro != 0 for giro in recibidas[-1].values()), recibidas
+
+
+def test_parado_conserva_la_ultima_direccion(pygame_dummy: None) -> None:
+    """Criterio 3: la app recuerda el giro y no lo borra cuando el individuo para."""
+    from tribal.core import mundo as modulo_mundo
+    from tribal.ui import app
+
+    mundo = modulo_mundo.crear(seed=7, individuos=1)
+    bicho = mundo.individuos[0]
+    vistas: dict[int, tuple[float, float, int]] = {}
+
+    # Primer frame, sin memoria: mira al sur.
+    assert app.direcciones(mundo, vistas)[bicho.id] == 0
+
+    bicho.x += 1.0  # se mueve al este
+    assert app.direcciones(mundo, vistas)[bicho.id] == 2
+    # Se para: misma posición en el frame siguiente, conserva el este.
+    assert app.direcciones(mundo, vistas)[bicho.id] == 2
+    # Y si ahora sube mientras avanza, gira al noreste.
+    bicho.x += 1.0
+    bicho.y -= 1.0
+    assert app.direcciones(mundo, vistas)[bicho.id] == 3
+
+
+def test_la_direccion_es_de_la_vista_y_no_cambia_la_partida(pygame_dummy: None) -> None:
+    """Criterio 5: ni el individuo ni el JSON de la partida llevan la dirección."""
+    import dataclasses
+    import json
+
+    from tribal.core import mundo as modulo_mundo
+    from tribal.core.modelos import Individuo
+    from tribal.sim import Simulacion
+    from tribal.ui import app, render
+
+    campos = {campo.name for campo in dataclasses.fields(Individuo)}
+    assert not campos & {"direccion", "rotacion", "giro", "mirando"}
+
+    con_vista = Simulacion(modulo_mundo.crear(seed=7, individuos=8))
+    sin_vista = Simulacion(modulo_mundo.crear(seed=7, individuos=8))
+    vistas: dict[int, tuple[float, float, int]] = {}
+    for _ in range(40):
+        con_vista.step()
+        sin_vista.step()
+        rotaciones = app.direcciones(con_vista.mundo, vistas)
+        render.dibujar_frame(con_vista.mundo, direcciones=rotaciones)
+
+    assert json.dumps(con_vista.resumen(), sort_keys=True) == json.dumps(
+        sin_vista.resumen(), sort_keys=True
     )

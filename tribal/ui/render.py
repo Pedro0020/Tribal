@@ -23,6 +23,24 @@ ALTO_HUD = 14
 #: `TILE_PX` es 16, para que el fallback se vea como el de siempre, ampliado.
 _LADO_BASE = 8
 
+#: Lado visible de un personaje: 24 px, centrado en el tile y con los pies en
+#: su borde inferior, así que crece hacia arriba y hacia los lados.
+LADO_SPRITE = assets.LADO_SPRITE
+
+#: Rotación del kit (columna de la hoja de 48 px) para cada dirección de
+#: movimiento. El orden es el de `docs/art/README.md` §6.4: sur, sureste, este,
+#: noreste, norte, noroeste, oeste, suroeste.
+_ROTACION = {
+    (0, 1): 0,
+    (1, 1): 1,
+    (1, 0): 2,
+    (1, -1): 3,
+    (0, -1): 4,
+    (-1, -1): 5,
+    (-1, 0): 6,
+    (-1, 1): 7,
+}
+
 #: Edad (dos madureces cumplidas) a partir de la cual el sprite es el anciano.
 EDAD_ANCIANO = 2 * MADUREZ_TICKS
 
@@ -109,6 +127,37 @@ def _escalar(base: pygame.Surface) -> pygame.Surface:
     return pygame.transform.scale(base, (base.get_width() * factor, base.get_height() * factor))
 
 
+def _escalar_personaje(base: pygame.Surface) -> pygame.Surface:
+    """Amplía un personaje procedural de 8 px a `LADO_SPRITE` y lo ancla por los pies."""
+    factor = LADO_SPRITE // _LADO_BASE
+    return assets.anclar(
+        pygame.transform.scale(base, (base.get_width() * factor, base.get_height() * factor))
+    )
+
+
+def direccion(dx: float, dy: float) -> int | None:
+    """Rotación de 8 de un desplazamiento (dx, dy); `None` si no hubo movimiento.
+
+    Es el signo de cada eje, no el ángulo: un paso casi recto pero con algo de
+    deriva usa la celda diagonal, que es la que le toca de verdad.
+    """
+    if dx == 0 and dy == 0:
+        return None
+    return _ROTACION[((dx > 0) - (dx < 0), (dy > 0) - (dy < 0))]
+
+
+def _posicion_sprite(individuo: Individuo) -> tuple[int, int]:
+    """Esquina del sprite: centrado en el tile y con los pies en su borde inferior.
+
+    Los individuos se solapan con los tiles vecinos porque el sprite mide más
+    que un tile: es lo que se busca, y el HUD se pinta después para quedar encima.
+    """
+    return (
+        int(individuo.x * TILE_PX) + (TILE_PX - LADO_SPRITE) // 2,
+        ALTO_HUD + int(individuo.y * TILE_PX) + TILE_PX - LADO_SPRITE,
+    )
+
+
 def texto_hud(
     mundo: Mundo, nodos: int | None = None, era: str | None = None, estado: str | None = None
 ) -> str:
@@ -139,12 +188,15 @@ def dibujar_frame(
     nodos: int | None = None,
     era: str | None = None,
     estado: str | None = None,
+    direcciones: dict[int, int] | None = None,
 ) -> pygame.Surface:
     """Dibuja el mundo entero en una Surface nueva (no toca el estado del mundo).
 
     `nodos` y `era` son datos culturales que solo se pintan; sin ellos el HUD
     muestra `—` y el frame es el mismo que sin HUD cultural. `estado` añade a
-    la línea la pausa, la velocidad y el zoom que lleva la app.
+    la línea la pausa, la velocidad y el zoom que lleva la app. `direcciones` es
+    la rotación de 8 de cada individuo (`id` → 0..7) que recuerda la app; sin
+    ella todos miran al sur, la celda 0 del kit.
     """
     lienzo = pygame.Surface(tamano_ventana(mundo))
     lienzo.fill(COLOR_HUD)
@@ -157,13 +209,14 @@ def dibujar_frame(
         elif recurso.tipo == TipoRecurso.CAZA and recurso.cantidad > 0:
             lienzo.blit(_marcador_caza(), (recurso.x * TILE_PX, ALTO_HUD + recurso.y * TILE_PX))
 
+    giros = direcciones or {}
     for individuo in mundo.individuos:
         cria = individuo.edad < individuo.madurez
-        sprite = _sprite_cria(individuo.sexo) if cria else _sprite(personaje_para(individuo))
-        lienzo.blit(
-            sprite,
-            (int(individuo.x * TILE_PX), ALTO_HUD + int(individuo.y * TILE_PX)),
-        )
+        if cria:
+            sprite = _sprite_cria(individuo.sexo)
+        else:
+            sprite = _sprite(personaje_para(individuo), giros.get(individuo.id, 0))
+        lienzo.blit(sprite, _posicion_sprite(individuo))
 
     for depredador in mundo.depredadores:
         lienzo.blit(
@@ -411,9 +464,9 @@ def _arbol() -> pygame.Surface:
 
 
 @cache
-def _sprite(rol: str) -> pygame.Surface:
+def _sprite(rol: str, rotacion: int = 0) -> pygame.Surface:
     """Adulto: celda del kit si existe, si no el humano procedural ampliado."""
-    kit = assets.personaje(rol)
+    kit = assets.personaje(rol, rotacion)
     if kit is not None:
         return kit
 
@@ -426,7 +479,7 @@ def _sprite(rol: str) -> pygame.Surface:
     pygame.draw.rect(base, _PIEL, pygame.Rect(6, 4, 1, 2))
     pygame.draw.rect(base, _PIERNAS, pygame.Rect(2, 7, 1, 2))
     pygame.draw.rect(base, _PIERNAS, pygame.Rect(5, 7, 1, 2))
-    return _escalar(base)
+    return _escalar_personaje(base)
 
 
 @cache
@@ -438,7 +491,7 @@ def _sprite_cria(sexo: str) -> pygame.Surface:
     pygame.draw.rect(base, _TUNICA[sexo], pygame.Rect(2, 5, 4, 2))
     pygame.draw.rect(base, _PIERNAS, pygame.Rect(3, 7, 1, 1))
     pygame.draw.rect(base, _PIERNAS, pygame.Rect(4, 7, 1, 1))
-    return _escalar(base)
+    return _escalar_personaje(base)
 
 
 @cache

@@ -1,10 +1,10 @@
 # 🏹 Tribal
 
 ![Python](https://img.shields.io/badge/Python-3.12+-blue?logo=python&logoColor=white)
-![Version](https://img.shields.io/badge/Version-0.1.99-green)
+![Version](https://img.shields.io/badge/Version-0.1.100-green)
 ![Author](https://img.shields.io/badge/Author-Pedro0020-blueviolet)
 
-**Versión:** 0.1.99
+**Versión:** 0.1.100
 
 > Una banda de homínidos despierta en un mundo hostil sin nada y, generación tras generación, **la civilización aparece sola**.
 
@@ -93,7 +93,7 @@ git clone https://github.com/Pedro0020/Tribal.git && cd Tribal
 uv sync --extra dev        # juego + tests; solo el juego: uv sync
 ./init.sh                  # entorno, arnés y suite de tests
 uv run python -m tribal --version
-# tribal 0.1.99
+# tribal 0.1.100
 ```
 
 ### 2. Arrancar Ollama y crear `tribal-llm` (opcional)
@@ -1062,7 +1062,11 @@ Desde el 2026-12-01 los **tiles, personajes y props salen del kit de
 `docs/art/kit-16px`**: los tilesets Wang cubren hierba, agua y bosque directos
 por `TipoTile`; los cuatro personajes del kit se eligen con un mapeo
 determinista (anciano por edad, chamán si el genoma es divergente o si sabe
-enseñar, recolectora o cazador según sexo) y se dibujan a 16×16; el centro de cada parche de comida lleva su
+enseñar, recolectora o cazador según sexo) y se dibujan a **24×24 px con los
+pies anclados al borde inferior del tile**, usando una de las **8 rotaciones**
+de la hoja según su último movimiento (al pararse conservan la última); la
+dirección vive en la vista, no en el individuo, así que no entra en `resumen()`
+ni cambia la partida. El centro de cada parche de comida lleva su
 prop (bayas, rocas). Si falta un PNG —o todo `docs/art`— cada pieza cae al
 dibujo procedural de siempre, ampliado ×2, sin excepción. El depredador sigue
 siendo el cuadrúpedo oscuro de ojo rojo y el HUD mantiene tick, población y

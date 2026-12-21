@@ -8,10 +8,15 @@ deja de llamar a `step()` y el zoom escala la Surface ya dibujada.
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 import pygame
 
 from tribal.sim import Simulacion
 from tribal.ui import ErrorVentana, render
+
+if TYPE_CHECKING:
+    from tribal.core.modelos import Mundo
 
 FPS = 60
 
@@ -20,6 +25,27 @@ VELOCIDADES = {pygame.K_1: 1, pygame.K_2: 2, pygame.K_3: 5}
 #: Factores de zoom sobre la Surface dibujada, de `-` a `+`.
 ZOOM_MIN = 1
 ZOOM_MAX = 3
+
+
+def direcciones(mundo: Mundo, vistas: dict[int, tuple[float, float, int]]) -> dict[int, int]:
+    """Rotación de 8 de cada individuo según su último movimiento.
+
+    `vistas` es la memoria del bucle (id → última posición y rotación): quien no
+    se ha movido desde el frame anterior conserva la rotación, así que parado
+    sigue mirando hacia donde iba. Quien aún no se ha movido mira al sur, la
+    celda 0 del kit. Es estado de la vista: no toca el mundo ni la partida.
+    """
+    rotaciones: dict[int, int] = {}
+    for individuo in mundo.individuos:
+        previa = vistas.get(individuo.id)
+        giro = previa[2] if previa is not None else 0
+        if previa is not None:
+            nueva = render.direccion(individuo.x - previa[0], individuo.y - previa[1])
+            if nueva is not None:
+                giro = nueva
+        vistas[individuo.id] = (individuo.x, individuo.y, giro)
+        rotaciones[individuo.id] = giro
+    return rotaciones
 
 
 def escala_que_cabe(tamano: tuple[int, int], pantalla: tuple[int, int]) -> int:
@@ -72,6 +98,7 @@ def bucle(simulacion: Simulacion, ticks_max: int = 0) -> None:
     zoom = 1
     aviso = ""
     hechos = 0
+    vistas: dict[int, tuple[float, float, int]] = {}
     try:
         while True:
             for evento in pygame.event.get():
@@ -111,6 +138,7 @@ def bucle(simulacion: Simulacion, ticks_max: int = 0) -> None:
                 nodos=simulacion.grafo.contar()["activos"],
                 era=simulacion.era_texto,
                 estado=estado,
+                direcciones=direcciones(simulacion.mundo, vistas),
             )
             pantalla.blit(para_pantalla(frame, zoom, divisor), (0, 0))
             pygame.display.flip()

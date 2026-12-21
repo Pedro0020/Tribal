@@ -12,6 +12,7 @@ añade aquí una entrada por cada feature cerrada del arnés.
 
 ### Añadido
 
+- personajes a 24 px con las 8 rotaciones del kit (UI-LEGIBILIDAD)
 - cachear la capa de terreno y bajar el frame a 1,5 ms (UI-FRAME)
 
 ## [Unreleased] — 2026-12-01

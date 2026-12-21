@@ -62,9 +62,16 @@ _TILE_WANG = {
     15: (0, 3),
 }
 
-#: Lado de la celda del kit y lado del lienzo de personaje.
+#: Lado de la celda del kit y lado de la celda de personaje.
 LADO_TILE = 16
-LADO_PERSONAJE = 48
+LADO_CELDA = 48
+
+#: Lado del personaje ya visible: la celda se reduce 2:1 y se ancla por los pies.
+LADO_SPRITE = 24
+
+#: Rotaciones por hoja de personaje, en el orden del kit: sur, sureste, este,
+#: noreste, norte, noroeste, oeste, suroeste (`docs/art/README.md` §6.4).
+ROTACIONES = 8
 
 
 @cache
@@ -102,17 +109,39 @@ def tile_wang(hoja: str, mascara: int) -> pygame.Surface | None:
         return None
 
 
+def anclar(imagen: pygame.Surface) -> pygame.Surface:
+    """Centra el contenido de `imagen` en un lienzo de `LADO_SPRITE` con los pies abajo.
+
+    Se centra por la caja de píxeles opacos, no por el lienzo: la celda del kit
+    trae aire alrededor y el personaje tiene que pisar el borde inferior del
+    tile, no flotar sobre su centro. Lo que no cabe por arriba se recorta (en el
+    procedural es la fila vacía de encima del pelo).
+    """
+    caja = imagen.get_bounding_rect()
+    lienzo = pygame.Surface((LADO_SPRITE, LADO_SPRITE), pygame.SRCALPHA)
+    if caja.width and caja.height:
+        lienzo.blit(
+            imagen,
+            ((LADO_SPRITE - caja.width) // 2 - caja.x, LADO_SPRITE - caja.height - caja.y),
+        )
+    return lienzo
+
+
 @cache
-def personaje(nombre: str) -> pygame.Surface | None:
-    """Rotación 0 (mirando al sur) de un personaje, escalada a 16×16."""
+def personaje(nombre: str, rotacion: int = 0) -> pygame.Surface | None:
+    """Rotación `rotacion` de un personaje, reducida a `LADO_SPRITE` y anclada.
+
+    `rotacion` es el índice del kit: 0 sur, 1 sureste, 2 este, 3 noreste, 4
+    norte, 5 noroeste, 6 oeste, 7 suroeste.
+    """
     sheet = _cargar(f"personajes/{nombre}.png")
     if sheet is None:
         return None
     try:
-        celda = sheet.subsurface((0, 0, LADO_PERSONAJE, LADO_PERSONAJE))
+        celda = sheet.subsurface(((rotacion % ROTACIONES) * LADO_CELDA, 0, LADO_CELDA, LADO_CELDA))
     except ValueError:
         return None
-    return pygame.transform.scale(celda, (LADO_TILE, LADO_TILE))
+    return anclar(pygame.transform.scale(celda, (LADO_SPRITE, LADO_SPRITE)))
 
 
 @cache

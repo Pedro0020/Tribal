@@ -2113,8 +2113,11 @@
         "si hay que guardar la direccion en el individuo, no entra en el resumen determinista ni cambia el JSON de la partida",
         "test: un individuo que se mueve al este usa la celda de rotacion este y su sprite mide 24 px"
       ],
-      "status": "pending",
-      "depends_on": []
+      "status": "done",
+      "depends_on": [],
+      "started": "2026-12-21",
+      "review_rounds": 1,
+      "closed": "2026-12-21"
     },
     {
       "id": "UI-CRONICA",
@@ -2179,6 +2182,21 @@
         "a 5x con 73 vivos: 5*step + frame <= 16,67 ms por frame",
         "el resultado de la partida es identico byte a byte al de antes del cambio (misma seed, mismos ticks, mismo resumen JSON)",
         "ningun test existente del motor se relaja"
+      ],
+      "status": "pending",
+      "depends_on": []
+    },
+    {
+      "id": "ART-DIRECCION",
+      "title": "Nivel grafico: textura de terreno, sombras y profundidad",
+      "description": "Nivel grafico: textura de terreno, sombras y profundidad",
+      "acceptance_criteria": [
+        "el color mas frecuente del mapa baja de 89,7% a <= 55% de los pixeles (histograma del frame, muestreo 1/4, seed 7)",
+        "la hierba usa los 3 verdes de docs/art/palette.json (grass-dark, grass-light, leaf) repartidos por hash determinista de (x,y), sin crear TipoTile nuevo",
+        "todo pixel opaco de terreno, props y personajes pertenece a docs/art/palette.json (regla 1 del fichero)",
+        "cada personaje y prop proyecta sombra de 1 px hacia abajo-derecha y se dibujan ordenados por y, de modo que lo de abajo tapa a lo de arriba",
+        "el frame no cambia el JSON de la partida y sigue siendo determinista",
+        "captura del frame comparada con docs/art/mockup-16px.png en el informe, diciendo si se acerca o no"
       ],
       "status": "pending",
       "depends_on": []

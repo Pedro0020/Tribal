@@ -3537,3 +3537,26 @@ criterio 4: step+frame a 1x = 11.4-11.8 ms (tope 16.67); a 5x NO se cumple (~47 
 ```
 
 </details>
+
+## UI-LEGIBILIDAD — Personajes a 24 px y con direccion
+
+- **Cerrada:** 2026-12-21
+- **Verificación:** ./init.sh en verde · 904 passed in 574.04s (0:09:34)
+- **Certeza del reviewer:** 0.9
+- **Cambios:** tribal/ui/assets.py (LADO_SPRITE=24, ROTACIONES=8, anclar(), personaje(nombre, rotacion=0) recorta la celda 48 y reduce 2:1); tribal/ui/render.py (_ROTACION, direccion(dx,dy), _posicion_sprite, _escalar_personaje, _sprite(rol,rotacion=0), dibujar_frame(...,direcciones=None)); tribal/ui/app.py (direcciones(mundo,vistas) y el bucle la pasa); tests/test_render.py (7 tests nuevos, 2 ajustados, _limpiar_render tolera espías); README.md (parrafo de personajes a 24 px y 8 rotaciones)
+- **Decisiones:** La direccion vive en la vista (app.vistas: id -> x,y,rotacion), no en Individuo: resumen() y el JSON de la partida quedan identicos byte a byte (test de determinismo). El sprite de 24 px conserva la huella de la celda de 16 px que ocupaba antes y crece hacia arriba y a los lados, con el pie en el borde inferior de esa huella. El giro se deriva del signo de (dx,dy) y se conserva si no hay desplazamiento. La cria no tiene PNG en el kit: sigue procedural pero anclada al mismo lienzo de 24. No bloqueante aceptado: centrado horizontal de anclar() sin test, vistas no se poda, desbordes en bordes del mapa. Bugs de UI-FRAME corregidos en el paso: el espia de F5 no aceptaba direcciones y el test del kit asumia sprites de 16 px.
+- **Pendiente:** _(nada)_
+
+<details><summary>Evidencia</summary>
+
+```
+uv run pytest -q (reviewer, corrida autoritativa) -> 1588 passed, 1 skipped in 672.34s
+harness gate -> success=true, ready=true, errors=0, warnings=0 (904 passed en el gate)
+uv run pytest tests/test_render.py -q -> 31 passed in 5.00s
+ruff check . / ruff format --check tribal tests (148) / mypy tribal: limpios
+criterios: 24x24 pies en bottom==24 (4 roles x 8 rotaciones); rotacion este=2 usada por dibujar_frame (espia _sprite); bucle pasa direcciones (dict con todos los vivos y giro != 0 en 5 ticks); parado conserva; cria y adulto mismo anclaje 24; resumen() identico byte a byte (12412 bytes, 200 ticks) y Individuo sin campo de direccion
+mutaciones del reviewer: giros={} -> falla test del giro; quitar direcciones= de bucle -> falla test del bucle
+captura: %TEMP%\\opencode\\ui-legibilidad.png (seed 7, 1800 ticks, giros {0,1,3,5,7}, 12 individuos en el recorte de 74 vivos)
+```
+
+</details>
