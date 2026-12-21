@@ -7,6 +7,7 @@ el mundo y devuelve una `Surface`; quién la pinta en pantalla es `tribal.ui.app
 
 from __future__ import annotations
 
+import math
 from collections.abc import Sequence
 from functools import cache, lru_cache
 
@@ -62,40 +63,154 @@ COLOR_TEXTO = (232, 226, 210)
 #: Teclas que atiende `tribal.ui.app.bucle`.
 AYUDA_TECLAS = "ESPACIO pausa  1/2/3 velocidad  +/- zoom  F5 guardar  ESC salir"
 
-_HIERBA = [(74, 140, 72), (82, 148, 76), (68, 132, 68)]
-_HIERBA_PUNTO = (54, 112, 58)
+#: Los 20 colores de `docs/art/palette.json` (Paleolítico 20). Todo lo que se
+#: dibuja procedural —terreno, props, marcadores y personajes— sale de aquí.
+_INK = (24, 16, 16)
+_SOMBRA = (48, 32, 32)
+_CORTEZA = (88, 56, 48)
+_CUERO = (144, 112, 64)
+_TAN = (176, 112, 56)
+_ARENA = (200, 128, 64)
+_HUESO = (224, 195, 154)
+_HUESO_CLARO = (242, 230, 201)
+_BOSQUE = (40, 64, 40)
+_HIERBA_OSCURA = (72, 96, 40)
+_HIERBA_CLARA = (112, 140, 60)
+_HOJA = (154, 174, 62)
+_AGUA_OSCURA = (48, 80, 88)
+_AGUA_COLOR = (56, 104, 120)
+_AGUA_CLARA = (112, 160, 176)
+_PIEDRA_OSCURA = (94, 90, 82)
+_PIEDRA = (141, 138, 128)
+_TIERRA_ROJA = (168, 64, 44)
+_BRASA = (224, 144, 64)
+_LLAMA = (244, 201, 93)
+
+_HIERBA = [_HIERBA_CLARA, _HIERBA_OSCURA, _HOJA]
+_HIERBA_PUNTO = _HIERBA_OSCURA
 #: Matas de hierba por variante: puntos sueltos, no una trama repetida.
 _PUNTOS_HIERBA = (
     ((1, 3), (5, 6), (3, 1)),
     ((6, 2), (2, 6), (4, 4)),
     ((0, 5), (4, 0), (7, 3)),
 )
-_AGUA = [(40, 96, 168), (48, 106, 182)]
-_AGUA_BRILLO = (86, 152, 208)
-_TRONCO = (88, 62, 38)
-_COPA = [(32, 92, 46), (40, 104, 52)]
-_BAYA = (196, 48, 52)
-_CAZA = (150, 112, 62)
-_PIEL = (232, 190, 150)
-_PELO = (44, 30, 22)
-_PIERNAS = (58, 48, 40)
-_TUNICA = {"m": (146, 88, 46), "f": (170, 66, 60)}
+_AGUA = [_AGUA_OSCURA, _AGUA_COLOR]
+_AGUA_BRILLO = _AGUA_CLARA
+_TRONCO = _CORTEZA
+_COPA = [_BOSQUE, _HIERBA_OSCURA]
+_BAYA = _TIERRA_ROJA
+_CAZA = _CUERO
+_PIEL = _HUESO
+_PELO = _SOMBRA
+_PIERNAS = _CORTEZA
+_TUNICA = {"m": _TAN, "f": _TIERRA_ROJA}
 #: Depredador: pelaje oscuro y ojo rojo, para no confundirlo con la tribu.
-_PELAJE = (66, 58, 52)
-_PELAJE_CLARO = (92, 80, 70)
-_OJO = (214, 54, 42)
-#: Tinte de estación sobre el mapa: (color, alfa). Primavera y verano no llevan.
+_PELAJE = _PIEDRA_OSCURA
+_PELAJE_CLARO = _PIEDRA
+_OJO = _TIERRA_ROJA
+#: Tinte de estación sobre el mapa: mapa de color a color dentro de la paleta,
+#: sin alfa ni mezcla (regla 2 del kit). Primavera y verano no llevan.
 _TINTE_ESTACION = {
-    "otono": ((204, 132, 44), 30),
-    "invierno": ((150, 190, 226), 38),
+    "otono": {
+        _HIERBA_CLARA: _CUERO,
+        _HIERBA_OSCURA: _CORTEZA,
+        _HOJA: _ARENA,
+        _BOSQUE: _CORTEZA,
+    },
+    "invierno": {
+        _HIERBA_CLARA: _PIEDRA,
+        _HIERBA_OSCURA: _PIEDRA_OSCURA,
+        _HOJA: _HUESO,
+        _BOSQUE: _PIEDRA_OSCURA,
+    },
 }
 #: Marcador del centro de cada parche; gris si está agotado (no da de comer).
 _PARCHE = {
-    TipoRecurso.AGUA: (86, 152, 208),
-    TipoRecurso.BAYAS: (208, 72, 64),
-    TipoRecurso.CAZA: (168, 124, 70),
+    TipoRecurso.AGUA: _AGUA_CLARA,
+    TipoRecurso.BAYAS: _TIERRA_ROJA,
+    TipoRecurso.CAZA: _CUERO,
 }
-_PARCHE_AGOTADO = (96, 96, 96)
+_PARCHE_AGOTADO = _PIEDRA_OSCURA
+
+#: Tonos de la hierba, de oscuro a claro: los tres verdes de la paleta.
+_TONOS_HIERBA = (_HIERBA_OSCURA, _HIERBA_CLARA, _HOJA)
+#: Niveles de dithering por pareja de tonos (8 oscuro→claro + 8 claro→hoja).
+_NIVELES_HIERBA = 8
+#: Desviación con la que se normaliza el ruido a uniforme (CDF normal): el
+#: ruido de valor se concentra en 0,5 y sin esto los niveles se apelmazaban
+#: en los extremos y grass-light se comía más de la mitad del mapa.
+_SIGMA_HIERBA = 0.20
+#: Corte entre la pareja oscuro→claro y la pareja claro→hoja, ya normalizado.
+#: En 0,75 los tres verdes quedan ~37,5 / 50 / 12,5 % de la hierba.
+_CORTE_HIERBA = 0.75
+#: Lado de una celda de hierba procedural; coincide con el tile del kit.
+_LADO_HIERBA = 16
+#: Anchura (en tiles) de la mancha de ruido que guía el dithering.
+_MANCHA_HIERBA = 10
+
+
+def _hash_entero(x: int, y: int, semilla: int) -> int:
+    """Hash entero determinista: no depende de `hash()`, que cambia por proceso."""
+    n = (x * 374761393 + y * 668265263 + semilla * 1442695041) & 0xFFFFFFFF
+    n = ((n ^ (n >> 13)) * 1274126177) & 0xFFFFFFFF
+    return n ^ (n >> 16)
+
+
+def _valor_noise(x: int, y: int) -> float:
+    """Ruido de valor interpolado en [0, 1): manchas coherentes de `_MANCHA_HIERBA`."""
+    gx, gy = x // _MANCHA_HIERBA, y // _MANCHA_HIERBA
+    fx = (x % _MANCHA_HIERBA) / _MANCHA_HIERBA
+    fy = (y % _MANCHA_HIERBA) / _MANCHA_HIERBA
+    sx = fx * fx * (3.0 - 2.0 * fx)
+    sy = fy * fy * (3.0 - 2.0 * fy)
+
+    def esquina(ix: int, iy: int) -> float:
+        return (_hash_entero(ix, iy, 7) & 0xFFFF) / 0xFFFF
+
+    arriba = esquina(gx, gy) * (1.0 - sx) + esquina(gx + 1, gy) * sx
+    abajo = esquina(gx, gy + 1) * (1.0 - sx) + esquina(gx + 1, gy + 1) * sx
+    return arriba * (1.0 - sy) + abajo * sy
+
+
+def _variante_hierba(x: int, y: int) -> int:
+    """Nivel de dithering (0..15) de la hierba en (x, y).
+
+    0..7 mezclan grass-dark → grass-light; 8..15, grass-light → leaf. La
+    probabilidad del segundo tono sale del ruido continuo de (x, y),
+    normalizado a uniforme (CDF normal) para que los 16 niveles se repartan
+    de forma pareja y ningún extremo se coma el mapa.
+    """
+    ruido = _valor_noise(x, y)
+    uniforme = 0.5 * (1.0 + math.erf((ruido - 0.5) / (_SIGMA_HIERBA * math.sqrt(2.0))))
+    if uniforme < _CORTE_HIERBA:
+        p = uniforme / _CORTE_HIERBA
+        return min(_NIVELES_HIERBA - 1, int(p * _NIVELES_HIERBA))
+    p = (uniforme - _CORTE_HIERBA) / (1.0 - _CORTE_HIERBA)
+    return _NIVELES_HIERBA + min(_NIVELES_HIERBA - 1, int(p * _NIVELES_HIERBA))
+
+
+@cache
+def _hierba_tile(variante: int) -> pygame.Surface:
+    """Tile de 16×16 de hierba con dithering por píxel entre dos verdes.
+
+    Cada píxel elige el segundo tono con la probabilidad del nivel, por hash
+    determinista de (px, py, nivel): el reparto es grano dentro del tile, no
+    un color de tile entero.
+    """
+    nivel = variante % _NIVELES_HIERBA
+    if variante < _NIVELES_HIERBA:
+        tono_a, tono_b = _HIERBA_OSCURA, _HIERBA_CLARA
+    else:
+        tono_a, tono_b = _HIERBA_CLARA, _HOJA
+    probabilidad = (nivel + 0.5) / _NIVELES_HIERBA
+    tile = pygame.Surface((_LADO_HIERBA, _LADO_HIERBA))
+    for py in range(_LADO_HIERBA):
+        for px in range(_LADO_HIERBA):
+            # La misma matriz de umbrales en todos los niveles: los granos de
+            # tiles vecinos encajan y no se ve la costura del tile.
+            dado = (_hash_entero(px, py, 101) & 0xFFFF) / 0xFFFF
+            tile.set_at((px, py), tono_b if dado < probabilidad else tono_a)
+    return tile
 
 
 def tamano_ventana(mundo: Mundo) -> tuple[int, int]:
@@ -201,31 +316,94 @@ def dibujar_frame(
     lienzo = pygame.Surface(tamano_ventana(mundo))
     lienzo.fill(COLOR_HUD)
 
-    lienzo.blit(_capa_estatica(*_clave_capa(mundo)), (0, ALTO_HUD))
+    clave = _clave_capa(mundo)
+    lienzo.blit(_capa_estatica(*clave), (0, ALTO_HUD))
+    objetos = _objetos_del_frame(mundo, direcciones or {}, clave[2])
+    for _, _, _, sprite, pos in sorted(objetos, key=lambda objeto: objeto[:3]):
+        lienzo.blit(sprite, pos)
+
+    _dibujar_hud(lienzo, mundo, nodos, era, estado)
+    return lienzo
+
+
+def _objetos_del_frame(
+    mundo: Mundo,
+    giros: dict[int, int],
+    tiles: tuple[tuple[TipoTile, ...], ...],
+) -> list[tuple[int, int, int, pygame.Surface, tuple[int, int]]]:
+    """Lo que va por encima del terreno, con la y de su base para ordenarlos.
+
+    Cada entrada es `(base_y, x, orden, sprite_con_sombra, posición)`: lo que
+    pisa más abajo se dibuja después y tapa a lo de arriba. El `orden` solo
+    desempata de forma determinista.
+    """
+    objetos: list[tuple[int, int, int, pygame.Surface, tuple[int, int]]] = []
+    orden = 0
+
+    arbol = _acacia()
+    arbol_con_sombra = _con_sombra(arbol)
+    for ax, ay in _acacias(tiles):
+        pos = (
+            ax * TILE_PX + (TILE_PX - arbol.get_width()) // 2,
+            ALTO_HUD + ay * TILE_PX + (TILE_PX - arbol.get_height()) // 2,
+        )
+        objetos.append((pos[1] + arbol.get_height(), pos[0], orden, arbol_con_sombra, pos))
+        orden += 1
+
+    for tipo, x, y, lleno in _parches_visibles(mundo):
+        prop = None
+        if lleno:
+            nombre = _PROP_PARCHE.get(tipo)
+            prop = assets.prop(nombre) if nombre else None
+        if prop is not None:
+            pos = (
+                int(x * TILE_PX) + (TILE_PX - prop.get_width()) // 2,
+                ALTO_HUD + int(y * TILE_PX) + (TILE_PX - prop.get_height()) // 2,
+            )
+            objetos.append((pos[1] + prop.get_height(), pos[0], orden, _con_sombra(prop), pos))
+        else:
+            color = _PARCHE[tipo] if lleno else _PARCHE_AGOTADO
+            pos = (int(x * TILE_PX), ALTO_HUD + int(y * TILE_PX))
+            objetos.append((pos[1] + 2, pos[0], orden, _punto_parche(color), pos))
+        orden += 1
 
     for recurso in mundo.recursos:
         if recurso.tipo == TipoRecurso.BAYAS and recurso.cantidad > 0:
-            lienzo.blit(_marcador_bayas(), (recurso.x * TILE_PX, ALTO_HUD + recurso.y * TILE_PX))
+            marcador = _marcador_bayas()
         elif recurso.tipo == TipoRecurso.CAZA and recurso.cantidad > 0:
-            lienzo.blit(_marcador_caza(), (recurso.x * TILE_PX, ALTO_HUD + recurso.y * TILE_PX))
+            marcador = _marcador_caza()
+        else:
+            continue
+        pos = (recurso.x * TILE_PX, ALTO_HUD + recurso.y * TILE_PX)
+        objetos.append((pos[1] + marcador.get_height(), pos[0], orden, _con_sombra(marcador), pos))
+        orden += 1
 
-    giros = direcciones or {}
     for individuo in mundo.individuos:
         cria = individuo.edad < individuo.madurez
         if cria:
             sprite = _sprite_cria(individuo.sexo)
         else:
             sprite = _sprite(personaje_para(individuo), giros.get(individuo.id, 0))
-        lienzo.blit(sprite, _posicion_sprite(individuo))
+        pos = _posicion_sprite(individuo)
+        objetos.append((pos[1] + sprite.get_height(), pos[0], orden, _con_sombra(sprite), pos))
+        orden += 1
 
+    depredador_base = _sprite_depredador()
+    depredador_sprite = _con_sombra(depredador_base)
     for depredador in mundo.depredadores:
-        lienzo.blit(
-            _sprite_depredador(),
-            (int(depredador.x * TILE_PX), ALTO_HUD + int(depredador.y * TILE_PX)),
+        pos = (int(depredador.x * TILE_PX), ALTO_HUD + int(depredador.y * TILE_PX))
+        objetos.append(
+            (
+                pos[1] + depredador_base.get_height(),
+                pos[0],
+                orden,
+                depredador_sprite,
+                pos,
+            )
         )
+        orden += 1
 
-    _dibujar_hud(lienzo, mundo, nodos, era, estado)
-    return lienzo
+    return objetos
 
 
 def _clave_capa(
@@ -235,29 +413,24 @@ def _clave_capa(
     int,
     tuple[tuple[TipoTile, ...], ...],
     str | None,
-    tuple[tuple[TipoRecurso, float, float, bool], ...],
 ]:
     """Lo que identifica la capa estática: su **contenido**, no el objeto mundo.
 
     `id(mundo)` sería una trampa: la dirección de un `Mundo` liberado se
     reutiliza y dos partidas distintas acabarían compartiendo terreno. La
-    clave es el mapa de tiles, la estación y el estado visible de cada parche.
+    clave es el mapa de tiles y la estación (el tinte); los parches, árboles y
+    actores se dibujan por frame porque van ordenados por profundidad.
     """
     return (
         mundo.ancho,
         mundo.alto,
         tuple(tuple(fila) for fila in mundo.tiles),
         mundo.estacion,
-        _parches_visibles(mundo),
     )
 
 
 def _parches_visibles(mundo: Mundo) -> tuple[tuple[TipoRecurso, float, float, bool], ...]:
-    """Tipo, centro y si conserva comida de cada parche: lo que se pinta de él.
-
-    Es la parte de la capa estática que cambia con el tiempo: un parche agotado
-    pinta el punto gris y, cuando migra, se mueve.
-    """
+    """Tipo, centro y si conserva comida de cada parche: lo que se pinta de él."""
     con_comida = {recurso.id for recurso in mundo.recursos if recurso.cantidad > 0}
     return tuple(
         (parche.tipo, parche.x, parche.y, any(fuente in con_comida for fuente in parche.fuentes))
@@ -271,67 +444,44 @@ def _capa_estatica(
     alto: int,
     tiles: tuple[tuple[TipoTile, ...], ...],
     estacion: str | None,
-    parches: tuple[tuple[TipoRecurso, float, float, bool], ...],
 ) -> pygame.Surface:
-    """Terreno ya pintado: tiles, bosque, tinte y parches, sin HUD ni actores.
+    """Terreno ya pintado: tiles y tinte, sin HUD, props ni actores.
 
     Se dibuja **una vez por contenido** y se reutiliza entre frames. Lo que
-    cambia cada tick (individuos, depredadores, marcadores de recursos y HUD)
-    queda fuera. El tinte y los parches entran porque la estación y el
-    agotamiento son estado del mundo, y por eso forman parte de la clave:
-    cuando cambian, la capa se repinta sola.
+    cambia cada tick (árboles, parches, individuos, depredadores, marcadores y
+    HUD) queda fuera, ordenado por `y` en cada frame.
     """
     lienzo = pygame.Surface((ancho * TILE_PX, alto * TILE_PX))
     _pintar_tiles(lienzo, tiles)
-    _dibujar_bosque(lienzo, tiles)
-    _tinte_estacion(lienzo, ancho, alto, estacion)
-    _dibujar_parches(lienzo, parches)
+    _tinte_estacion(lienzo, estacion)
     return lienzo
 
 
 def _pintar_tiles(lienzo: pygame.Surface, tiles: Sequence[Sequence[TipoTile]]) -> None:
-    """Los 2.040 blits del terreno: el trozo caro que se cachea."""
+    """Los 2.040 blits del terreno: el trozo caro que se cachea.
+
+    La hierba pura (máscara Wang 15) usa las variantes de tres verdes; las de
+    transición siguen saliendo tal cual del kit.
+    """
     for y, fila in enumerate(tiles):
         for x, tipo in enumerate(fila):
             hoja, mascara = _wang_en(tiles, x, y, tipo)
-            lienzo.blit(_tile_vecino(tipo, hoja, mascara), (x * TILE_PX, y * TILE_PX))
+            if tipo == TipoTile.HIERBA and mascara == 15:
+                imagen = _hierba_tile(_variante_hierba(x, y))
+            else:
+                imagen = _tile_vecino(tipo, hoja, mascara)
+            lienzo.blit(imagen, (x * TILE_PX, y * TILE_PX))
 
 
-def _tinte_estacion(lienzo: pygame.Surface, ancho: int, alto: int, estacion: str | None) -> None:
-    """Velo de color sobre el mapa en otoño e invierno: la estación se ve."""
-    tinte = _TINTE_ESTACION.get(estacion or "")
-    if tinte is None:
+def _tinte_estacion(lienzo: pygame.Surface, estacion: str | None) -> None:
+    """Recolorea el mapa con la paleta en otoño e invierno: la estación se ve."""
+    cambios = _TINTE_ESTACION.get(estacion or "")
+    if not cambios:
         return
-    color, alfa = tinte
-    velo = pygame.Surface((ancho * TILE_PX, alto * TILE_PX), pygame.SRCALPHA)
-    velo.fill((*color, alfa))
-    lienzo.blit(velo, (0, 0))
-
-
-def _dibujar_parches(
-    lienzo: pygame.Surface, parches: Sequence[tuple[TipoRecurso, float, float, bool]]
-) -> None:
-    """Prop del kit en el centro de cada parche; punto 2×2 si no hay arte.
-
-    El punto sigue siendo el respaldo (y la marca de parche agotado), así que
-    sin `docs/art` el resultado es el de antes.
-    """
-    for tipo, x, y, lleno in parches:
-        prop = None
-        if lleno:
-            nombre = _PROP_PARCHE.get(tipo)
-            prop = assets.prop(nombre) if nombre else None
-        if prop is not None:
-            lienzo.blit(
-                prop,
-                (
-                    int(x * TILE_PX) + (TILE_PX - prop.get_width()) // 2,
-                    int(y * TILE_PX) + (TILE_PX - prop.get_height()) // 2,
-                ),
-            )
-            continue
-        color = _PARCHE[tipo] if lleno else _PARCHE_AGOTADO
-        lienzo.fill(color, pygame.Rect(int(x * TILE_PX), int(y * TILE_PX), 2, 2))
+    pixeles = pygame.PixelArray(lienzo)
+    for origen, destino in cambios.items():
+        pixeles.replace(origen, destino)
+    del pixeles
 
 
 def _mascara(norte: bool, sur: bool, este: bool, oeste: bool) -> int:
@@ -378,22 +528,45 @@ def _wang_en(
     return hoja, mascara
 
 
-def _dibujar_bosque(lienzo: pygame.Surface, tiles: Sequence[Sequence[TipoTile]]) -> None:
-    """Acacia determinista en el bosque: un árbol cada `(x*31 + y*17) % 3 == 0`."""
-    arbol = assets.prop("acacia")
-    if arbol is None:
-        arbol = _arbol()
-    for y, fila in enumerate(tiles):
-        for x, tipo in enumerate(fila):
-            if tipo != TipoTile.BOSQUE or (x * 31 + y * 17) % 3:
-                continue
-            lienzo.blit(
-                arbol,
-                (
-                    x * TILE_PX + (TILE_PX - arbol.get_width()) // 2,
-                    y * TILE_PX + (TILE_PX - arbol.get_height()) // 2,
-                ),
-            )
+@lru_cache(maxsize=4)
+def _acacias(tiles: tuple[tuple[TipoTile, ...], ...]) -> tuple[tuple[int, int], ...]:
+    """Posiciones de acacia del bosque: un árbol cada `(x*31 + y*17) % 3 == 0`."""
+    return tuple(
+        (x, y)
+        for y, fila in enumerate(tiles)
+        for x, tipo in enumerate(fila)
+        if tipo == TipoTile.BOSQUE and (x * 31 + y * 17) % 3 == 0
+    )
+
+
+@cache
+def _acacia() -> pygame.Surface:
+    """Acacia del kit si existe; si no, el árbol procedural."""
+    return assets.prop("acacia") or _arbol()
+
+
+@cache
+def _con_sombra(sprite: pygame.Surface) -> pygame.Surface:
+    """Sprite con su silueta sombreada 1 px hacia abajo-derecha.
+
+    La sombra es la máscara del sprite en color `shadow` de la paleta, bajo la
+    silueta: un blit por objeto en vez de dos.
+    """
+    mascara = pygame.mask.from_surface(sprite)
+    sombra = mascara.to_surface(setcolor=(*_SOMBRA, 255), unsetcolor=(0, 0, 0, 0))
+    lienzo = pygame.Surface((sprite.get_width() + 1, sprite.get_height() + 1), pygame.SRCALPHA)
+    lienzo.blit(sombra, (1, 1))
+    lienzo.blit(sprite, (0, 0))
+    return lienzo
+
+
+@cache
+def _punto_parche(color: tuple[int, int, int]) -> pygame.Surface:
+    """Punto 2×2 de parche con su sombra de 1 px abajo-derecha."""
+    punto = pygame.Surface((3, 3), pygame.SRCALPHA)
+    punto.fill(_SOMBRA)
+    punto.fill(color, pygame.Rect(0, 0, 2, 2))
+    return punto
 
 
 def _dibujar_hud(

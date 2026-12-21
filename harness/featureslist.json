@@ -2198,8 +2198,11 @@
         "el frame no cambia el JSON de la partida y sigue siendo determinista",
         "captura del frame comparada con docs/art/mockup-16px.png en el informe, diciendo si se acerca o no"
       ],
-      "status": "pending",
-      "depends_on": []
+      "status": "done",
+      "depends_on": [],
+      "started": "2026-12-21",
+      "review_rounds": 1,
+      "closed": "2026-12-21"
     }
   ]
 }

@@ -1,10 +1,10 @@
 # 🏹 Tribal
 
 ![Python](https://img.shields.io/badge/Python-3.12+-blue?logo=python&logoColor=white)
-![Version](https://img.shields.io/badge/Version-0.1.100-green)
+![Version](https://img.shields.io/badge/Version-0.1.101-green)
 ![Author](https://img.shields.io/badge/Author-Pedro0020-blueviolet)
 
-**Versión:** 0.1.100
+**Versión:** 0.1.101
 
 > Una banda de homínidos despierta en un mundo hostil sin nada y, generación tras generación, **la civilización aparece sola**.
 
@@ -93,7 +93,7 @@ git clone https://github.com/Pedro0020/Tribal.git && cd Tribal
 uv sync --extra dev        # juego + tests; solo el juego: uv sync
 ./init.sh                  # entorno, arnés y suite de tests
 uv run python -m tribal --version
-# tribal 0.1.100
+# tribal 0.1.101
 ```
 
 ### 2. Arrancar Ollama y crear `tribal-llm` (opcional)
@@ -1072,10 +1072,21 @@ dibujo procedural de siempre, ampliado ×2, sin excepción. El depredador sigue
 siendo el cuadrúpedo oscuro de ojo rojo y el HUD mantiene tick, población y
 media de energía y sed. Un parche agotado se marca con el punto gris de 2×2 y,
 con estaciones, otoño e invierno tiñen el mapa y el HUD dice cuál toca.
-El terreno —tiles, bosque, tinte de estación y parches— se pinta **una vez por
-mapa y estado** y se reutiliza entre frames: con 73 individuos `dibujar_frame`
-baja de ~14,7 ms a ~2 ms de media sobre 200 frames. Lo que cambia cada tick
-(tribu, depredadores, marcadores de recursos y HUD) se sigue pintando por frame;
+La **hierba pura** ya no es un verde plano: 16 niveles de **dithering por
+píxel** reparten los tres verdes de `docs/art/palette.json` (`grass-dark`,
+`grass-light`, `leaf`) según un ruido continuo normalizado y un hash
+determinista de (x, y); el grano se ve dentro de cada tile de 16×16 y las
+transiciones no forman bloques (las celdas de transición siguen saliendo del
+kit). Todo lo que se dibuja procedural
+—terreno, props, marcadores y personajes— usa solo los 20 colores de la
+paleta, también en otoño e invierno (el tinte recolorea dentro de la paleta,
+sin alfa). Cada personaje y prop proyecta una **sombra de 1 px abajo-derecha**
+(color `shadow`) y árboles, parches, actores y marcadores se pintan por frame
+**ordenados por la y de su base**: lo que está más abajo tapa a lo que está más
+arriba. Solo el terreno y el tinte de estación se cachean **una vez por mapa y
+estación** y se reutilizan entre frames: con 73 individuos `dibujar_frame`
+tarda ~1,2 ms de media sobre 200 frames. Lo que cambia cada tick (árboles,
+parches, tribu, depredadores, marcadores de recursos y HUD) se pinta por frame;
 a 5x el coste dominante es `step()` del motor, no el render.
 **ESC** o cerrar la ventana termina la partida.
 

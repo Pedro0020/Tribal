@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Iterator, Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -12,7 +13,7 @@ import pytest
 from tribal.core.modelos import TipoTile
 
 if TYPE_CHECKING:
-    from tribal.core.modelos import Mundo
+    from tribal.core.modelos import Individuo, Mundo
     from tribal.sim import Simulacion
 
 
@@ -29,6 +30,11 @@ def _limpiar_render(render: object) -> None:
         "_tile",
         "_tile_vecino",
         "_arbol",
+        "_acacia",
+        "_acacias",
+        "_hierba_tile",
+        "_con_sombra",
+        "_punto_parche",
         "_sprite",
         "_sprite_cria",
         "_sprite_depredador",
@@ -49,6 +55,36 @@ def _colores(superficie: pygame.Surface) -> set[tuple[int, ...]]:
         for y in range(superficie.get_height())
         if superficie.get_at((x, y))[3] > 0
     }
+
+
+def _paleta() -> dict[str, tuple[int, int, int]]:
+    """Los 20 colores de `docs/art/palette.json`, por nombre."""
+    import json
+
+    ruta = Path(__file__).resolve().parents[1] / "docs" / "art" / "palette.json"
+    datos = json.loads(ruta.read_text(encoding="utf-8"))
+    return {
+        entrada["name"]: (
+            int(entrada["hex"][1:3], 16),
+            int(entrada["hex"][3:5], 16),
+            int(entrada["hex"][5:7], 16),
+        )
+        for entrada in datos["colors"]
+    }
+
+
+def _fuera_de_paleta(
+    superficie: pygame.Surface, permitidos: set[tuple[int, int, int]]
+) -> set[tuple[int, int, int]]:
+    datos = pygame.image.tobytes(superficie, "RGBA")
+    fuera: set[tuple[int, int, int]] = set()
+    for i in range(0, len(datos), 4):
+        if datos[i + 3] == 0:
+            continue
+        color = (datos[i], datos[i + 1], datos[i + 2])
+        if color not in permitidos:
+            fuera.add(color)
+    return fuera
 
 
 @pytest.fixture(autouse=True)
@@ -612,10 +648,12 @@ def test_la_capa_estatica_es_por_contenido_no_por_identidad(pygame_dummy: None) 
     assert render._capa_estatica.cache_info().misses == fallos_segundo  # mismo mapa, cache hit
 
 
-def test_la_capa_estatica_se_repinta_si_cambia_la_estacion_o_un_parche(
-    pygame_dummy: None,
-) -> None:
-    """El tinte y los parches son estado del mundo: entran en la clave."""
+def test_la_capa_estatica_se_repinta_si_cambia_la_estacion(pygame_dummy: None) -> None:
+    """El tinte es estado del mundo y entra en la clave; los parches ya no.
+
+    Árboles y parches se dibujan por frame ordenados por `y`: agotar un parche
+    cambia la imagen (prop → punto gris) sin repintar el terreno cacheado.
+    """
     from tribal.core import mundo as modulo_mundo
     from tribal.core.modelos import TipoRecurso
     from tribal.ui import render
@@ -630,14 +668,13 @@ def test_la_capa_estatica_se_repinta_si_cambia_la_estacion_o_un_parche(
     assert con_tinte != sin_tinte
     assert render._capa_estatica.cache_info().misses == fallos + 1
 
-    # Agotar un parche de comida pinta su marca en gris: la capa se repinta.
     parche = next(parche for parche in mundo.parches if parche.tipo != TipoRecurso.AGUA)
     for recurso in mundo.recursos:
         if recurso.id in parche.fuentes:
             recurso.cantidad = 0
     agotado = pygame.image.tobytes(render.dibujar_frame(mundo), "RGBA")
     assert agotado != con_tinte
-    assert render._capa_estatica.cache_info().misses == fallos + 2
+    assert render._capa_estatica.cache_info().misses == fallos + 1
 
 
 def test_un_step_mas_un_frame_caben_en_el_presupuesto_de_60fps(pygame_dummy: None) -> None:
@@ -850,3 +887,337 @@ def test_la_direccion_es_de_la_vista_y_no_cambia_la_partida(pygame_dummy: None) 
     assert json.dumps(con_vista.resumen(), sort_keys=True) == json.dumps(
         sin_vista.resumen(), sort_keys=True
     )
+
+
+# -- ART-DIRECCION: textura de hierba, paleta cerrada, sombras y profundidad ---
+
+
+def test_histograma_del_frame_baja_el_color_dominante(pygame_dummy: None) -> None:
+    """Criterio 1: el color más frecuente del frame (muestreo 1/4, seed 7) <= 55 %."""
+    from tribal.core import mundo as modulo_mundo
+    from tribal.ui import render
+
+    mundo = modulo_mundo.crear(seed=7, individuos=73)
+    frame = render.dibujar_frame(mundo)
+    conteo: Counter[tuple[int, int, int]] = Counter()
+    for x in range(0, frame.get_width(), 4):
+        for y in range(0, frame.get_height(), 4):
+            pixel = frame.get_at((x, y))
+            if pixel[3] > 0:
+                conteo[(pixel[0], pixel[1], pixel[2])] += 1
+    total = sum(conteo.values())
+    dominante, veces = conteo.most_common(1)[0]
+    assert veces / total <= 0.55, (
+        f"{dominante} ocupa {veces / total:.1%} del frame; el tope es 55 %"
+    )
+
+
+def test_hierba_usa_los_tres_verdes_repartidos_por_hash(pygame_dummy: None) -> None:
+    """Criterio 2: la hierba pura usa los 3 verdes, repartidos por hash de (x, y)."""
+    from tribal.core import mundo as modulo_mundo
+    from tribal.core.modelos import TILE_PX, TipoTile
+    from tribal.ui import render
+
+    paleta = _paleta()
+    verdes = {paleta["grass-dark"], paleta["grass-light"], paleta["leaf"]}
+    mundo = modulo_mundo.crear(seed=1, individuos=0)
+    tiles = [[TipoTile.HIERBA] * mundo.ancho for _ in range(mundo.alto)]
+    lienzo = pygame.Surface((mundo.ancho * TILE_PX, mundo.alto * TILE_PX))
+    render._pintar_tiles(lienzo, tiles)
+
+    datos = pygame.image.tobytes(lienzo, "RGBA")
+    conteo = Counter((datos[i], datos[i + 1], datos[i + 2]) for i in range(0, len(datos), 4))
+    total = sum(conteo.values())
+    assert set(conteo) == verdes
+    for verde in verdes:
+        cuota = conteo[verde] / total
+        assert cuota >= 0.08, f"{verde} solo ocupa el {cuota:.1%} de la hierba"
+    assert max(conteo.values()) / total <= 0.60, "un verde se come la hierba"
+
+    # Ningún nivel es un tile plano: el dithering es grano dentro de los 16 px.
+    for variante in range(render._NIVELES_HIERBA * 2):
+        assert len(_colores(render._hierba_tile(variante))) == 2
+
+    # Determinista: mismo mapa, mismos bytes.
+    otro = pygame.Surface((mundo.ancho * TILE_PX, mundo.alto * TILE_PX))
+    render._pintar_tiles(otro, tiles)
+    assert pygame.image.tobytes(otro, "RGBA") == datos
+
+    # El hash se usa de verdad: no todas las celdas eligen la misma variante.
+    variantes = {
+        render._variante_hierba(x, y) for x in range(mundo.ancho) for y in range(mundo.alto)
+    }
+    assert len(variantes) >= 6
+
+
+def test_todo_pixel_opaco_de_terreno_props_y_personajes_es_de_la_paleta(
+    pygame_dummy: None, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Criterio 3: terreno, props, marcadores y personajes solo usan palette.json."""
+    from tribal.core import mundo as modulo_mundo
+    from tribal.core.modelos import TipoTile
+    from tribal.ui import assets, render
+
+    paleta = set(_paleta().values())
+    permitidos = paleta | {render.COLOR_HUD, render.COLOR_TEXTO}
+    for estacion in (None, "otono", "invierno"):
+        mundo = modulo_mundo.crear(seed=7, individuos=73)
+        mundo.estacion = estacion
+        frame = render.dibujar_frame(mundo)
+        fuera = _fuera_de_paleta(frame, permitidos)
+        assert not fuera, f"colores fuera de paleta (estacion={estacion}): {sorted(fuera)}"
+
+    # Sin kit, todo lo procedural de respaldo también sale de la paleta.
+    monkeypatch.setattr(assets, "KIT", tmp_path / "sin-arte")
+    assets.limpiar_cache()
+    _limpiar_render(render)
+    procedurales = (
+        render._tile(TipoTile.HIERBA, 0),
+        render._tile(TipoTile.AGUA, 0),
+        render._tile(TipoTile.BOSQUE, 0),
+        render._arbol(),
+        render._sprite("cazador"),
+        render._sprite("recolectora"),
+        render._sprite("anciano"),
+        render._sprite("chaman"),
+        render._sprite_cria("m"),
+        render._sprite_cria("f"),
+        render._sprite_depredador(),
+        render._marcador_bayas(),
+        render._marcador_caza(),
+    )
+    for superficie in procedurales:
+        assert _colores(superficie) <= paleta
+
+
+def test_cada_personaje_y_prop_proyecta_sombra_1px_abajo_derecha(
+    pygame_dummy: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Criterio 4a: personaje, acacia y prop llevan sombra a (+1, +1)."""
+    from tribal.core import mundo as modulo_mundo
+    from tribal.core.modelos import TipoRecurso, TipoTile
+    from tribal.ui import assets, render
+
+    def _pixel_sombra(
+        frame: pygame.Surface, sprite: pygame.Surface, pos: tuple[int, int]
+    ) -> tuple[int, int]:
+        """Primer píxel opaco del sprite con el (+1, +1) transparente."""
+        for sy in range(sprite.get_height() - 1):
+            for sx in range(sprite.get_width() - 1):
+                if sprite.get_at((sx, sy))[3] > 0 and sprite.get_at((sx + 1, sy + 1))[3] == 0:
+                    assert frame.get_at((pos[0] + sx + 1, pos[1] + sy + 1))[:3] == (render._SOMBRA)
+                    return (pos[0] + sx + 1, pos[1] + sy + 1)
+        raise AssertionError("el sprite no tiene un borde con hueco abajo-derecha")
+
+    # Personaje sobre hierba lisa, sin árboles ni parches.
+    mundo = modulo_mundo.crear(seed=1, individuos=1)
+    mundo.tiles = [[TipoTile.HIERBA] * 6 for _ in range(6)]
+    mundo.recursos = []
+    mundo.parches = []
+    mundo.depredadores = []
+    bicho = mundo.individuos[0]
+    bicho.x, bicho.y = 2.0, 2.0
+    sprite = (
+        render._sprite_cria(bicho.sexo)
+        if bicho.edad < bicho.madurez
+        else render._sprite(render.personaje_para(bicho), 0)
+    )
+    _pixel_sombra(render.dibujar_frame(mundo), sprite, render._posicion_sprite(bicho))
+
+    # Acacia procedural (sin kit) en un bosque de una sola celda.
+    monkeypatch.setattr(assets, "prop", lambda nombre: None)
+    _limpiar_render(render)
+    mundo.tiles = [[TipoTile.HIERBA] * 6 for _ in range(6)]
+    mundo.tiles[1][1] = TipoTile.BOSQUE  # (1*31 + 1*17) % 3 == 0
+    mundo.individuos = []
+    arbol = render._arbol()
+    pos_arbol = (
+        1 * render.TILE_PX + (render.TILE_PX - arbol.get_width()) // 2,
+        render.ALTO_HUD + 1 * render.TILE_PX + (render.TILE_PX - arbol.get_height()) // 2,
+    )
+    _pixel_sombra(render.dibujar_frame(mundo), arbol, pos_arbol)
+    monkeypatch.undo()
+
+    # Prop de parche (bayas) en una celda aislada.
+    assets.limpiar_cache()
+    _limpiar_render(render)
+    mundo = modulo_mundo.crear(seed=1, individuos=0)
+    mundo.tiles = [[TipoTile.HIERBA] * 6 for _ in range(6)]
+    mundo.recursos = []
+    mundo.parches = []
+    mundo.depredadores = []
+    from tribal.core.modelos import Parche, Recurso
+
+    mundo.parches = [Parche(id=1, tipo=TipoRecurso.BAYAS, x=2.0, y=2.0, radio=1.0, fuentes=[1])]
+    mundo.recursos = [
+        Recurso(
+            id=1,
+            tipo=TipoRecurso.BAYAS,
+            x=5,
+            y=5,
+            cantidad=5,
+            capacidad=10,
+            regeneracion=1,
+            alcance=1.0,
+        )
+    ]
+    prop = assets.prop("bayas")
+    assert prop is not None
+    pos_prop = (
+        2 * render.TILE_PX + (render.TILE_PX - prop.get_width()) // 2,
+        render.ALTO_HUD + 2 * render.TILE_PX + (render.TILE_PX - prop.get_height()) // 2,
+    )
+    _pixel_sombra(render.dibujar_frame(mundo), prop, pos_prop)
+
+
+def test_lo_de_abajo_tapa_a_lo_de_arriba(pygame_dummy: None) -> None:
+    """Criterio 4b: se dibuja ordenado por la y de la base, no por tipo."""
+    from tribal.core import mundo as modulo_mundo
+    from tribal.core.genoma import Genoma
+    from tribal.core.habilidades import Habilidades
+    from tribal.core.modelos import TipoTile
+    from tribal.ui import render
+
+    mundo = modulo_mundo.crear(seed=7, individuos=2)
+    mundo.tiles = [[TipoTile.HIERBA] * 6 for _ in range(6)]
+    mundo.recursos = []
+    mundo.parches = []
+    mundo.depredadores = []
+    # El de arriba es el segundo de la lista: sin `sorted` se dibuja después y
+    # taparía al de abajo, así que el test cae si no se ordena por y.
+    abajo, arriba = mundo.individuos[0], mundo.individuos[1]
+    arriba.sexo = "m"
+    abajo.sexo = "f"
+    for individuo in (arriba, abajo):
+        individuo.edad = 1
+        individuo.madurez = 1
+        individuo.genoma = Genoma(velocidad=1.0, divergencia=0.5)
+        individuo.habilidades = Habilidades()
+    arriba.x = abajo.x = 2.0
+    arriba.y = 1.0
+    abajo.y = 1.5
+
+    def sprite_de(individuo: Individuo) -> pygame.Surface:
+        if individuo.edad < individuo.madurez:
+            return render._sprite_cria(individuo.sexo)
+        return render._sprite(render.personaje_para(individuo), 0)
+
+    s_arriba, s_abajo = sprite_de(arriba), sprite_de(abajo)
+    p_arriba, p_abajo = render._posicion_sprite(arriba), render._posicion_sprite(abajo)
+    frame = render.dibujar_frame(mundo)
+
+    solapes: list[tuple[int, int, tuple[int, int, int]]] = []
+    for sy in range(s_abajo.get_height()):
+        for sx in range(s_abajo.get_width()):
+            color_abajo = s_abajo.get_at((sx, sy))
+            if color_abajo[3] == 0:
+                continue
+            fx, fy = p_abajo[0] + sx, p_abajo[1] + sy
+            ax, ay = fx - p_arriba[0], fy - p_arriba[1]
+            if not (0 <= ax < s_arriba.get_width() and 0 <= ay < s_arriba.get_height()):
+                continue
+            color_arriba = s_arriba.get_at((ax, ay))
+            if color_arriba[3] == 0 or color_arriba[:3] == color_abajo[:3]:
+                continue
+            solapes.append((fx, fy, (color_abajo[0], color_abajo[1], color_abajo[2])))
+    assert solapes, "los dos sprites no se solapan con colores distintos"
+    fx, fy, esperado = solapes[0]
+    assert frame.get_at((fx, fy))[:3] == esperado, "lo de arriba tapó a lo de abajo"
+
+
+def test_prop_y_personaje_se_ordenan_por_la_base_en_ambos_sentidos(
+    pygame_dummy: None,
+) -> None:
+    """Criterio 4c: props y actores se mezclan por y, no unos siempre debajo."""
+    from tribal.core import mundo as modulo_mundo
+    from tribal.core.genoma import Genoma
+    from tribal.core.habilidades import Habilidades
+    from tribal.core.modelos import Parche, Recurso, TipoRecurso, TipoTile
+    from tribal.ui import assets, render
+
+    mundo = modulo_mundo.crear(seed=1, individuos=1)
+    mundo.tiles = [[TipoTile.HIERBA] * 6 for _ in range(6)]
+    mundo.depredadores = []
+    mundo.parches = [Parche(id=1, tipo=TipoRecurso.BAYAS, x=2.0, y=2.5, radio=1.0, fuentes=[1])]
+    mundo.recursos = [
+        Recurso(
+            id=1,
+            tipo=TipoRecurso.BAYAS,
+            x=5,
+            y=5,
+            cantidad=5,
+            capacidad=10,
+            regeneracion=1,
+            alcance=1.0,
+        )
+    ]
+    bicho = mundo.individuos[0]
+    bicho.sexo = "m"
+    bicho.edad = 1
+    bicho.madurez = 1
+    bicho.genoma = Genoma(velocidad=1.0, divergencia=0.5)
+    bicho.habilidades = Habilidades()
+    bicho.x = 2.0
+    bicho.y = 2.0
+    prop = assets.prop("bayas")
+    assert prop is not None
+    sprite = render._sprite(render.personaje_para(bicho), 0)
+
+    def comprobar(prop_y: float, bicho_y: float, gana: str) -> None:
+        mundo.parches[0].y = prop_y
+        bicho.y = bicho_y
+        pos_prop = (
+            int(2.0 * render.TILE_PX) + (render.TILE_PX - prop.get_width()) // 2,
+            render.ALTO_HUD
+            + int(prop_y * render.TILE_PX)
+            + (render.TILE_PX - prop.get_height()) // 2,
+        )
+        pos_bicho = render._posicion_sprite(bicho)
+        base_prop = pos_prop[1] + prop.get_height()
+        base_bicho = pos_bicho[1] + sprite.get_height()
+        assert (base_prop > base_bicho) == (gana == "prop"), "el caso no es el pedido"
+        frame = render.dibujar_frame(mundo)
+        for py in range(prop.get_height()):
+            for px in range(prop.get_width()):
+                color_prop = prop.get_at((px, py))
+                if color_prop[3] == 0:
+                    continue
+                fx, fy = pos_prop[0] + px, pos_prop[1] + py
+                bx, by = fx - pos_bicho[0], fy - pos_bicho[1]
+                if not (0 <= bx < sprite.get_width() and 0 <= by < sprite.get_height()):
+                    continue
+                color_bicho = sprite.get_at((bx, by))
+                if color_bicho[3] == 0 or color_bicho[:3] == color_prop[:3]:
+                    continue
+                ganador = color_prop if gana == "prop" else color_bicho
+                esperado = (ganador[0], ganador[1], ganador[2])
+                assert frame.get_at((fx, fy))[:3] == esperado, (
+                    f"base prop={base_prop} vs bicho={base_bicho}: ganó el que no debía"
+                )
+                return
+        raise AssertionError("no hay solape opaco con colores distintos")
+
+    # Prop más abajo (base_y 70) tapa al personaje (base_y 62).
+    comprobar(prop_y=2.5, bicho_y=2.0, gana="prop")
+    # Personaje más abajo (base_y 62) tapa al prop (base_y 54).
+    comprobar(prop_y=1.5, bicho_y=2.0, gana="bicho")
+
+
+def test_hash_de_la_hierba_tiene_valores_dorados(pygame_dummy: None) -> None:
+    """El hash es entero y determinista, no `hash(str(...))` ni `random`.
+
+    Valores fijados con el `_hash_entero` propio; si alguien lo cambia por un
+    hash salteado por proceso (PYTHONHASHSEED) o por azar, estos fallan.
+    """
+    from tribal.ui import render
+
+    dorados = (
+        ((0, 0), 0.28662546730754557, 1),
+        ((7, 3), 0.21479865745021748, 0),
+        ((19, 11), 0.36845018362706955, 2),
+        ((41, 27), 0.031750078217746246, 0),
+        ((59, 33), 0.7431896556038757, 12),
+    )
+    for (x, y), ruido, variante in dorados:
+        assert render._valor_noise(x, y) == pytest.approx(ruido, abs=1e-12), (x, y)
+        assert render._variante_hierba(x, y) == variante, (x, y)

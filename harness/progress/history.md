@@ -3560,3 +3560,28 @@ captura: %TEMP%\\opencode\\ui-legibilidad.png (seed 7, 1800 ticks, giros {0,1,3,
 ```
 
 </details>
+
+## ART-DIRECCION — Nivel grafico: textura de terreno, sombras y profundidad
+
+- **Cerrada:** 2026-12-21
+- **Verificación:** ./init.sh en verde · 911 passed in 576.89s (0:09:36)
+- **Certeza del reviewer:** 0.9
+- **Cambios:** tribal/ui/render.py (paleta cerrada en todo lo procedural; hierba de 16 niveles con 3 verdes, ruido de valor + dithering; _objetos_del_frame: arboles, props, marcadores, individuos y depredadores ordenados por base_y; _con_sombra con sombra 1 px en color shadow; _tinte_estacion por sustitucion de color en paleta; _clave_capa sin parches); tests/test_render.py (8 tests nuevos: histograma, 3 verdes y valores dorados, paleta, sombra, orden por y con prop<->personaje, capa estatica adaptada); README.md (parrafo de arte actualizado)
+- **Decisiones:** La hierba pura (mascara Wang 15) se pinta con 16 niveles de un ruido de valor interpolado en rejilla de 4 tiles, mezclando los dos tonos adyacentes por pixel con dithering deterministico (hash entero, no hash() de Python): la ronda 1 con bloques de tono por tile salia un mosaico y se pulio a dithering. El tinte de estacion pasa de velo alfa a sustitucion de color con PixelArray.replace: asi ningun pixel sale de la paleta. Arboles de bosque, props y puntos de parche salen de la capa estatica y se pintan por frame junto con los actores ordenados por base_y, cada uno con su sombra de 1 px horneada en la superficie (un blit por objeto). Consecuencia aceptada: los arboles ya no se tinen por estacion y la clave de la capa ya no incluye parches (el test de repintado se adapto). Presupuesto intacto: 1,29 ms con 73 individuos. Constantes _INK/_HUESO_CLARO/_BRASA/_LLAMA quedan definidas como parte de la paleta aunque no se usen todas.
+- **Pendiente:** _(nada)_
+
+<details><summary>Evidencia</summary>
+
+```
+uv run pytest -q (reviewer, autoritativa) -> 1595 passed, 1 skipped in 708.78s
+harness gate -> success=true, ready=true, errors=0, warnings=0 (911 passed)
+criterio 1: histograma 1/4 seed 7 -> color dominante 39,87% (topo <=55%), antes 89,66%
+criterio 2: hierba pura usa los 3 verdes de palette.json con cuotas 42,38/44,97/12,65%; 16 niveles de ruido+dither; hash entero determinista; sin TipoTile nuevo
+criterio 3: 0 pixeles opacos fuera de palette.json en todas las estaciones (None, otono, invierno, primavera, verano)
+criterio 4: sombra 1 px silueta en (1,1) con sprite en (0,0); orden por y con 215 objetos y solape prop<->personaje en ambos sentidos; mutacion sin sorted -> 2 failed
+criterio 5: resumen() byte-identico (8366 bytes); PYTHONHASHSEED 0 vs 98765 -> mismo PNG (56CE58...1F83)
+criterio 6: captura seed 7 revisada y comparada con mockup (mockup 79,16% grass-light, incompatible con tope <=55%)
+presupuesto: dibujar_frame 73 individuos 1,286 ms (topo 3,0 ms; era 15,07 ms antes de UI-FRAME)
+```
+
+</details>
