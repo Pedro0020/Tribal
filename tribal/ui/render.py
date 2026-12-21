@@ -19,6 +19,8 @@ from tribal.ui import assets
 
 #: Franja superior con tick, población y medias.
 ALTO_HUD = 14
+#: Banda inferior con la ayuda de teclas, fuera del mapa.
+ALTO_AYUDA = 14
 
 #: Los sprites procedurales de respaldo se dibujan a 8 px y se escalan ×2 si
 #: `TILE_PX` es 16, para que el fallback se vea como el de siempre, ampliado.
@@ -214,7 +216,12 @@ def _hierba_tile(variante: int) -> pygame.Surface:
 
 
 def tamano_ventana(mundo: Mundo) -> tuple[int, int]:
-    return (mundo.ancho * TILE_PX, mundo.alto * TILE_PX + ALTO_HUD)
+    return (mundo.ancho * TILE_PX, mundo.alto * TILE_PX + ALTO_HUD + ALTO_AYUDA)
+
+
+def banda_ayuda(mundo: Mundo) -> pygame.Rect:
+    """Franja inferior de la ayuda de teclas: todo el ancho, fuera del mapa."""
+    return pygame.Rect(0, ALTO_HUD + mundo.alto * TILE_PX, mundo.ancho * TILE_PX, ALTO_AYUDA)
 
 
 def personaje_para(individuo: Individuo) -> str:
@@ -292,7 +299,8 @@ def texto_hud(
     if mundo.estacion:
         texto += f"  est {mundo.estacion}"
     texto += f"  nodos {nodos if nodos is not None else '—'}"
-    texto += f"  era {era or '—'}"
+    if era:
+        texto += f"  era {era}"
     if estado:
         texto += f"  {estado}"
     return texto
@@ -576,18 +584,13 @@ def _dibujar_hud(
     era: str | None = None,
     estado: str | None = None,
 ) -> None:
-    """Dos líneas: las medidas arriba y la ayuda de teclas abajo, sobre el mapa."""
+    """Dos líneas: las medidas arriba y la ayuda de teclas en la banda inferior."""
     fuente = _fuente()
     lienzo.blit(fuente.render(texto_hud(mundo, nodos, era, estado), False, COLOR_TEXTO), (3, 2))
     ayuda = fuente.render(AYUDA_TECLAS, False, COLOR_TEXTO)
-    borde = pygame.Rect(
-        0,
-        lienzo.get_height() - ayuda.get_height() - 2,
-        ayuda.get_width() + 6,
-        ayuda.get_height() + 2,
-    )
-    lienzo.fill(COLOR_HUD, borde)
-    lienzo.blit(ayuda, (3, borde.y + 1))
+    banda = banda_ayuda(mundo)
+    lienzo.fill(COLOR_HUD, banda)
+    lienzo.blit(ayuda, (3, banda.y + 1))
 
 
 @cache

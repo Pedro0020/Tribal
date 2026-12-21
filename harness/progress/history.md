@@ -3585,3 +3585,28 @@ presupuesto: dibujar_frame 73 individuos 1,286 ms (topo 3,0 ms; era 15,07 ms ant
 ```
 
 </details>
+
+## UI-HUD-FIX — HUD sin campos muertos y sin tapar el mapa
+
+- **Cerrada:** 2026-12-21
+- **Verificación:** ./init.sh en verde · 914 passed in 578.68s (0:09:38)
+- **Certeza del reviewer:** 0.92
+- **Cambios:** tribal/ui/render.py (ALTO_AYUDA=14, tamano_ventana 960x572, banda_ayuda(mundo), _dibujar_hud pinta la ayuda fuera del mapa, texto_hud omite era si viene vacio); tests/test_render.py (tests nuevos de banda, era y estacion; ajustados el de tamano de ventana y el de texto_hud); README.md (ventana 960x572 y descripcion del HUD)
+- **Decisiones:** La barra de ayuda estrena banda propia de 14 px debajo del mapa en vez de pintarse encima: la ventana pasa de 960x558 a 960x572 y el mapa sigue en y 14..558. texto_hud solo añade el campo era cuando hay texto (con --llm off no aparece ni el guion); nodos sigue con guion porque no es el criterio. La estacion ya era condicional y se fija con test. No bloqueante: los literales (960,558) de test_la_ventana_no_excede_la_pantalla son de escala_que_cabe y no del render.
+- **Pendiente:** _(nada)_
+
+<details><summary>Evidencia</summary>
+
+```
+uv run pytest -q (reviewer, autoritativa) -> 1598 passed, 1 skipped in 676.49s
+harness gate -> success=true, ENTORNO LISTO (914 passed en el check)
+tests/test_render.py -> 41 passed; ruff y mypy verdes
+criterio 1: era='' o None -> texto_hud sin 'era' ni guion
+criterio 2: banda_ayuda = Rect(0, 558, 960, 14), mapa en y 14..558, test de pixeles de la ultima fila intacta
+criterio 3: estacion solo con mundo.estacion (test sin y con estacion)
+criterio 4: test con era vacia no contiene 'era' y banda inferior fuera del area del mapa (top 558 >= 14 + 34*16)
+mutaciones del reviewer: barra dentro del mapa -> muere test_banda_de_ayuda_queda_fuera_del_mapa; era or guion -> mueren 2 tests; estacion siempre -> muere su test
+captura %TEMP%/opencode/ui-hud-fix.png (seed 7, 960x572): ultima fila completa y ayuda debajo
+```
+
+</details>

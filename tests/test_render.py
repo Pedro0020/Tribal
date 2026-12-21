@@ -191,9 +191,9 @@ def test_usa_el_kit_y_dibuja_al_tamano_nuevo(pygame_dummy: None) -> None:
     assert render._sprite("cazador").get_size() == (render.LADO_SPRITE, render.LADO_SPRITE)
 
     mundo = modulo_mundo.crear(seed=1, individuos=4)
-    # La ventana se duplica a propósito: 60×34 tiles de 16 px + 14 de HUD.
-    assert render.tamano_ventana(mundo) == (960, 558)
-    assert render.dibujar_frame(mundo).get_size() == (960, 558)
+    # La ventana se duplica a propósito: 60×34 tiles de 16 px + 14 de HUD + 14 de ayuda.
+    assert render.tamano_ventana(mundo) == (960, 572)
+    assert render.dibujar_frame(mundo).get_size() == (960, 572)
 
 
 def test_sin_kit_cae_al_procedural_sin_reventar(
@@ -343,7 +343,7 @@ def test_hud_cuenta_nodos_era_y_pinta_la_ayuda(pygame_dummy: None) -> None:
 
 
 def test_hud_sin_era_ni_individuos_no_muestra_none(pygame_dummy: None) -> None:
-    """Sin datos culturales ni población el HUD dice `—`/`n/a`, nunca `None`."""
+    """Sin datos culturales ni población el HUD dice `—`/`n/a`, nunca `None` ni `era`."""
     from tribal.core import mundo as modulo_mundo
     from tribal.ui import render
 
@@ -354,8 +354,58 @@ def test_hud_sin_era_ni_individuos_no_muestra_none(pygame_dummy: None) -> None:
 
     assert "None" not in texto
     assert "energia n/a" in texto and "sed n/a" in texto
-    assert "nodos —" in texto and "era —" in texto
+    assert "nodos —" in texto and "era" not in texto
     assert render.dibujar_frame(mundo).get_size() == render.tamano_ventana(mundo)
+
+
+def test_hud_omite_era_vacia_y_muestra_la_llena() -> None:
+    """Con `era` vacía o `None` no sale el campo; con texto sí aparece."""
+    from tribal.core import mundo as modulo_mundo
+    from tribal.ui import render
+
+    mundo = modulo_mundo.crear(seed=1, individuos=4)
+    mundo.estacion = None
+    for vacia in (None, ""):
+        texto = render.texto_hud(mundo, nodos=3, era=vacia)
+        assert "era" not in texto
+        assert "—  era" not in texto
+    llena = render.texto_hud(mundo, nodos=3, era="la tribu aprendio el fuego")
+    assert "era la tribu aprendio el fuego" in llena
+
+
+def test_hud_muestra_estacion_solo_cuando_esta_activa() -> None:
+    """La estación es un campo vivo: sin estación no sale `est `."""
+    from tribal.core import mundo as modulo_mundo
+    from tribal.ui import render
+
+    mundo = modulo_mundo.crear(seed=1, individuos=4)
+    mundo.estacion = None
+    assert "est " not in render.texto_hud(mundo)
+    mundo.estacion = "otono"
+    assert "est otono" in render.texto_hud(mundo)
+
+
+def test_banda_de_ayuda_queda_fuera_del_mapa(pygame_dummy: None) -> None:
+    """La ayuda vive en su banda inferior y no tapa ningún píxel del mapa."""
+    from tribal.core import mundo as modulo_mundo
+    from tribal.core.modelos import TILE_PX
+    from tribal.ui import render
+
+    mundo = modulo_mundo.crear(seed=7, individuos=8)
+    mapa = pygame.Rect(0, render.ALTO_HUD, mundo.ancho * TILE_PX, mundo.alto * TILE_PX)
+    banda = render.banda_ayuda(mundo)
+    assert banda.top >= render.ALTO_HUD + mundo.alto * TILE_PX
+    assert not banda.colliderect(mapa)
+    assert banda.left >= 0 and banda.right <= render.tamano_ventana(mundo)[0]
+    assert banda.bottom <= render.tamano_ventana(mundo)[1]
+
+    frame = render.dibujar_frame(mundo, nodos=3, era="la tribu aprendio el fuego")
+    assert frame.get_size() == render.tamano_ventana(mundo)
+    ultima = frame.subsurface(pygame.Rect(0, mapa.bottom - TILE_PX, mapa.width, TILE_PX))
+    datos = pygame.image.tobytes(ultima, "RGB")
+    fondo = bytes(render.COLOR_HUD)
+    assert not any(datos[i : i + 3] == fondo for i in range(0, len(datos), 3))
+    assert frame.get_at((banda.x + 1, banda.y + 1))[:3] == render.COLOR_HUD
 
 
 def test_hud_no_cambia_el_resumen(pygame_dummy: None) -> None:

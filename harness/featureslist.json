@@ -2170,8 +2170,11 @@
         "la estacion solo aparece cuando esta activa",
         "test: con era vacia el texto del HUD no contiene 'era' y la barra inferior queda fuera del area del mapa"
       ],
-      "status": "pending",
-      "depends_on": []
+      "status": "done",
+      "depends_on": [],
+      "started": "2026-12-21",
+      "review_rounds": 0,
+      "closed": "2026-12-21"
     },
     {
       "id": "MOTOR-RENDIMIENTO",
