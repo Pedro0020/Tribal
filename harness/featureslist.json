@@ -2146,8 +2146,11 @@
         "el campamento es determinista por seed y no cambia el JSON de la partida",
         "test: los 4 props aparecen en el frame y el resumen de la partida no cambia byte a byte"
       ],
-      "status": "pending",
-      "depends_on": []
+      "status": "done",
+      "depends_on": [],
+      "started": "2026-12-21",
+      "review_rounds": 0,
+      "closed": "2026-12-21"
     },
     {
       "id": "UI-FOCO",
@@ -2209,6 +2212,20 @@
       "started": "2026-12-21",
       "review_rounds": 1,
       "closed": "2026-12-21"
+    },
+    {
+      "id": "HARNESS-AUTO-001",
+      "title": "Automejoramiento del arnes: skip, edit, tiempos y criterios",
+      "description": "Automejoramiento del arnes: skip, edit, tiempos y criterios",
+      "acceptance_criteria": [
+        "reviewer.md rechaza explicitamente cualquier skip/xfail que cubra un criterio de aceptacion, con prueba de un test mutado a skip",
+        "harness edit admite in_progress|blocked y reescribe current.md con los criterios vigentes, con test en agents/tests/test_harness_edit.py",
+        "los tests de tiempo fragiles senalados (test_render.py, test_f2_http.py, test_llm_cola.py, test_paper_geng_2025.py, test_cli_run.py) usan reloj inyectado, comparacion relativa o conteo de blits, sin bajar la cobertura",
+        "AGENTS.md y reviewer.md incorporan la regla 'un criterio = un dueno y una unidad' para criterios mixtos",
+        "suite completa y harness gate en verde y ningun test del motor o del render se relaja"
+      ],
+      "status": "pending",
+      "depends_on": []
     }
   ]
 }

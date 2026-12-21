@@ -33,11 +33,13 @@ KIT = _directorio_kit()
 
 #: Tile puro de cada terreno dentro de su sheet Wang (4×4 de celdas de 16 px).
 #: Coordenadas sacadas de `raw/tilesets/*.json`: las cuatro esquinas `upper`
-#: caen en (col 0, fila 3) y las cuatro `lower` en (col 2, fila 1).
+#: caen en (col 0, fila 3) y las cuatro `lower` en (col 2, fila 1). `tierra` no
+#: es un `TipoTile`: es la celda llena de sendero para el overlay visual.
 _TILE = {
     "hierba": ("agua-hierba", 0, 3),
     "agua": ("agua-hierba", 2, 1),
     "bosque": ("hierba-bosque", 2, 1),
+    "tierra": ("tierra-hierba", 2, 1),
 }
 
 #: Celda (columna, fila) de la rejilla 4×4 para cada máscara Wang. Los 16 tiles
@@ -85,7 +87,7 @@ def _cargar(relativa: str) -> pygame.Surface | None:
 
 @cache
 def tile(terreno: str) -> pygame.Surface | None:
-    """Tile puro de 16×16 de un terreno (`hierba`, `agua`, `bosque`)."""
+    """Tile puro de 16×16 (`hierba`, `agua`, `bosque` o el sendero `tierra`)."""
     hoja, columna, fila = _TILE[terreno]
     sheet = _cargar(f"tilesets/{hoja}.png")
     if sheet is None:

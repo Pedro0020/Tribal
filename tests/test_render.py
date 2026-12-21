@@ -36,6 +36,10 @@ def _limpiar_render(render: object) -> None:
         "_hierba_tile",
         "_con_sombra",
         "_punto_parche",
+        "_tile_camino",
+        "_campamento_de",
+        "_prop_escena",
+        "_prop_escena_procedural",
         "_sprite",
         "_sprite_cria",
         "_sprite_depredador",
@@ -1457,3 +1461,129 @@ def test_el_bucle_pasa_el_diario_a_dibujar_frame(
     assert recibidos and recibidos[-1] is not None
     assert len(recibidos[-1]) == len(simulacion.diario.entradas)
     assert recibidos[-1]
+
+
+# -- UI-ESCENA: campamento y caminos solo visuales ---------------------------
+
+
+def test_los_cuatro_props_aparecen_en_600_ticks(pygame_dummy: None) -> None:
+    """Criterio 1: tipi, campfire, cueva y silex se ven en seed 7 tras 600 ticks."""
+    from tribal.core import mundo as modulo_mundo
+    from tribal.sim import Simulacion
+    from tribal.ui import assets, render
+
+    simulacion = Simulacion(modulo_mundo.crear(seed=7, individuos=12))
+    for _ in range(600):
+        simulacion.step()
+
+    props = render.campamento(simulacion.mundo)
+    assert {prop.nombre for prop in props} >= {"tipi", "campfire", "cueva", "silex"}
+
+    frame = render.dibujar_frame(simulacion.mundo)
+    for prop in props:
+        sprite = assets.prop(prop.nombre)
+        assert sprite is not None
+        pos = render._posicion_prop(sprite, prop.x, prop.y)
+        colores_sprite = {
+            sprite.get_at((px, py))[:3]
+            for py in range(sprite.get_height())
+            for px in range(sprite.get_width())
+            if sprite.get_at((px, py))[3] > 0
+        }
+        colores_frame = {
+            frame.get_at((pos[0] + px, pos[1] + py))[:3]
+            for py in range(sprite.get_height())
+            for px in range(sprite.get_width())
+        }
+        assert colores_sprite & colores_frame, f"{prop.nombre} no aparece en el frame"
+
+
+def test_campamento_es_determinista_por_seed(pygame_dummy: None) -> None:
+    """Criterio 3: mismo seed → mismo campamento, aunque cambie PYTHONHASHSEED."""
+    import json
+    import os
+    import subprocess
+    import sys
+
+    from tribal.core import mundo as modulo_mundo
+    from tribal.ui import render
+
+    primero = render.campamento(modulo_mundo.crear(seed=7, individuos=12))
+    gemelo = render.campamento(modulo_mundo.crear(seed=7, individuos=12))
+    otro = render.campamento(modulo_mundo.crear(seed=8, individuos=12))
+    assert primero == gemelo
+    assert primero != otro
+
+    codigo = (
+        "import json; from tribal.core import mundo; from tribal.ui import render; "
+        "print(json.dumps([list(p) for p in render.campamento("
+        "mundo.crear(seed=7, individuos=12))]))"
+    )
+    esperado = json.dumps([list(prop) for prop in primero])
+    for semilla_hash in ("1", "12345"):
+        entorno = dict(os.environ, PYTHONHASHSEED=semilla_hash)
+        salida = (
+            subprocess.check_output([sys.executable, "-c", codigo], env=entorno, text=True)
+            .strip()
+            .splitlines()[-1]
+        )
+        assert salida == esperado
+
+
+def test_dibujar_frame_no_cambia_el_resumen_ni_el_mapa(pygame_dummy: None) -> None:
+    """Criterios 3 y 4: JSON byte-idéntico, TipoTile y pisable intactos."""
+    import json
+
+    from tribal.core import mundo as modulo_mundo
+    from tribal.sim import Simulacion
+    from tribal.ui import render
+
+    simulacion = Simulacion(modulo_mundo.crear(seed=7, individuos=12))
+    for _ in range(600):
+        simulacion.step()
+    mundo = simulacion.mundo
+
+    antes = json.dumps(simulacion.resumen(), sort_keys=True)
+    claves = set(simulacion.resumen())
+    tiles = [fila[:] for fila in mundo.tiles]
+    tipos = set(TipoTile)
+    pisables = tuple(mundo.pisable(x, y) for y in range(mundo.alto) for x in range(mundo.ancho))
+
+    for _ in range(3):
+        render.dibujar_frame(mundo, diario=simulacion.diario.entradas)
+
+    assert json.dumps(simulacion.resumen(), sort_keys=True) == antes
+    assert set(simulacion.resumen()) == claves
+    assert mundo.tiles == tiles
+    assert set(TipoTile) == tipos
+    assert (
+        tuple(mundo.pisable(x, y) for y in range(mundo.alto) for x in range(mundo.ancho))
+        == pisables
+    )
+
+
+def test_los_caminos_son_tierra_en_el_frame_sin_tocar_los_tiles(pygame_dummy: None) -> None:
+    """Criterio 2: el sendero sale del tileset de tierra; el mapa sigue igual."""
+    from tribal.core import mundo as modulo_mundo
+    from tribal.core.modelos import TILE_PX
+    from tribal.ui import assets, render
+
+    mundo = modulo_mundo.crear(seed=7, individuos=0)
+    props = render.campamento(mundo)
+    caminos = render._caminos(mundo, props)
+    assert caminos
+
+    tiles = [fila[:] for fila in mundo.tiles]
+    frame = render.dibujar_frame(mundo)
+    tierra = assets.tile("tierra")
+    assert tierra is not None
+    color_tierra = tierra.get_at((0, 0))[:3]
+    for x, y in caminos:
+        assert 0 <= x < mundo.ancho and 0 <= y < mundo.alto
+        assert mundo.tiles[y][x] == tiles[y][x]
+        assert mundo.pisable(x, y)
+        esquinas = (
+            (x * TILE_PX + 1, render.ALTO_HUD + y * TILE_PX + 1),
+            (x * TILE_PX + TILE_PX - 2, render.ALTO_HUD + y * TILE_PX + TILE_PX - 2),
+        )
+        assert any(frame.get_at(pixel)[:3] == color_tierra for pixel in esquinas)

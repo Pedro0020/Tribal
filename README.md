@@ -1,10 +1,10 @@
 # 🏹 Tribal
 
 ![Python](https://img.shields.io/badge/Python-3.12+-blue?logo=python&logoColor=white)
-![Version](https://img.shields.io/badge/Version-0.1.103-green)
+![Version](https://img.shields.io/badge/Version-0.1.104-green)
 ![Author](https://img.shields.io/badge/Author-Pedro0020-blueviolet)
 
-**Versión:** 0.1.103
+**Versión:** 0.1.104
 
 > Una banda de homínidos despierta en un mundo hostil sin nada y, generación tras generación, **la civilización aparece sola**.
 
@@ -93,7 +93,7 @@ git clone https://github.com/Pedro0020/Tribal.git && cd Tribal
 uv sync --extra dev        # juego + tests; solo el juego: uv sync
 ./init.sh                  # entorno, arnés y suite de tests
 uv run python -m tribal --version
-# tribal 0.1.103
+# tribal 0.1.104
 ```
 
 ### 2. Arrancar Ollama y crear `tribal-llm` (opcional)
@@ -1068,7 +1068,15 @@ pies anclados al borde inferior del tile**, usando una de las **8 rotaciones**
 de la hoja según su último movimiento (al pararse conservan la última); la
 dirección vive en la vista, no en el individuo, así que no entra en `resumen()`
 ni cambia la partida. El centro de cada parche de comida lleva su
-prop (bayas, rocas). Si falta un PNG —o todo `docs/art`— cada pieza cae al
+prop (bayas, rocas). El **campamento** añade tres tipis, una hoguera compartida,
+una cueva y un sílex del kit (`render.campamento(mundo)` expone sus celdas): los
+centros salen de `_centros_familia` con un `Random(seed)` propio, el fuego se
+pone en el centroide ponderado por tierra habitable y la cueva y el sílex se
+eligen por hash del mapa, así que la misma semilla da siempre el mismo campamento
+incluso cambiando `PYTHONHASHSEED`. Del fuego a cada tipi va un **sendero de
+tierra** del tileset `tierra-hierba.png`: es un overlay dibujado en la capa
+cacheada, no un `TipoTile` nuevo —no cambia `pisable`, ni `tiles`, ni el JSON de
+la partida—. Si falta un PNG —o todo `docs/art`— cada pieza cae al
 dibujo procedural de siempre, ampliado ×2, sin excepción. El depredador sigue
 siendo el cuadrúpedo oscuro de ojo rojo y el HUD mantiene tick, población y
 media de energía y sed; la estación solo aparece cuando hay una activa y, sin
@@ -1091,9 +1099,9 @@ paleta, también en otoño e invierno (el tinte recolorea dentro de la paleta,
 sin alfa). Cada personaje y prop proyecta una **sombra de 1 px abajo-derecha**
 (color `shadow`) y árboles, parches, actores y marcadores se pintan por frame
 **ordenados por la y de su base**: lo que está más abajo tapa a lo que está más
-arriba. Solo el terreno y el tinte de estación se cachean **una vez por mapa y
-estación** y se reutilizan entre frames: con 73 individuos `dibujar_frame`
-tarda ~1,2 ms de media sobre 200 frames. Lo que cambia cada tick (árboles,
+arriba. Solo el terreno, los senderos y el tinte de estación se cachean **una
+vez por mapa, campamento y estación** y se reutilizan entre frames: con 73
+individuos `dibujar_frame` tarda ~1,4 ms de media sobre 200 frames. Lo que cambia cada tick (árboles,
 parches, tribu, depredadores, marcadores de recursos y HUD) se pinta por frame;
 a 5x el coste dominante es `step()` del motor, no el render.
 **ESC** o cerrar la ventana termina la partida.

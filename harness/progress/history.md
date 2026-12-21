@@ -3631,3 +3631,26 @@ captura %TEMP%/opencode/ui-cronica.png (seed 7, 600 ticks, 960x632): banda con '
 ```
 
 </details>
+
+## UI-ESCENA — Campamento y caminos: los props que el kit ya tiene
+
+- **Cerrada:** 2026-12-21
+- **Verificación:** ./init.sh en verde · 926 passed in 572.43s (0:09:32)
+- **Certeza del reviewer:** 0.9
+- **Cambios:** tribal/ui/render.py (campamento derivado de _centros_familia con Random(seed), fuego en centroide ponderado, cueva y silex por hash; senderos como overlay en la capa cacheada; props por frame con sombra y orden por base_y); tribal/ui/assets.py (tile de tierra del kit para los senderos); tests/test_render.py (4 tests de props, sendero, determinismo y resumen); README.md (campamento y caminos)
+- **Decisiones:** El campamento se deriva de _centros_familia y del seed con Random(seed) local, nunca del RNG del mundo, para no consumir azar ni cambiar el JSON. Los fuegos se colocan en el centroide ponderado de los centros y la cueva/silex por hash determinista. Los caminos son un overlay puramente visual sobre la capa cacheada: no crean TipoTile, no tocan tiles ni pisable y no alteran resumen(). La capa sigue cacheada por contenido y estacion; el frame con 73 individuos cuesta 1,355 ms. No bloqueante: el test de props usa interseccion de colores aunque la mutacion ya lo detecta.
+- **Pendiente:** _(nada)_
+
+<details><summary>Evidencia</summary>
+
+```
+uv run pytest -q (reviewer, autoritativa) -> 1610 passed, 1 skipped in 671.71s
+harness gate -> success=true, 14 checks verdes, 0 errores, 0 avisos
+criterio 1: captura seed 7 / 600 ticks con coteo de pixeles: campfire 92/92, tipis 255/255, 236/255, 255/255, cueva 514/514, silex 120/120
+criterio 2: tiles, pisable y TipoTile intactos; 21/21 celdas de sendero con color de tierra, solo overlay visual
+criterio 3: PYTHONHASHSEED 1 vs 12345 -> mismo resultado; resumen() byte-identico sha256 17692d8e...
+criterio 4: 4 props en el frame y resumen byte-identico; mutaciones: quitar silex, Random() sin seed, caminos en tiles, orden invertido -> todas tumban test
+presupuesto: dibujar_frame 1,355 ms con 73 individuos (tope 3 ms); ruff y mypy limpios; doctor checkup 7/7
+```
+
+</details>

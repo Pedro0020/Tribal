@@ -8,11 +8,15 @@ el mundo y devuelve una `Surface`; quién la pinta en pantalla es `tribal.ui.app
 from __future__ import annotations
 
 import math
-from collections.abc import Sequence
+import random
+from collections.abc import Iterator, Sequence
 from functools import cache, lru_cache
+from itertools import combinations
+from typing import NamedTuple
 
 import pygame
 
+from tribal.core import mundo as nucleo_mundo
 from tribal.core.genoma import temperamento
 from tribal.core.modelos import MADUREZ_TICKS, TILE_PX, Individuo, Mundo, TipoRecurso, TipoTile
 from tribal.culture.diario import Entrada
@@ -69,6 +73,21 @@ _PROP_PARCHE = {
     TipoRecurso.BAYAS: "bayas",
     TipoRecurso.CAZA: "rocas",
 }
+#: Tres tipis alrededor del fuego, como en el mockup del kit (docs/art/README.md §5.3).
+N_TIPIS = 3
+#: Sales distintas para que cueva y sílex no elijan la misma celda por hash.
+_HASH_CUEVA = 0x4355
+_HASH_SILEX = 0x5349
+
+
+class PropEscena(NamedTuple):
+    """Prop del campamento: nombre de sprite del kit y celda donde se ancla."""
+
+    nombre: str
+    x: int
+    y: int
+
+
 COLOR_HUD = (26, 26, 30)
 COLOR_TEXTO = (232, 226, 210)
 #: Teclas que atiende `tribal.ui.app.bucle`.
@@ -369,9 +388,11 @@ def dibujar_frame(
     lienzo = pygame.Surface(tamano_ventana(mundo))
     lienzo.fill(COLOR_HUD)
 
-    clave = _clave_capa(mundo)
+    tiles = tuple(tuple(fila) for fila in mundo.tiles)
+    props = _campamento_de(mundo.seed, tiles)
+    clave = _clave_capa(mundo, props, tiles)
     lienzo.blit(_capa_estatica(*clave), (0, ALTO_HUD))
-    objetos = _objetos_del_frame(mundo, direcciones or {}, clave[2])
+    objetos = _objetos_del_frame(mundo, direcciones or {}, clave[2], props)
     for _, _, _, sprite, pos in sorted(objetos, key=lambda objeto: objeto[:3]):
         lienzo.blit(sprite, pos)
 
@@ -384,6 +405,7 @@ def _objetos_del_frame(
     mundo: Mundo,
     giros: dict[int, int],
     tiles: tuple[tuple[TipoTile, ...], ...],
+    props: Sequence[PropEscena],
 ) -> list[tuple[int, int, int, pygame.Surface, tuple[int, int]]]:
     """Lo que va por encima del terreno, con la y de su base para ordenarlos.
 
@@ -419,6 +441,12 @@ def _objetos_del_frame(
             color = _PARCHE[tipo] if lleno else _PARCHE_AGOTADO
             pos = (int(x * TILE_PX), ALTO_HUD + int(y * TILE_PX))
             objetos.append((pos[1] + 2, pos[0], orden, _punto_parche(color), pos))
+        orden += 1
+
+    for escena in props:
+        sprite = _prop_escena(escena.nombre)
+        pos = _posicion_prop(sprite, escena.x, escena.y)
+        objetos.append((pos[1] + sprite.get_height(), pos[0], orden, _con_sombra(sprite), pos))
         orden += 1
 
     for recurso in mundo.recursos:
@@ -461,25 +489,28 @@ def _objetos_del_frame(
 
 
 def _clave_capa(
-    mundo: Mundo,
+    mundo: Mundo, props: Sequence[PropEscena], tiles: tuple[tuple[TipoTile, ...], ...]
 ) -> tuple[
     int,
     int,
     tuple[tuple[TipoTile, ...], ...],
     str | None,
+    tuple[tuple[int, int], ...],
 ]:
     """Lo que identifica la capa estática: su **contenido**, no el objeto mundo.
 
     `id(mundo)` sería una trampa: la dirección de un `Mundo` liberado se
     reutiliza y dos partidas distintas acabarían compartiendo terreno. La
-    clave es el mapa de tiles y la estación (el tinte); los parches, árboles y
-    actores se dibujan por frame porque van ordenados por profundidad.
+    clave es el mapa de tiles, la estación (el tinte) y los caminos del
+    campamento; los props, parches, árboles y actores se dibujan por frame
+    porque van ordenados por profundidad.
     """
     return (
         mundo.ancho,
         mundo.alto,
-        tuple(tuple(fila) for fila in mundo.tiles),
+        tiles,
         mundo.estacion,
+        _caminos(mundo, props),
     )
 
 
@@ -492,23 +523,179 @@ def _parches_visibles(mundo: Mundo) -> tuple[tuple[TipoRecurso, float, float, bo
     )
 
 
+def campamento(mundo: Mundo) -> tuple[PropEscena, ...]:
+    """Campamento de la vista, derivado de `seed` y del mapa.
+
+    Los centros salen de `_centros_familia` de `tribal.core.mundo` con un
+    `Random(seed)` nuevo:
+    nunca se toca `mundo.azar` (el render no muta la partida) y nada depende de
+    `hash()` ni del orden de un conjunto, así que dos procesos coinciden. El
+    fuego va en el centroide de los centros ponderado por tierra habitable —
+    entre los tipis, no encima de uno—; cueva y sílex se eligen por hash sobre
+    celdas estables del mapa. Todo se ancla en hierba despejada: una acacia
+    dibujada después taparía el fuego. Sin tres zonas separadas no hay campamento.
+    """
+    return _campamento_de(mundo.seed, tuple(tuple(fila) for fila in mundo.tiles))
+
+
+@lru_cache(maxsize=8)
+def _campamento_de(seed: int, tiles: tuple[tuple[TipoTile, ...], ...]) -> tuple[PropEscena, ...]:
+    """Cálculo cacheado por semilla y mapa: no se repite una vez por frame."""
+    libres = [
+        (x, y)
+        for y, fila in enumerate(tiles)
+        for x, tipo in enumerate(fila)
+        if tipo == TipoTile.HIERBA
+    ]
+    if not libres:
+        return ()
+    centros = nucleo_mundo._centros_familia(random.Random(seed), libres, N_TIPIS)
+    if len(centros) < N_TIPIS or any(
+        abs(a[0] - b[0]) + abs(a[1] - b[1]) < nucleo_mundo.DISTANCIA_ENTRE_FAMILIAS
+        for a, b in combinations(centros, 2)
+    ):
+        return ()
+
+    pesos = tuple(
+        sum(1 for x, y in libres if abs(x - cx) + abs(y - cy) <= nucleo_mundo.RADIO_FAMILIA)
+        for cx, cy in centros
+    )
+    if not sum(pesos):
+        return ()
+    fuego = _celda_cercana(
+        libres,
+        round(sum(cx * peso for (cx, _), peso in zip(centros, pesos, strict=True)) / sum(pesos)),
+        round(sum(cy * peso for (_, cy), peso in zip(centros, pesos, strict=True)) / sum(pesos)),
+    )
+    if fuego is None:
+        return ()
+
+    ocupadas = {*centros, fuego}
+    lejanas = [
+        (x, y)
+        for x, y in libres
+        if (x, y) not in ocupadas and abs(x - fuego[0]) + abs(y - fuego[1]) >= 10
+    ]
+    cueva = _celda_por_hash(lejanas, seed, _HASH_CUEVA)
+    cercanas = [
+        (x, y)
+        for x, y in libres
+        if (x, y) not in ocupadas
+        and (x, y) != cueva
+        and 1 <= abs(x - fuego[0]) + abs(y - fuego[1]) <= 4
+    ]
+    silex = _celda_por_hash(cercanas, seed, _HASH_SILEX)
+
+    props = [PropEscena("campfire", *fuego)]
+    props += [PropEscena("tipi", cx, cy) for cx, cy in centros]
+    if cueva is not None:
+        props.append(PropEscena("cueva", *cueva))
+    if silex is not None:
+        props.append(PropEscena("silex", *silex))
+    return tuple(props)
+
+
+def _celda_cercana(libres: Sequence[tuple[int, int]], x: int, y: int) -> tuple[int, int] | None:
+    """Celda habitable más cercana a (x, y); desempata por (y, x)."""
+    if not libres:
+        return None
+    return min(
+        libres, key=lambda celda: (abs(celda[0] - x) + abs(celda[1] - y), celda[1], celda[0])
+    )
+
+
+def _celda_por_hash(
+    celdas: Sequence[tuple[int, int]], semilla: int, sal: int
+) -> tuple[int, int] | None:
+    """Elige una celda por hash entero: estable entre procesos y sin azar compartido."""
+    if not celdas:
+        return None
+    return min(
+        celdas,
+        key=lambda celda: (_hash_entero(celda[0], celda[1], semilla ^ sal), celda[1], celda[0]),
+    )
+
+
+def _linea(x0: int, y0: int, x1: int, y1: int) -> Iterator[tuple[int, int]]:
+    """Celdas de Bresenham entre dos centros, extremos incluidos."""
+    dx, dy = abs(x1 - x0), abs(y1 - y0)
+    sx, sy = (1 if x0 < x1 else -1), (1 if y0 < y1 else -1)
+    error = dx - dy
+    while True:
+        yield x0, y0
+        if x0 == x1 and y0 == y1:
+            return
+        doble = 2 * error
+        if doble > -dy:
+            error -= dy
+            x0 += sx
+        if doble < dx:
+            error += dx
+            y0 += sy
+
+
+def _caminos(mundo: Mundo, props: Sequence[PropEscena]) -> tuple[tuple[int, int], ...]:
+    """Sendero visual del fuego a cada tipi; nunca toca `mundo.tiles`."""
+    fuego = next((prop for prop in props if prop.nombre == "campfire"), None)
+    if fuego is None:
+        return ()
+    celdas: set[tuple[int, int]] = set()
+    for prop in props:
+        if prop.nombre != "tipi":
+            continue
+        for x, y in _linea(fuego.x, fuego.y, prop.x, prop.y):
+            if 0 <= x < mundo.ancho and 0 <= y < mundo.alto and mundo.tiles[y][x] != TipoTile.AGUA:
+                celdas.add((x, y))
+    return tuple(sorted(celdas))
+
+
+def _posicion_prop(sprite: pygame.Surface, x: int, y: int) -> tuple[int, int]:
+    """Esquina del sprite anclado al tile: centrado y con los pies abajo."""
+    return (
+        x * TILE_PX + (TILE_PX - sprite.get_width()) // 2,
+        ALTO_HUD + y * TILE_PX + TILE_PX - sprite.get_height(),
+    )
+
+
 @lru_cache(maxsize=4)
 def _capa_estatica(
     ancho: int,
     alto: int,
     tiles: tuple[tuple[TipoTile, ...], ...],
     estacion: str | None,
+    caminos: tuple[tuple[int, int], ...],
 ) -> pygame.Surface:
-    """Terreno ya pintado: tiles y tinte, sin HUD, props ni actores.
+    """Terreno ya pintado: tiles, senderos y tinte, sin HUD ni actores.
 
     Se dibuja **una vez por contenido** y se reutiliza entre frames. Lo que
-    cambia cada tick (árboles, parches, individuos, depredadores, marcadores y
-    HUD) queda fuera, ordenado por `y` en cada frame.
+    cambia cada tick (props, árboles, parches, individuos, depredadores,
+    marcadores y HUD) queda fuera, ordenado por `y` en cada frame.
     """
     lienzo = pygame.Surface((ancho * TILE_PX, alto * TILE_PX))
     _pintar_tiles(lienzo, tiles)
+    _pintar_caminos(lienzo, caminos)
     _tinte_estacion(lienzo, estacion)
     return lienzo
+
+
+@cache
+def _tile_camino() -> pygame.Surface:
+    """Celda pura de `tierra-hierba.png`, o tierra procedural sin kit."""
+    kit = assets.tile("tierra")
+    if kit is not None:
+        return kit
+    base = pygame.Surface((assets.LADO_TILE, assets.LADO_TILE))
+    base.fill(_CUERO)
+    for px, py in ((3, 4), (10, 2), (6, 11), (13, 9)):
+        base.set_at((px, py), _TAN)
+    return base
+
+
+def _pintar_caminos(lienzo: pygame.Surface, caminos: Sequence[tuple[int, int]]) -> None:
+    """Los pocos blits del sendero, dentro de la capa cacheada."""
+    imagen = _tile_camino()
+    for x, y in caminos:
+        lienzo.blit(imagen, (x * TILE_PX, y * TILE_PX))
 
 
 def _pintar_tiles(lienzo: pygame.Surface, tiles: Sequence[Sequence[TipoTile]]) -> None:
@@ -597,6 +784,42 @@ def _acacias(tiles: tuple[tuple[TipoTile, ...], ...]) -> tuple[tuple[int, int], 
 def _acacia() -> pygame.Surface:
     """Acacia del kit si existe; si no, el árbol procedural."""
     return assets.prop("acacia") or _arbol()
+
+
+@cache
+def _prop_escena(nombre: str) -> pygame.Surface:
+    """Prop del campamento del kit, con respaldo procedural si falta el PNG."""
+    return assets.prop(nombre) or _prop_escena_procedural(nombre)
+
+
+@cache
+def _prop_escena_procedural(nombre: str) -> pygame.Surface:
+    """Los cuatro props del campamento dibujados solo con la paleta del kit."""
+    if nombre == "tipi":
+        base = pygame.Surface((24, 24), pygame.SRCALPHA)
+        pygame.draw.polygon(base, _CUERO, [(4, 22), (12, 3), (20, 22)])
+        pygame.draw.polygon(base, _TAN, [(12, 3), (20, 22), (12, 22)])
+        pygame.draw.polygon(base, _SOMBRA, [(9, 22), (12, 13), (15, 22)])
+        pygame.draw.line(base, _CORTEZA, (3, 22), (21, 22))
+        return base
+    if nombre == "campfire":
+        base = pygame.Surface((16, 16), pygame.SRCALPHA)
+        pygame.draw.ellipse(base, _PIEDRA, pygame.Rect(1, 10, 14, 5))
+        pygame.draw.line(base, _CORTEZA, (3, 12), (13, 10), 2)
+        pygame.draw.line(base, _CORTEZA, (3, 10), (13, 12), 2)
+        pygame.draw.polygon(base, _BRASA, [(6, 11), (8, 3), (10, 11)])
+        pygame.draw.polygon(base, _LLAMA, [(8, 10), (8, 5), (10, 10)])
+        return base
+    if nombre == "cueva":
+        base = pygame.Surface((24, 24), pygame.SRCALPHA)
+        pygame.draw.ellipse(base, _PIEDRA, pygame.Rect(1, 8, 22, 15))
+        pygame.draw.ellipse(base, _PIEDRA_OSCURA, pygame.Rect(5, 10, 14, 13))
+        pygame.draw.ellipse(base, _SOMBRA, pygame.Rect(8, 14, 8, 9))
+        return base
+    base = pygame.Surface((16, 16), pygame.SRCALPHA)
+    pygame.draw.polygon(base, _PIEDRA, [(3, 12), (6, 5), (11, 4), (14, 11)])
+    pygame.draw.line(base, _HUESO, (6, 5), (11, 4))
+    return base
 
 
 @cache

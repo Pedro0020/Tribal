@@ -12,6 +12,7 @@ añade aquí una entrada por cada feature cerrada del arnés.
 
 ### Añadido
 
+- campamento y senderos visuales derivados de la semilla (UI-ESCENA)
 - cronica visible en pantalla con cola FIFO (UI-CRONICA)
 - HUD fuera del mapa y sin campos muertos (UI-HUD-FIX)
 - paleta cerrada, hierba texturada, sombras y orden por profundidad (ART-DIRECCION)
