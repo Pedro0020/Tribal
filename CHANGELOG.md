@@ -12,6 +12,7 @@ añade aquí una entrada por cada feature cerrada del arnés.
 
 ### Añadido
 
+- cronica visible en pantalla con cola FIFO (UI-CRONICA)
 - HUD fuera del mapa y sin campos muertos (UI-HUD-FIX)
 - paleta cerrada, hierba texturada, sombras y orden por profundidad (ART-DIRECCION)
 - personajes a 24 px con las 8 rotaciones del kit (UI-LEGIBILIDAD)

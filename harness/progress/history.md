@@ -3610,3 +3610,24 @@ captura %TEMP%/opencode/ui-hud-fix.png (seed 7, 960x572): ultima fila completa y
 ```
 
 </details>
+
+## UI-CRONICA — El diario en pantalla: hitos, muertes y tradiciones
+
+- **Cerrada:** 2026-12-21
+- **Verificación:** ./init.sh en verde · 922 passed in 582.24s (0:09:42)
+- **Certeza del reviewer:** 0.93
+- **Cambios:** tribal/ui/render.py (LINEAS_CRONICA=5, ALTO_LINEA=12, ALTO_CRONICA=60, banda_cronica(mundo), cronica_visible(entradas, tick, lineas) pura, dibujar_frame(..., diario=None), banda_ayuda reubicada bajo la cronica, tamano_ventana 960x632); tribal/ui/app.py (el bucle pasa diario=simulacion.diario.entradas); tests/test_render.py (8 tests nuevos de cronica, cola, caducidad y bandas; espias de app actualizados); README.md (ventana 960x632 y cronica)
+- **Decisiones:** La cronica es una banda propia de 60 px (5 lineas) entre el mapa y la ayuda: la ventana crece a 960x632. cronica_visible es pura: filtra entradas con edad 0..179 ticks (180 ticks = 3 s a 60 fps y 1x), FIFO (las mas antiguas primero) y como maximo 5 lineas; las que no caben esperan y entran al caducar las anteriores. Cada linea lleva 'tick N  tipo' y el texto si hay (con --llm off el texto va vacio). Se pintan con COLOR_HUD/COLOR_TEXTO, excluidos del test de paleta. No bloqueante: con seed 7 los primeros 18 ticks generan 3 entradas reales (la cola se cubre con 7 sinteticas); docs/art/README.md sigue citando 960x558 (deuda previa).
+- **Pendiente:** _(nada)_
+
+<details><summary>Evidencia</summary>
+
+```
+uv run pytest -q (reviewer, autoritativa) -> 1606 passed, 1 skipped in 676.20s
+harness gate -> success=true, errors=0, warnings=0 (922 passed)
+5 criterios verificados con salida real y captura propia del reviewer
+mutaciones: caducidad 181/179, cola LIFO, sin cola, quitar tick o tipo, banda sobre el mapa, diario ignorado en dibujar_frame, app sin pasar diario -> todas tumban test
+captura %TEMP%/opencode/ui-cronica.png (seed 7, 600 ticks, 960x632): banda con 'tick 433  primera_tradicion', mapa y HUD intactos
+```
+
+</details>

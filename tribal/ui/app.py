@@ -139,6 +139,7 @@ def bucle(simulacion: Simulacion, ticks_max: int = 0) -> None:
                 era=simulacion.era_texto,
                 estado=estado,
                 direcciones=direcciones(simulacion.mundo, vistas),
+                diario=simulacion.diario.entradas,
             )
             pantalla.blit(para_pantalla(frame, zoom, divisor), (0, 0))
             pygame.display.flip()

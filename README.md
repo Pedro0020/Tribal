@@ -1,10 +1,10 @@
 # 🏹 Tribal
 
 ![Python](https://img.shields.io/badge/Python-3.12+-blue?logo=python&logoColor=white)
-![Version](https://img.shields.io/badge/Version-0.1.102-green)
+![Version](https://img.shields.io/badge/Version-0.1.103-green)
 ![Author](https://img.shields.io/badge/Author-Pedro0020-blueviolet)
 
-**Versión:** 0.1.102
+**Versión:** 0.1.103
 
 > Una banda de homínidos despierta en un mundo hostil sin nada y, generación tras generación, **la civilización aparece sola**.
 
@@ -93,7 +93,7 @@ git clone https://github.com/Pedro0020/Tribal.git && cd Tribal
 uv sync --extra dev        # juego + tests; solo el juego: uv sync
 ./init.sh                  # entorno, arnés y suite de tests
 uv run python -m tribal --version
-# tribal 0.1.102
+# tribal 0.1.103
 ```
 
 ### 2. Arrancar Ollama y crear `tribal-llm` (opcional)
@@ -1057,8 +1057,8 @@ uv run python -m tribal run --seed 7 --benchmark --headless --ticks 600
 
 ![Fase 0: la tribu junto al lago con un depredador acechando](docs/img/fase0-puerta.png)
 
-En la ventana se ve el mapa a 960×572 px (60×34 tiles de 16 px + 14 de HUD
-+ 14 de ayuda).
+En la ventana se ve el mapa a 960×632 px (60×34 tiles de 16 px + 14 de HUD
++ 60 de crónica + 14 de ayuda).
 Desde el 2026-12-01 los **tiles, personajes y props salen del kit de
 `docs/art/kit-16px`**: los tilesets Wang cubren hierba, agua y bosque directos
 por `TipoTile`; los cuatro personajes del kit se eligen con un mapeo
@@ -1073,7 +1073,11 @@ dibujo procedural de siempre, ampliado ×2, sin excepción. El depredador sigue
 siendo el cuadrúpedo oscuro de ojo rojo y el HUD mantiene tick, población y
 media de energía y sed; la estación solo aparece cuando hay una activa y, sin
 LLM, el campo `era` no se muestra (ni el guion). La ayuda de teclas ocupa su
-propia banda de 14 px debajo del mapa, sin tapar la última fila. Un parche
+propia banda de 14 px debajo del mapa, sin tapar la última fila; entre el mapa
+y la ayuda va la **banda de crónica** de 5 líneas (60 px): pinta las entradas
+del diario —hitos, muertes, tradiciones y diálogos— con su tick y su tipo, en
+cola FIFO y durante 180 ticks (3 s a 60 fps) cada una, sin tapar el mapa. Sin
+LLM el texto va vacío, pero el tick y el tipo siguen viéndose. Un parche
 agotado se marca con el punto gris de 2×2 y, con estaciones, otoño e invierno
 tiñen el mapa y el HUD dice cuál toca.
 La **hierba pura** ya no es un verde plano: 16 niveles de **dithering por

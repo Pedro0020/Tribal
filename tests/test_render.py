@@ -14,6 +14,7 @@ from tribal.core.modelos import TipoTile
 
 if TYPE_CHECKING:
     from tribal.core.modelos import Individuo, Mundo
+    from tribal.culture.diario import Entrada
     from tribal.sim import Simulacion
 
 
@@ -191,9 +192,9 @@ def test_usa_el_kit_y_dibuja_al_tamano_nuevo(pygame_dummy: None) -> None:
     assert render._sprite("cazador").get_size() == (render.LADO_SPRITE, render.LADO_SPRITE)
 
     mundo = modulo_mundo.crear(seed=1, individuos=4)
-    # La ventana se duplica a propósito: 60×34 tiles de 16 px + 14 de HUD + 14 de ayuda.
-    assert render.tamano_ventana(mundo) == (960, 572)
-    assert render.dibujar_frame(mundo).get_size() == (960, 572)
+    # 60×34 tiles de 16 px + 14 de HUD + 60 de crónica + 14 de ayuda.
+    assert render.tamano_ventana(mundo) == (960, 632)
+    assert render.dibujar_frame(mundo).get_size() == (960, 632)
 
 
 def test_sin_kit_cae_al_procedural_sin_reventar(
@@ -542,10 +543,13 @@ def test_f5_guarda_con_db_y_avisa_sin_db(
         era: str | None = None,
         estado: str | None = None,
         direcciones: dict[int, int] | None = None,
+        diario: Sequence[Entrada] | None = None,
     ) -> pygame.Surface:
         if estado:
             estados.append(estado)
-        return dibujar(mundo, nodos=nodos, era=era, estado=estado, direcciones=direcciones)
+        return dibujar(
+            mundo, nodos=nodos, era=era, estado=estado, direcciones=direcciones, diario=diario
+        )
 
     monkeypatch.setattr(render, "dibujar_frame", espia)
 
@@ -875,9 +879,12 @@ def test_el_bucle_pasa_las_direcciones_a_dibujar_frame(
         era: str | None = None,
         estado: str | None = None,
         direcciones: dict[int, int] | None = None,
+        diario: Sequence[Entrada] | None = None,
     ) -> pygame.Surface:
         recibidas.append(direcciones)
-        return original(mundo, nodos=nodos, era=era, estado=estado, direcciones=direcciones)
+        return original(
+            mundo, nodos=nodos, era=era, estado=estado, direcciones=direcciones, diario=diario
+        )
 
     monkeypatch.setattr(render, "dibujar_frame", espia)
     app.bucle(simulacion, ticks_max=5)
@@ -1271,3 +1278,182 @@ def test_hash_de_la_hierba_tiene_valores_dorados(pygame_dummy: None) -> None:
     for (x, y), ruido, variante in dorados:
         assert render._valor_noise(x, y) == pytest.approx(ruido, abs=1e-12), (x, y)
         assert render._variante_hierba(x, y) == variante, (x, y)
+
+
+# -- UI-CRONICA: el diario en pantalla ---------------------------------------
+
+
+def _entradas(*datos: tuple[int, str, str]) -> list[Entrada]:
+    from tribal.culture.diario import Entrada
+
+    return [Entrada(tick=tick, tipo=tipo, texto=texto) for tick, tipo, texto in datos]
+
+
+def test_cronica_visible_muestra_tick_y_tipo_y_caduca_a_los_180_ticks() -> None:
+    """3 entradas nuevas → 3 líneas con tick y tipo; cada una vive 180 ticks."""
+    from tribal.ui import render
+
+    entradas = _entradas(
+        (10, "primer_fuego", "primer fuego"),
+        (11, "primera_caza_grupo", ""),
+        (12, "primera_tradicion", "la tribu recuerda"),
+    )
+
+    visibles = render.cronica_visible(entradas, 12)
+    assert len(visibles) == 3
+    assert visibles[0].startswith("tick 10  primer_fuego")
+    assert visibles[1] == "tick 11  primera_caza_grupo"
+    assert visibles[2].startswith("tick 12  primera_tradicion")
+
+    # A edad 179 sigue; a edad 180 desaparece. Cada una con su propio tick.
+    assert len(render.cronica_visible(entradas, 189)) == 3  # tick 10 → edad 179
+    assert [linea.split()[1] for linea in render.cronica_visible(entradas, 190)] == ["11", "12"]
+    assert [linea.split()[1] for linea in render.cronica_visible(entradas, 191)] == ["12"]
+    assert render.cronica_visible(entradas, 192) == []
+
+    # No muta la lista de entradas.
+    assert [entrada.tick for entrada in entradas] == [10, 11, 12]
+
+
+def test_cronica_visible_pone_en_cola_las_sobrantes() -> None:
+    """7 activas → 5 líneas (las más antiguas); las otras 2 esperan su turno."""
+    from tribal.ui import render
+
+    assert render.LINEAS_CRONICA == 5
+    entradas = _entradas(*[(tick, "dialogo", f"frase {tick}") for tick in range(7)])
+
+    visibles = render.cronica_visible(entradas, 10)
+    assert len(visibles) == 5
+    assert [linea.split()[1] for linea in visibles] == ["0", "1", "2", "3", "4"]
+
+    # A tick 180 caduca la de tick 0: entra la de tick 5; la de 6 sigue esperando.
+    visibles = render.cronica_visible(entradas, 180)
+    assert [linea.split()[1] for linea in visibles] == ["1", "2", "3", "4", "5"]
+    # A tick 181 caduca la de tick 1: entra la última.
+    visibles = render.cronica_visible(entradas, 181)
+    assert [linea.split()[1] for linea in visibles] == ["2", "3", "4", "5", "6"]
+
+
+def test_cronica_visible_no_pierde_las_entradas_de_seed_7() -> None:
+    """Las entradas de los primeros 18 ticks aparecen todas, sin perder ninguna."""
+    from tribal.core import mundo as modulo_mundo
+    from tribal.sim import Simulacion
+    from tribal.ui import render
+
+    simulacion = Simulacion(modulo_mundo.crear(seed=7, individuos=8))
+    for _ in range(18):
+        simulacion.step()
+    entradas = simulacion.diario.entradas
+    assert entradas
+
+    vistas: set[str] = set()
+    for tick in range(0, 19):
+        vistas.update(render.cronica_visible(entradas, tick))
+    for entrada in entradas:
+        prefijo = f"tick {entrada.tick}  {entrada.tipo}"
+        assert any(linea.startswith(prefijo) for linea in vistas), prefijo
+
+
+def test_cronica_visible_recorta_el_texto_largo() -> None:
+    """El texto se recorta a un ancho razonable sin perder tick ni tipo."""
+    from tribal.ui import render
+
+    largo = "a" * 200
+    entradas = _entradas((3, "dialogo", largo))
+    linea = render.cronica_visible(entradas, 3)[0]
+    assert linea.startswith("tick 3  dialogo  ")
+    assert len(linea) <= len("tick 3  dialogo  ") + 90
+
+
+def test_banda_de_cronica_no_tapa_el_mapa_ni_el_hud(pygame_dummy: None) -> None:
+    """La crónica vive entre el mapa y la ayuda; el mapa no cambia por pintarla."""
+    from tribal.core import mundo as modulo_mundo
+    from tribal.core.modelos import TILE_PX
+    from tribal.ui import render
+
+    mundo = modulo_mundo.crear(seed=7, individuos=8)
+    mundo.tick = 30
+    mapa = pygame.Rect(0, render.ALTO_HUD, mundo.ancho * TILE_PX, mundo.alto * TILE_PX)
+    hud = pygame.Rect(0, 0, mundo.ancho * TILE_PX, render.ALTO_HUD)
+    banda = render.banda_cronica(mundo)
+    ayuda = render.banda_ayuda(mundo)
+
+    assert render.ALTO_CRONICA == render.LINEAS_CRONICA * render.ALTO_LINEA == 60
+    assert banda.top >= render.ALTO_HUD + mundo.alto * TILE_PX
+    assert not banda.colliderect(mapa) and not banda.colliderect(hud)
+    assert ayuda.top == banda.bottom
+    assert banda.bottom <= render.tamano_ventana(mundo)[1]
+
+    diario = _entradas((29, "primer_fuego", "el fuego nace"))
+    sin = render.dibujar_frame(mundo)
+    con = render.dibujar_frame(mundo, diario=diario)
+    assert sin.get_size() == con.get_size() == render.tamano_ventana(mundo)
+
+    area_sin = pygame.image.tobytes(sin.subsurface(mapa), "RGBA")
+    area_con = pygame.image.tobytes(con.subsurface(mapa), "RGBA")
+    assert area_sin == area_con
+
+    franja_con = pygame.image.tobytes(con.subsurface(banda), "RGBA")
+    franja_sin = pygame.image.tobytes(sin.subsurface(banda), "RGBA")
+    assert franja_con != franja_sin
+
+
+def test_cronica_envuelve_el_texto_vacio_con_tick_y_tipo() -> None:
+    """Sin narración (`--llm off`) la línea sigue llevando tick y tipo."""
+    from tribal.ui import render
+
+    entradas = _entradas((0, "muerte_ancestro", ""))
+    assert render.cronica_visible(entradas, 0) == ["tick 0  muerte_ancestro"]
+
+
+def test_cronica_no_cambia_el_resumen(pygame_dummy: None) -> None:
+    """Dibujar la crónica solo lee: `resumen()` queda byte-idéntico."""
+    import json
+
+    from tribal.core import mundo as modulo_mundo
+    from tribal.sim import Simulacion
+    from tribal.ui import render
+
+    simulacion = Simulacion(modulo_mundo.crear(seed=7, individuos=8))
+    for _ in range(18):
+        simulacion.step()
+    assert simulacion.diario.entradas
+    antes = json.dumps(simulacion.resumen(), sort_keys=True)
+
+    render.dibujar_frame(simulacion.mundo, diario=simulacion.diario.entradas)
+
+    assert json.dumps(simulacion.resumen(), sort_keys=True) == antes
+
+
+def test_el_bucle_pasa_el_diario_a_dibujar_frame(
+    pygame_dummy: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Criterio 1: `app.bucle` entrega las entradas del diario a `dibujar_frame`."""
+    from tribal.core import mundo as modulo_mundo
+    from tribal.sim import Simulacion
+    from tribal.ui import app, render
+
+    _guion(monkeypatch, [])
+    simulacion = Simulacion(modulo_mundo.crear(seed=7, individuos=8))
+    recibidos: list[Sequence[Entrada] | None] = []
+    original = render.dibujar_frame
+
+    def espia(
+        mundo: Mundo,
+        nodos: int | None = None,
+        era: str | None = None,
+        estado: str | None = None,
+        direcciones: dict[int, int] | None = None,
+        diario: Sequence[Entrada] | None = None,
+    ) -> pygame.Surface:
+        recibidos.append(diario)
+        return original(
+            mundo, nodos=nodos, era=era, estado=estado, direcciones=direcciones, diario=diario
+        )
+
+    monkeypatch.setattr(render, "dibujar_frame", espia)
+    app.bucle(simulacion, ticks_max=20)
+
+    assert recibidos and recibidos[-1] is not None
+    assert len(recibidos[-1]) == len(simulacion.diario.entradas)
+    assert recibidos[-1]

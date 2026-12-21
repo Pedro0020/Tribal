@@ -15,12 +15,21 @@ import pygame
 
 from tribal.core.genoma import temperamento
 from tribal.core.modelos import MADUREZ_TICKS, TILE_PX, Individuo, Mundo, TipoRecurso, TipoTile
+from tribal.culture.diario import Entrada
 from tribal.ui import assets
 
 #: Franja superior con tick, población y medias.
 ALTO_HUD = 14
 #: Banda inferior con la ayuda de teclas, fuera del mapa.
 ALTO_AYUDA = 14
+#: Banda de crónica entre el mapa y la ayuda: `LINEAS_CRONICA` líneas de 12 px.
+LINEAS_CRONICA = 5
+ALTO_LINEA = 12
+ALTO_CRONICA = LINEAS_CRONICA * ALTO_LINEA
+#: Ticks que una entrada del diario sigue en pantalla (3 s a 60 fps).
+DURACION_CRONICA = 180
+#: Caracteres máximos del texto de una entrada en la banda de crónica.
+ANCHO_TEXTO_CRONICA = 90
 
 #: Los sprites procedurales de respaldo se dibujan a 8 px y se escalan ×2 si
 #: `TILE_PX` es 16, para que el fallback se vea como el de siempre, ampliado.
@@ -216,12 +225,45 @@ def _hierba_tile(variante: int) -> pygame.Surface:
 
 
 def tamano_ventana(mundo: Mundo) -> tuple[int, int]:
-    return (mundo.ancho * TILE_PX, mundo.alto * TILE_PX + ALTO_HUD + ALTO_AYUDA)
+    return (
+        mundo.ancho * TILE_PX,
+        mundo.alto * TILE_PX + ALTO_HUD + ALTO_CRONICA + ALTO_AYUDA,
+    )
+
+
+def banda_cronica(mundo: Mundo) -> pygame.Rect:
+    """Franja de crónica justo debajo del mapa: todo el ancho, fuera del mapa."""
+    return pygame.Rect(0, ALTO_HUD + mundo.alto * TILE_PX, mundo.ancho * TILE_PX, ALTO_CRONICA)
 
 
 def banda_ayuda(mundo: Mundo) -> pygame.Rect:
     """Franja inferior de la ayuda de teclas: todo el ancho, fuera del mapa."""
-    return pygame.Rect(0, ALTO_HUD + mundo.alto * TILE_PX, mundo.ancho * TILE_PX, ALTO_AYUDA)
+    banda = banda_cronica(mundo)
+    return pygame.Rect(0, banda.bottom, mundo.ancho * TILE_PX, ALTO_AYUDA)
+
+
+def cronica_visible(
+    entradas: Sequence[Entrada], tick: int, lineas: int = LINEAS_CRONICA
+) -> list[str]:
+    """Líneas de crónica visibles en `tick`: cola FIFO de lo más antiguo primero.
+
+    Una entrada está activa mientras `0 <= tick - entrada.tick < DURACION_CRONICA`;
+    al llegar a la edad límite desaparece. Si hay más activas que `lineas`, las
+    sobrantes esperan su turno y salen cuando caducan las de delante. Es pura:
+    no muta `entradas`.
+    """
+    activas = sorted(
+        (entrada for entrada in entradas if 0 <= tick - entrada.tick < DURACION_CRONICA),
+        key=lambda entrada: entrada.tick,
+    )
+    visibles: list[str] = []
+    for entrada in activas[: max(lineas, 0)]:
+        linea = f"tick {entrada.tick}  {entrada.tipo}"
+        if entrada.texto:
+            texto = " ".join(entrada.texto.split())[:ANCHO_TEXTO_CRONICA]
+            linea += f"  {texto}"
+        visibles.append(linea)
+    return visibles
 
 
 def personaje_para(individuo: Individuo) -> str:
@@ -312,6 +354,7 @@ def dibujar_frame(
     era: str | None = None,
     estado: str | None = None,
     direcciones: dict[int, int] | None = None,
+    diario: Sequence[Entrada] | None = None,
 ) -> pygame.Surface:
     """Dibuja el mundo entero en una Surface nueva (no toca el estado del mundo).
 
@@ -319,7 +362,9 @@ def dibujar_frame(
     muestra `—` y el frame es el mismo que sin HUD cultural. `estado` añade a
     la línea la pausa, la velocidad y el zoom que lleva la app. `direcciones` es
     la rotación de 8 de cada individuo (`id` → 0..7) que recuerda la app; sin
-    ella todos miran al sur, la celda 0 del kit.
+    ella todos miran al sur, la celda 0 del kit. `diario` son las entradas
+    append-only del diario que pinta la banda de crónica; sin ellas la banda
+    queda vacía.
     """
     lienzo = pygame.Surface(tamano_ventana(mundo))
     lienzo.fill(COLOR_HUD)
@@ -331,6 +376,7 @@ def dibujar_frame(
         lienzo.blit(sprite, pos)
 
     _dibujar_hud(lienzo, mundo, nodos, era, estado)
+    _dibujar_cronica(lienzo, mundo, diario or ())
     return lienzo
 
 
@@ -591,6 +637,16 @@ def _dibujar_hud(
     banda = banda_ayuda(mundo)
     lienzo.fill(COLOR_HUD, banda)
     lienzo.blit(ayuda, (3, banda.y + 1))
+
+
+def _dibujar_cronica(lienzo: pygame.Surface, mundo: Mundo, diario: Sequence[Entrada]) -> None:
+    """Pinta la banda de crónica con las entradas vivas del diario."""
+    fuente = _fuente()
+    banda = banda_cronica(mundo)
+    lienzo.fill(COLOR_HUD, banda)
+    for indice, linea in enumerate(cronica_visible(diario, mundo.tick)):
+        pos = (3, banda.y + 1 + indice * ALTO_LINEA)
+        lienzo.blit(fuente.render(linea, False, COLOR_TEXTO), pos)
 
 
 @cache
